@@ -16,7 +16,7 @@ if type(getgenv) == "function" then
     end
 end
 
-for _, name in ipairs({"SaitamaAIv29_11_12", "SaitamaAIv29_11_11", "SaitamaAIv29_11_10", "SaitamaAIv29_11_9", "SaitamaAIv29_11_8", "SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
+for _, name in ipairs({"SaitamaAIv29_11_13", "SaitamaAIv29_11_12", "SaitamaAIv29_11_11", "SaitamaAIv29_11_10", "SaitamaAIv29_11_9", "SaitamaAIv29_11_8", "SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
     local previous = environment[name]
     if type(previous) == "table" and type(previous.Destroy) == "function" then
         pcall(previous.Destroy)
@@ -873,7 +873,11 @@ local state = {
     footworkMode = "NONE",
 
     gui = nil,
+    guiPanel = nil,
+    guiBody = nil,
+    guiExpanded = true,
     feedbackLabel = nil,
+    targetLabel = nil,
     debugLabel = nil,
     leaderboardLabel = nil,
     statusLabel = nil,
@@ -907,7 +911,7 @@ local handleLocalDamageStampChanged
 
 function state.log(message)
     message = tostring(message)
-    print("[Saitama v29.11.12] " .. message)
+    print("[Saitama v29.11.13] " .. message)
 
     local upperMessage = string.upper(message)
     local isError = upperMessage:match("%f[%w]ERROR%f[%W]") ~= nil
@@ -968,7 +972,7 @@ local function printWebhookStatus()
     local status = getWebhookStatus()
 
     print(string.format(
-        "[Saitama v29.11.12] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
+        "[Saitama v29.11.13] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
         tostring(status.enabled),
         tostring(status.urlConfigured),
         status.transport,
@@ -978,15 +982,15 @@ local function printWebhookStatus()
     ))
 
     if status.lastStatus then
-        print("[Saitama v29.11.12] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
+        print("[Saitama v29.11.13] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
     end
 
     if status.lastError ~= "" then
-        print("[Saitama v29.11.12] WEBHOOK LAST ERROR | " .. status.lastError)
+        print("[Saitama v29.11.13] WEBHOOK LAST ERROR | " .. status.lastError)
     end
 
     if not status.transportAvailable then
-        print("[Saitama v29.11.12] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
+        print("[Saitama v29.11.13] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
     end
 
     return status
@@ -1056,7 +1060,7 @@ local function flushWebhook()
         state.webhookLastError = "Webhook URL is not configured."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.12] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
+            print("[Saitama v29.11.13] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
         end
         return false
     end
@@ -1070,7 +1074,7 @@ local function flushWebhook()
         state.webhookLastError = "No executor HTTP request function is available. HttpService:RequestAsync is server-only and is not a valid LocalScript fallback."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.12] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
+            print("[Saitama v29.11.13] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
         end
         return false
     end
@@ -1086,7 +1090,7 @@ local function flushWebhook()
 
     local payloadSuccess, payload = pcall(function()
         return HttpService:JSONEncode({
-            username = "Saitama Combat v29.11.12",
+            username = "Saitama Combat v29.11.13",
             content = message,
             allowed_mentions = {parse = {}},
         })
@@ -1099,7 +1103,7 @@ local function flushWebhook()
         for index = #batch, 1, -1 do
             table.insert(state.logBuffer, 1, batch[index])
         end
-        print("[Saitama v29.11.12] WEBHOOK ERROR | " .. state.webhookLastError)
+        print("[Saitama v29.11.13] WEBHOOK ERROR | " .. state.webhookLastError)
         return false
     end
 
@@ -1113,7 +1117,7 @@ local function flushWebhook()
             state.webhookRetryAt = 0
             state.webhookLastError = ""
             state.webhookLastStatus = result
-            print("[Saitama v29.11.12] DISCORD DELIVERED | " .. result)
+            print("[Saitama v29.11.13] DISCORD DELIVERED | " .. result)
             return
         end
 
@@ -1133,7 +1137,7 @@ local function flushWebhook()
             end
         end
 
-        print("[Saitama v29.11.12] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
+        print("[Saitama v29.11.13] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
     end)
 
     return true
@@ -4058,7 +4062,7 @@ local function testWebhook()
     if not requestFunction then
         local message = "No executor request/http_request API is available. Direct Discord webhook delivery is unavailable in this executor build."
         state.webhookLastError = message
-        print("[Saitama v29.11.12] " .. message)
+        print("[Saitama v29.11.13] " .. message)
         return false, message
     end
 
@@ -4220,66 +4224,79 @@ updateFeedbackUI = function()
     state.lastUIUpdate = now
 
     if state.feedbackLabel then
-        local action = state.lastFeedbackLabel or "Ready"
-        state.feedbackLabel.Text = action .. "   /   " .. state.blockLabel
+        local action = state.lastFeedbackLabel or "No recent action"
+        local blockState = state.blockLabel and tostring(state.blockLabel) or "GUARD READY"
+        state.feedbackLabel.Text = action .. "   ·   " .. blockState
     end
 
     if state.statusLabel then
         state.statusLabel.Text = state.enabled and "ACTIVE" or "PAUSED"
-        state.statusLabel.TextColor3 = state.enabled and Color3.fromRGB(143, 213, 160) or Color3.fromRGB(210, 170, 125)
+        state.statusLabel.BackgroundColor3 = state.enabled and Color3.fromRGB(48, 82, 60) or Color3.fromRGB(91, 67, 45)
+        state.statusLabel.TextColor3 = state.enabled and Color3.fromRGB(192, 230, 199) or Color3.fromRGB(239, 205, 158)
+    end
+
+    if state.targetLabel then
+        local targetName = state.target and state.target.Name or "No target"
+        local distanceText = state.target and string.format("%.1f studs", state.distTo(state.target)) or "--"
+        state.targetLabel.Text = targetName .. "   ·   " .. distanceText .. "   ·   " .. tostring(state.combatMode or "IDLE")
     end
 
     if state.sideDashButton then
-        state.sideDashButton.Text = config.allowSideDashes and "SIDE ON" or "SIDE OFF"
+        state.sideDashButton.Text = config.allowSideDashes and "Side dash  ·  On" or "Side dash  ·  Off"
+        state.sideDashButton.BackgroundColor3 = config.allowSideDashes and Color3.fromRGB(43, 65, 54) or Color3.fromRGB(42, 47, 54)
     end
 
     if state.labButton then
-        state.labButton.Text = state.comboLab.enabled and "LAB ON" or "LAB OFF"
+        state.labButton.Text = state.comboLab.enabled and "Combo Lab  ·  On" or "Combo Lab  ·  Off"
+        state.labButton.BackgroundColor3 = state.comboLab.enabled and Color3.fromRGB(67, 58, 42) or Color3.fromRGB(42, 47, 54)
     end
 
     if state.githubSyncButton then
         local githubStatus = tostring(state.githubSyncStatus or "NOT SYNCED")
         if string.sub(githubStatus, 1, 6) == "SYNCED" then
-            state.githubSyncButton.Text = "GIT: " .. githubStatus
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(54, 105, 73)
+            state.githubSyncButton.Text = "GitHub  ·  Synced"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(43, 65, 54)
         elseif string.sub(githubStatus, 1, 7) == "PARTIAL" then
-            state.githubSyncButton.Text = "GIT: " .. githubStatus
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(146, 104, 49)
+            state.githubSyncButton.Text = "GitHub  ·  Partial"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(78, 64, 42)
         elseif githubStatus == "SYNCING" then
-            state.githubSyncButton.Text = "GIT: SYNCING"
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(54, 75, 120)
+            state.githubSyncButton.Text = "GitHub  ·  Syncing"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(43, 58, 79)
         elseif githubStatus == "TOKEN REQUIRED" or githubStatus == "NOT SYNCED"
             or githubStatus == "REPOSITORY ACCESS VERIFIED" or githubStatus == "TOKEN SAVED LOCALLY" then
-            state.githubSyncButton.Text = "GIT: NOT SYNCED"
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(105, 76, 65)
+            state.githubSyncButton.Text = "GitHub  ·  Not synced"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(72, 57, 48)
         elseif string.find(githubStatus, "FAILED", 1, true)
             or string.find(githubStatus, "INVALID", 1, true)
             or string.find(githubStatus, "PERMISSION DENIED", 1, true)
             or string.find(githubStatus, "CONTENTS READ DENIED", 1, true)
             or string.find(githubStatus, "HTTP REQUEST API REQUIRED", 1, true) then
-            state.githubSyncButton.Text = "GIT: FAILED"
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(125, 58, 58)
+            state.githubSyncButton.Text = "GitHub  ·  Failed"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(82, 48, 48)
         else
-            state.githubSyncButton.Text = "GIT: NOT SYNCED"
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(105, 76, 65)
+            state.githubSyncButton.Text = "GitHub  ·  Not synced"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(72, 57, 48)
         end
     end
 
     if state.webhookButton then
-        state.webhookButton.Text = config.webhookEnabled and "DISCORD: ON" or "DISCORD: OFF"
-        state.webhookButton.BackgroundColor3 = config.webhookEnabled and Color3.fromRGB(79, 91, 139) or Color3.fromRGB(68, 72, 78)
+        state.webhookButton.Text = config.webhookEnabled and "Discord  ·  On" or "Discord  ·  Off"
+        state.webhookButton.BackgroundColor3 = config.webhookEnabled and Color3.fromRGB(49, 59, 83) or Color3.fromRGB(42, 47, 54)
     end
 
     if state.behaviorButton then
-        state.behaviorButton.Text = state.behaviorLearningActive and ("LEARN: " .. state.behaviorLearningStatus) or "LEARN OFF"
+        local learningText = state.behaviorLearningActive and state.behaviorLearningStatus or "Off"
+        state.behaviorButton.Text = "Learning  ·  " .. tostring(learningText)
+        state.behaviorButton.BackgroundColor3 = state.behaviorLearningActive and Color3.fromRGB(43, 65, 54) or Color3.fromRGB(42, 47, 54)
     end
 
     if state.personalityButton then
-        state.personalityButton.Text = config.personalityMode == "AUTO" and ("AUTO: " .. config.combatPersonality) or config.combatPersonality
+        local styleText = config.personalityMode == "AUTO" and ("Auto / " .. config.combatPersonality) or config.combatPersonality
+        state.personalityButton.Text = "Style  ·  " .. styleText
     end
 
     if state.aggressionButton then
-        state.aggressionButton.Text = string.format("AGGRESSION %.0f%%", config.aggressionLevel * 100)
+        state.aggressionButton.Text = string.format("Aggression  ·  %.0f%%", config.aggressionLevel * 100)
     end
 
     if state.leaderboardLabel and now - state.lastLeaderboardUpdate >= 0.8 then
@@ -4300,12 +4317,10 @@ updateFeedbackUI = function()
             local entry = ranked[index]
             table.insert(entries, string.format("%s  %d%%", entry.name, math.floor(entry.reward * 100 + 0.5)))
         end
-        state.leaderboardLabel.Text = #entries > 0 and table.concat(entries, "     ") or "No tested combos yet"
+        state.leaderboardLabel.Text = #entries > 0 and ("Best lab combo  ·  " .. table.concat(entries, "   /   ")) or "No tested combos yet"
     end
 
     if state.debugLabel then
-        local targetName = state.target and state.target.Name or "No target"
-        local distanceText = state.target and string.format("%.1f studs", state.distTo(state.target)) or "--"
         local threat = math.floor((state.threatConfidence or 0) * 100 + 0.5)
         if now - state.lastTrainingTotalsUpdate >= 0.5 then
             state.lastTrainingTotalsUpdate = now
@@ -4328,20 +4343,17 @@ updateFeedbackUI = function()
         local attackHitRate = attackHits / math.max(attackAttempts, 1) * 100
         local damageTaken = state.lastLocalDamageAmount or 0
         local tracking = state.getTargetTracking(state.target)
-        local trackingText = tracking and string.format("%s %.0f%%", tracking.movement, tracking.confidence * 100) or "TRACK --"
+        local trackingText = tracking and string.format("%s %.0f%%", tracking.movement, tracking.confidence * 100) or "Track --"
         local targetSpeed = tracking and tracking.horizontalSpeed or 0
         local ownRoot = state.getRoot(localPlayer.Character)
         local ownVelocity = ownRoot and ownRoot.AssemblyLinearVelocity or Vector3.zero
         local ownSpeed = Vector3.new(ownVelocity.X, 0, ownVelocity.Z).Magnitude
         state.debugLabel.Text = string.format(
-            "%s  /  %s  /  %s\n%s  /  threat %d%%  /  run %s  /  side %s\n%s · target %.1f / self %.1f speed\n%s · %s · %s\nCombat %d trials  ·  combos %d%%  ·  attacks %d%%\nEvasive %.0fs  ·  Last loss: %s  ·  dealt %.0f  ·  last taken %.0f",
-            targetName,
-            state.combatMode,
-            distanceText,
+            "%s  ·  threat %d%%  ·  sprint %s  ·  side %s\n%s  ·  target %.1f / self %.1f speed\n%s  ·  %s  ·  %s\nTrials %d  ·  combos %d%%  ·  attacks %d%%\nEvasive %.0fs  ·  loss %s  ·  dealt %.0f  ·  taken %.0f",
             state.movementIntent,
             threat,
             state.sprintHeld and "ON" or "OFF",
-            config.allowSideDashes and "on" or "off",
+            config.allowSideDashes and "ON" or "OFF",
             trackingText,
             targetSpeed,
             ownSpeed,
@@ -6688,6 +6700,22 @@ local function applyFeedback(good)
     end
 end
 
+local function createHudLabel(parent, name, size, position, text, color, textSize, font, xAlignment, yAlignment)
+    local label = Instance.new("TextLabel")
+    label.Name = name
+    label.Size = size
+    label.Position = position
+    label.BackgroundTransparency = 1
+    label.Text = text or ""
+    label.TextColor3 = color or Color3.fromRGB(228, 231, 236)
+    label.TextSize = textSize or 11
+    label.Font = font or Enum.Font.Gotham
+    label.TextXAlignment = xAlignment or Enum.TextXAlignment.Left
+    label.TextYAlignment = yAlignment or Enum.TextYAlignment.Center
+    label.Parent = parent
+    return label
+end
+
 local function createFeedbackButton(parent, text, color, position, callback, size)
     local button = Instance.new("TextButton")
     button.Name = text .. "Button"
@@ -6696,15 +6724,21 @@ local function createFeedbackButton(parent, text, color, position, callback, siz
     button.BackgroundColor3 = color
     button.BorderSizePixel = 0
     button.Text = text
-    button.TextColor3 = Color3.new(1, 1, 1)
-    button.TextSize = size and 9 or 17
-    button.Font = Enum.Font.SourceSansSemibold
+    button.TextColor3 = Color3.fromRGB(239, 241, 244)
+    button.TextSize = size and 10 or 12
+    button.Font = Enum.Font.GothamMedium
     button.AutoButtonColor = true
     button.Parent = parent
 
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 3)
+    corner.CornerRadius = UDim.new(0, 6)
     corner.Parent = button
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(88, 94, 103)
+    stroke.Transparency = 0.62
+    stroke.Thickness = 1
+    stroke.Parent = button
 
     table.insert(state.guiConnections, button.Activated:Connect(callback))
     return button
@@ -7112,129 +7146,187 @@ local function createFeedbackUI()
 
     local frame = Instance.new("Frame")
     frame.Name = "CombatPanel"
-    frame.Size = UDim2.new(0, 318, 0, 294)
+    frame.Size = UDim2.new(0, 354, 0, 428)
     frame.AnchorPoint = Vector2.new(1, 1)
     frame.Position = UDim2.new(1, -18, 1, -18)
-    frame.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
-    frame.BackgroundTransparency = 0.08
+    frame.BackgroundColor3 = Color3.fromRGB(21, 23, 27)
+    frame.BackgroundTransparency = 0.02
     frame.BorderSizePixel = 0
     frame.Parent = gui
+    state.guiPanel = frame
 
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 3)
+    corner.CornerRadius = UDim.new(0, 10)
     corner.Parent = frame
 
     local stroke = Instance.new("UIStroke")
-    stroke.Color = Color3.fromRGB(91, 94, 98)
-    stroke.Transparency = 0.55
+    stroke.Color = Color3.fromRGB(76, 82, 91)
+    stroke.Transparency = 0.45
     stroke.Thickness = 1
     stroke.Parent = frame
 
-    local title = Instance.new("TextLabel")
-    title.Name = "Title"
-    title.Size = UDim2.new(1, -84, 0, 22)
-    title.Position = UDim2.new(0, 10, 0, 5)
-    title.BackgroundTransparency = 1
-    title.Text = "SAITAMA  /  COMBAT"
-    title.TextColor3 = Color3.fromRGB(235, 237, 240)
-    title.TextSize = 11
-    title.TextXAlignment = Enum.TextXAlignment.Left
-    title.Font = Enum.Font.SourceSansSemibold
-    title.Parent = frame
+    local accent = Instance.new("Frame")
+    accent.Size = UDim2.new(1, -20, 0, 2)
+    accent.Position = UDim2.new(0, 10, 0, 0)
+    accent.BackgroundColor3 = Color3.fromRGB(211, 157, 88)
+    accent.BorderSizePixel = 0
+    accent.Parent = frame
 
-    local status = Instance.new("TextLabel")
+    local header = Instance.new("Frame")
+    header.Name = "Header"
+    header.Size = UDim2.new(1, 0, 0, 46)
+    header.BackgroundColor3 = Color3.fromRGB(27, 30, 35)
+    header.BorderSizePixel = 0
+    header.Parent = frame
+
+    local headerCorner = Instance.new("UICorner")
+    headerCorner.CornerRadius = UDim.new(0, 10)
+    headerCorner.Parent = header
+
+    local dragHandle = Instance.new("Frame")
+    dragHandle.Name = "DragHandle"
+    dragHandle.Size = UDim2.new(1, -116, 1, 0)
+    dragHandle.BackgroundTransparency = 1
+    dragHandle.Active = true
+    dragHandle.Parent = header
+
+    createHudLabel(dragHandle, "Title", UDim2.new(1, -14, 0, 20), UDim2.new(0, 14, 0, 6), "Saitama AI", Color3.fromRGB(241, 243, 246), 14, Enum.Font.GothamBold)
+    createHudLabel(dragHandle, "Subtitle", UDim2.new(1, -14, 0, 12), UDim2.new(0, 14, 0, 26), "COMBAT CONTROL  ·  RIGHT SHIFT TO HIDE", Color3.fromRGB(139, 148, 160), 8, Enum.Font.GothamMedium)
+
+    local status = Instance.new("TextButton")
     status.Name = "Status"
-    status.Size = UDim2.new(0, 66, 0, 22)
-    status.Position = UDim2.new(1, -76, 0, 5)
-    status.BackgroundTransparency = 1
+    status.Size = UDim2.new(0, 70, 0, 24)
+    status.Position = UDim2.new(1, -104, 0, 11)
+    status.BackgroundColor3 = Color3.fromRGB(48, 82, 60)
+    status.BorderSizePixel = 0
     status.Text = "ACTIVE"
-    status.TextColor3 = Color3.fromRGB(143, 213, 160)
-    status.TextSize = 10
-    status.TextXAlignment = Enum.TextXAlignment.Right
-    status.Font = Enum.Font.SourceSansSemibold
-    status.Parent = frame
+    status.TextColor3 = Color3.fromRGB(192, 230, 199)
+    status.TextSize = 9
+    status.Font = Enum.Font.GothamBold
+    status.AutoButtonColor = true
+    status.Parent = header
     state.statusLabel = status
+
+    local statusCorner = Instance.new("UICorner")
+    statusCorner.CornerRadius = UDim.new(0, 6)
+    statusCorner.Parent = status
+
+    local minimizeButton = Instance.new("TextButton")
+    minimizeButton.Name = "Minimize"
+    minimizeButton.Size = UDim2.new(0, 26, 0, 24)
+    minimizeButton.Position = UDim2.new(1, -40, 0, 11)
+    minimizeButton.BackgroundColor3 = Color3.fromRGB(43, 47, 54)
+    minimizeButton.BorderSizePixel = 0
+    minimizeButton.Text = "−"
+    minimizeButton.TextColor3 = Color3.fromRGB(222, 226, 232)
+    minimizeButton.TextSize = 17
+    minimizeButton.Font = Enum.Font.Gotham
+    minimizeButton.AutoButtonColor = true
+    minimizeButton.Parent = header
+
+    local minimizeCorner = Instance.new("UICorner")
+    minimizeCorner.CornerRadius = UDim.new(0, 6)
+    minimizeCorner.Parent = minimizeButton
 
     local divider = Instance.new("Frame")
     divider.Size = UDim2.new(1, -20, 0, 1)
-    divider.Position = UDim2.new(0, 10, 0, 29)
-    divider.BackgroundColor3 = Color3.fromRGB(91, 94, 98)
-    divider.BackgroundTransparency = 0.55
+    divider.Position = UDim2.new(0, 10, 0, 46)
+    divider.BackgroundColor3 = Color3.fromRGB(62, 67, 76)
+    divider.BackgroundTransparency = 0.35
     divider.BorderSizePixel = 0
     divider.Parent = frame
 
-    local lastAction = Instance.new("TextLabel")
-    lastAction.Name = "LastAction"
-    lastAction.Size = UDim2.new(1, -20, 0, 20)
-    lastAction.Position = UDim2.new(0, 10, 0, 34)
-    lastAction.BackgroundTransparency = 1
-    lastAction.TextColor3 = Color3.fromRGB(225, 228, 232)
-    lastAction.TextSize = 10
-    lastAction.TextXAlignment = Enum.TextXAlignment.Left
-    lastAction.Font = Enum.Font.SourceSans
-    lastAction.Text = "Ready"
-    lastAction.Parent = frame
+    local body = Instance.new("Frame")
+    body.Name = "Content"
+    body.Size = UDim2.new(1, -20, 1, -56)
+    body.Position = UDim2.new(0, 10, 0, 52)
+    body.BackgroundTransparency = 1
+    body.Parent = frame
+    state.guiBody = body
+    state.guiExpanded = true
+
+    createHudLabel(body, "LastActionTitle", UDim2.new(1, -4, 0, 12), UDim2.new(0, 4, 0, 2), "LAST ACTION", Color3.fromRGB(139, 148, 160), 8, Enum.Font.GothamBold)
+
+    local actionCard = Instance.new("Frame")
+    actionCard.Name = "ActionCard"
+    actionCard.Size = UDim2.new(1, 0, 0, 22)
+    actionCard.Position = UDim2.new(0, 0, 0, 16)
+    actionCard.BackgroundColor3 = Color3.fromRGB(29, 32, 37)
+    actionCard.BorderSizePixel = 0
+    actionCard.Parent = body
+
+    local actionCorner = Instance.new("UICorner")
+    actionCorner.CornerRadius = UDim.new(0, 6)
+    actionCorner.Parent = actionCard
+
+    local actionAccent = Instance.new("Frame")
+    actionAccent.Size = UDim2.new(0, 2, 1, -8)
+    actionAccent.Position = UDim2.new(0, 6, 0, 4)
+    actionAccent.BackgroundColor3 = Color3.fromRGB(211, 157, 88)
+    actionAccent.BorderSizePixel = 0
+    actionAccent.Parent = actionCard
+
+    local lastAction = createHudLabel(actionCard, "LastAction", UDim2.new(1, -22, 1, 0), UDim2.new(0, 14, 0, 0), "Ready", Color3.fromRGB(229, 232, 237), 10, Enum.Font.GothamMedium)
     state.feedbackLabel = lastAction
 
-    local debugLabel = Instance.new("TextLabel")
-    debugLabel.Name = "CombatInfo"
-    debugLabel.Size = UDim2.new(1, -20, 0, 66)
-    debugLabel.Position = UDim2.new(0, 10, 0, 56)
-    debugLabel.BackgroundTransparency = 1
-    debugLabel.TextColor3 = Color3.fromRGB(179, 187, 198)
-    debugLabel.TextSize = 9
-    debugLabel.TextXAlignment = Enum.TextXAlignment.Left
-    debugLabel.TextYAlignment = Enum.TextYAlignment.Top
+    local targetLabel = createHudLabel(body, "TargetInfo", UDim2.new(1, -8, 0, 18), UDim2.new(0, 4, 0, 41), "No target", Color3.fromRGB(169, 178, 190), 9, Enum.Font.GothamMedium)
+    state.targetLabel = targetLabel
+
+    local debugCard = Instance.new("Frame")
+    debugCard.Name = "CombatDetails"
+    debugCard.Size = UDim2.new(1, 0, 0, 66)
+    debugCard.Position = UDim2.new(0, 0, 0, 61)
+    debugCard.BackgroundColor3 = Color3.fromRGB(26, 29, 34)
+    debugCard.BorderSizePixel = 0
+    debugCard.Parent = body
+
+    local debugCorner = Instance.new("UICorner")
+    debugCorner.CornerRadius = UDim.new(0, 6)
+    debugCorner.Parent = debugCard
+
+    local debugLabel = createHudLabel(debugCard, "CombatInfo", UDim2.new(1, -16, 1, -10), UDim2.new(0, 8, 0, 5), "Waiting for target", Color3.fromRGB(166, 175, 187), 9, Enum.Font.Gotham, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
     debugLabel.TextWrapped = true
-    debugLabel.Font = Enum.Font.SourceSans
-    debugLabel.Text = "Waiting for target"
-    debugLabel.Parent = frame
     state.debugLabel = debugLabel
 
-    local leaderboardLabel = Instance.new("TextLabel")
-    leaderboardLabel.Name = "BestCombos"
-    leaderboardLabel.Size = UDim2.new(1, -20, 0, 16)
-    leaderboardLabel.Position = UDim2.new(0, 10, 0, 124)
-    leaderboardLabel.BackgroundTransparency = 1
-    leaderboardLabel.TextColor3 = Color3.fromRGB(214, 190, 132)
-    leaderboardLabel.TextSize = 9
-    leaderboardLabel.TextXAlignment = Enum.TextXAlignment.Left
-    leaderboardLabel.Font = Enum.Font.SourceSansSemibold
-    leaderboardLabel.Text = "No tested combos yet"
-    leaderboardLabel.Parent = frame
+    local leaderboardLabel = createHudLabel(body, "BestCombos", UDim2.new(1, -8, 0, 17), UDim2.new(0, 4, 0, 132), "No tested combos yet", Color3.fromRGB(211, 178, 125), 9, Enum.Font.GothamMedium)
     state.leaderboardLabel = leaderboardLabel
 
-    local buttonSize = UDim2.new(0, 70, 0, 25)
-    createFeedbackButton(frame, "GOOD", Color3.fromRGB(62, 91, 72), UDim2.new(0, 10, 0, 144), function()
-        applyFeedback(true)
-    end, buttonSize)
-    createFeedbackButton(frame, "BAD", Color3.fromRGB(105, 70, 68), UDim2.new(0, 86, 0, 144), function()
-        applyFeedback(false)
-    end, buttonSize)
+    createHudLabel(body, "FeedbackTitle", UDim2.new(1, -8, 0, 12), UDim2.new(0, 4, 0, 153), "RATE THE LAST SEQUENCE", Color3.fromRGB(139, 148, 160), 8, Enum.Font.GothamBold)
 
-    state.sideDashButton = createFeedbackButton(frame, "SIDE ON", Color3.fromRGB(68, 72, 78), UDim2.new(0, 162, 0, 144), function()
+    local feedbackSize = UDim2.new(0.5, -4, 0, 26)
+    createFeedbackButton(body, "Good", Color3.fromRGB(47, 79, 58), UDim2.new(0, 0, 0, 168), function()
+        applyFeedback(true)
+    end, feedbackSize)
+    createFeedbackButton(body, "Bad", Color3.fromRGB(83, 53, 53), UDim2.new(0.5, 4, 0, 168), function()
+        applyFeedback(false)
+    end, feedbackSize)
+
+    createHudLabel(body, "ControlsTitle", UDim2.new(1, -8, 0, 12), UDim2.new(0, 4, 0, 202), "COMBAT SETTINGS", Color3.fromRGB(139, 148, 160), 8, Enum.Font.GothamBold)
+
+    local halfButton = UDim2.new(0.5, -4, 0, 27)
+    state.sideDashButton = createFeedbackButton(body, "Side dash · On", Color3.fromRGB(42, 51, 61), UDim2.new(0, 0, 0, 217), function()
         config.allowSideDashes = not config.allowSideDashes
         state.log(config.allowSideDashes and "SIDE DASHES ENABLED" or "SIDE DASHES DISABLED")
         saveLearnedCombos()
         state.lastUIUpdate = 0
         updateFeedbackUI()
-    end, buttonSize)
+    end, halfButton)
 
-    state.labButton = createFeedbackButton(frame, "LAB ON", Color3.fromRGB(68, 72, 78), UDim2.new(0, 238, 0, 144), function()
-        local api = environment.SaitamaAIv28 or environment.SaitamaAIv27
+    state.labButton = createFeedbackButton(body, "Combo Lab · Off", Color3.fromRGB(42, 51, 61), UDim2.new(0.5, 4, 0, 217), function()
+        local api = environment.SaitamaAIv29
         if api and type(api.ToggleComboLab) == "function" then
             api.ToggleComboLab()
         end
         state.lastUIUpdate = 0
         updateFeedbackUI()
-    end, buttonSize)
+    end, halfButton)
 
-    state.behaviorButton = createFeedbackButton(frame, "LEARN OFF", Color3.fromRGB(68, 72, 78), UDim2.new(0, 10, 0, 174), function()
+    state.behaviorButton = createFeedbackButton(body, "Learning · Off", Color3.fromRGB(42, 51, 61), UDim2.new(0, 0, 0, 249), function()
         toggleBehaviorLearning()
-    end, UDim2.new(0, 298, 0, 24))
+    end, UDim2.new(1, 0, 0, 27))
 
     local personalities = {"AUTO", "ADAPTIVE", "AGGRESSIVE", "TACTICAL", "PUNISHER"}
-    state.personalityButton = createFeedbackButton(frame, "AUTO", Color3.fromRGB(68, 72, 78), UDim2.new(0, 10, 0, 202), function()
+    state.personalityButton = createFeedbackButton(body, "Style · Auto", Color3.fromRGB(42, 51, 61), UDim2.new(0, 0, 0, 281), function()
         local currentIndex = table.find(personalities, config.personalityMode) or 1
         config.personalityMode = personalities[currentIndex % #personalities + 1]
         if config.personalityMode ~= "AUTO" then
@@ -7246,10 +7338,10 @@ local function createFeedbackUI()
         saveLearnedCombos()
         state.lastUIUpdate = 0
         updateFeedbackUI()
-    end, UDim2.new(0, 298, 0, 24))
+    end, UDim2.new(1, 0, 0, 27))
 
     local aggressionLevels = {0.45, 0.65, 0.80, 0.99}
-    state.aggressionButton = createFeedbackButton(frame, "AGGRESSION", Color3.fromRGB(68, 72, 78), UDim2.new(0, 10, 0, 230), function()
+    state.aggressionButton = createFeedbackButton(body, "Aggression · 86%", Color3.fromRGB(42, 51, 61), UDim2.new(0, 0, 0, 313), function()
         local currentIndex = 1
         for index, value in ipairs(aggressionLevels) do
             if math.abs(config.aggressionLevel - value) < 0.025 then
@@ -7262,15 +7354,67 @@ local function createFeedbackUI()
         saveLearnedCombos()
         state.lastUIUpdate = 0
         updateFeedbackUI()
-    end, UDim2.new(0, 298, 0, 24))
+    end, UDim2.new(1, 0, 0, 27))
 
-    state.githubSyncButton = createFeedbackButton(frame, "GIT: NOT SYNCED", Color3.fromRGB(105, 76, 65), UDim2.new(0, 10, 0, 258), function()
+    state.githubSyncButton = createFeedbackButton(body, "GitHub · Not synced", Color3.fromRGB(72, 57, 48), UDim2.new(0, 0, 0, 345), function()
         if state.openGitHubSettings then state.openGitHubSettings() end
-    end, UDim2.new(0, 145, 0, 25))
+    end, halfButton)
 
-    state.webhookButton = createFeedbackButton(frame, "DISCORD: OFF", Color3.fromRGB(68, 72, 78), UDim2.new(0, 163, 0, 258), function()
+    state.webhookButton = createFeedbackButton(body, "Discord · Off", Color3.fromRGB(42, 51, 61), UDim2.new(0.5, 4, 0, 345), function()
         if state.openWebhookSettings then state.openWebhookSettings() end
-    end, UDim2.new(0, 145, 0, 25))
+    end, halfButton)
+
+    table.insert(state.guiConnections, status.Activated:Connect(function()
+        state.enabled = not state.enabled
+        if not state.enabled then
+            cancelAutomation()
+            stopAutoRun(true)
+        end
+        state.log(state.enabled and "AI ENABLED" or "AI DISABLED")
+        state.lastUIUpdate = 0
+        updateFeedbackUI()
+    end))
+
+    local dragging = false
+    local dragInput
+    local dragStart
+    local startPosition
+
+    table.insert(state.guiConnections, dragHandle.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        dragging = true
+        dragStart = input.Position
+        startPosition = frame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end))
+
+    table.insert(state.guiConnections, dragHandle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end))
+
+    table.insert(state.guiConnections, UserInputService.InputChanged:Connect(function(input)
+        if not dragging or input ~= dragInput then return end
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+    end))
+
+    table.insert(state.guiConnections, minimizeButton.Activated:Connect(function()
+        state.guiExpanded = not state.guiExpanded
+        body.Visible = state.guiExpanded
+        frame.Size = state.guiExpanded and UDim2.new(0, 354, 0, 428) or UDim2.new(0, 354, 0, 46)
+        minimizeButton.Text = state.guiExpanded and "−" or "+"
+    end))
 
     updateFeedbackUI()
 end
@@ -7737,6 +7881,51 @@ state.scheduleGitHubSync = function()
     task.delay(config.githubSyncDebounce, runWhenIdle)
 end
 
+local function styleSettingsPanel(panel)
+    panel.BackgroundColor3 = Color3.fromRGB(23, 26, 31)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = panel
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(76, 82, 91)
+    stroke.Transparency = 0.4
+    stroke.Thickness = 1
+    stroke.Parent = panel
+end
+
+local function styleSettingsInput(input)
+    input.BackgroundColor3 = Color3.fromRGB(32, 36, 42)
+    input.BorderSizePixel = 0
+    input.TextColor3 = Color3.fromRGB(235, 238, 242)
+    input.PlaceholderColor3 = Color3.fromRGB(135, 144, 156)
+    input.Font = Enum.Font.Gotham
+    input.TextSize = 11
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = input
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(76, 82, 91)
+    stroke.Transparency = 0.55
+    stroke.Thickness = 1
+    stroke.Parent = input
+end
+
+local function styleSettingsButton(button, color)
+    button.BackgroundColor3 = color
+    button.BorderSizePixel = 0
+    button.TextColor3 = Color3.fromRGB(239, 241, 244)
+    button.TextSize = 10
+    button.Font = Enum.Font.GothamMedium
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = button
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(88, 94, 103)
+    stroke.Transparency = 0.62
+    stroke.Thickness = 1
+    stroke.Parent = button
+end
+
 state.openGitHubSettings = function()
     if not state.gui then return end
     if state.githubSettingsFrame then
@@ -7749,15 +7938,11 @@ state.openGitHubSettings = function()
     overlay.Size = UDim2.new(0, 390, 0, 226)
     overlay.AnchorPoint = Vector2.new(0.5, 0.5)
     overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
-    overlay.BackgroundColor3 = Color3.fromRGB(27, 29, 33)
     overlay.BorderSizePixel = 0
     overlay.ZIndex = 30
     overlay.Parent = state.gui
     state.githubSettingsFrame = overlay
-
-    local overlayCorner = Instance.new("UICorner")
-    overlayCorner.CornerRadius = UDim.new(0, 6)
-    overlayCorner.Parent = overlay
+    styleSettingsPanel(overlay)
 
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, -24, 0, 26)
@@ -7765,8 +7950,8 @@ state.openGitHubSettings = function()
     title.BackgroundTransparency = 1
     title.Text = "GITHUB LEARNING SYNC"
     title.TextColor3 = Color3.fromRGB(240, 242, 245)
-    title.TextSize = 15
-    title.Font = Enum.Font.SourceSansSemibold
+    title.TextSize = 14
+    title.Font = Enum.Font.GothamBold
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.ZIndex = 31
     title.Parent = overlay
@@ -7777,9 +7962,9 @@ state.openGitHubSettings = function()
     description.BackgroundTransparency = 1
     description.Text = "Fine-grained token: select ONLY fischisreal/Simple-Luau and Contents: Read and write. Saved locally as plaintext. It can edit any file in this repo, so never share the token or run untrusted scripts."
     description.TextWrapped = true
-    description.TextColor3 = Color3.fromRGB(180, 187, 198)
-    description.TextSize = 11
-    description.Font = Enum.Font.SourceSans
+    description.TextColor3 = Color3.fromRGB(166, 175, 187)
+    description.TextSize = 10
+    description.Font = Enum.Font.Gotham
     description.TextXAlignment = Enum.TextXAlignment.Left
     description.ZIndex = 31
     description.Parent = overlay
@@ -7787,17 +7972,18 @@ state.openGitHubSettings = function()
     local tokenBox = Instance.new("TextBox")
     tokenBox.Size = UDim2.new(1, -24, 0, 34)
     tokenBox.Position = UDim2.new(0, 12, 0, 96)
-    tokenBox.BackgroundColor3 = Color3.fromRGB(43, 46, 52)
+    tokenBox.BackgroundColor3 = Color3.fromRGB(32, 36, 42)
     tokenBox.BorderSizePixel = 0
-    tokenBox.TextColor3 = Color3.fromRGB(240, 242, 245)
-    tokenBox.PlaceholderColor3 = Color3.fromRGB(145, 151, 160)
+    tokenBox.TextColor3 = Color3.fromRGB(235, 238, 242)
+    tokenBox.PlaceholderColor3 = Color3.fromRGB(135, 144, 156)
     tokenBox.PlaceholderText = state.githubToken and "Enter a replacement token" or "Paste fine-grained GitHub token here"
     tokenBox.Text = ""
     tokenBox.ClearTextOnFocus = false
-    tokenBox.TextSize = 12
-    tokenBox.Font = Enum.Font.Code
+    tokenBox.TextSize = 11
+    tokenBox.Font = Enum.Font.Gotham
     tokenBox.ZIndex = 31
     tokenBox.Parent = overlay
+    styleSettingsInput(tokenBox)
 
     local status = Instance.new("TextLabel")
     status.Size = UDim2.new(1, -24, 0, 25)
@@ -7806,8 +7992,8 @@ state.openGitHubSettings = function()
     status.Text = state.githubSyncStatus .. " | last success " .. tostring(state.githubLastSyncText or "Never")
     state.githubStatusLabel = status
     status.TextColor3 = Color3.fromRGB(176, 190, 210)
-    status.TextSize = 10
-    status.Font = Enum.Font.SourceSans
+    status.TextSize = 9
+    status.Font = Enum.Font.Gotham
     status.TextXAlignment = Enum.TextXAlignment.Left
     status.ZIndex = 31
     status.Parent = overlay
@@ -7815,35 +8001,38 @@ state.openGitHubSettings = function()
     local saveButton = Instance.new("TextButton")
     saveButton.Size = UDim2.new(0, 112, 0, 32)
     saveButton.Position = UDim2.new(0, 12, 1, -44)
-    saveButton.BackgroundColor3 = Color3.fromRGB(60, 106, 76)
+    saveButton.BackgroundColor3 = Color3.fromRGB(49, 78, 58)
     saveButton.Text = "SAVE TOKEN"
     saveButton.TextColor3 = Color3.new(1, 1, 1)
-    saveButton.TextSize = 12
-    saveButton.Font = Enum.Font.SourceSansSemibold
+    saveButton.TextSize = 10
+    saveButton.Font = Enum.Font.GothamMedium
     saveButton.ZIndex = 31
     saveButton.Parent = overlay
+    styleSettingsButton(saveButton, Color3.fromRGB(49, 78, 58))
 
     local syncButton = Instance.new("TextButton")
     syncButton.Size = UDim2.new(0, 112, 0, 32)
     syncButton.Position = UDim2.new(0, 132, 1, -44)
-    syncButton.BackgroundColor3 = Color3.fromRGB(54, 75, 105)
+    syncButton.BackgroundColor3 = Color3.fromRGB(48, 64, 84)
     syncButton.Text = "SYNC NOW"
     syncButton.TextColor3 = Color3.new(1, 1, 1)
-    syncButton.TextSize = 12
-    syncButton.Font = Enum.Font.SourceSansSemibold
+    syncButton.TextSize = 10
+    syncButton.Font = Enum.Font.GothamMedium
     syncButton.ZIndex = 31
     syncButton.Parent = overlay
+    styleSettingsButton(syncButton, Color3.fromRGB(48, 64, 84))
 
     local closeButton = Instance.new("TextButton")
     closeButton.Size = UDim2.new(0, 112, 0, 32)
     closeButton.Position = UDim2.new(1, -124, 1, -44)
-    closeButton.BackgroundColor3 = Color3.fromRGB(76, 78, 84)
+    closeButton.BackgroundColor3 = Color3.fromRGB(49, 53, 60)
     closeButton.Text = "CLOSE"
     closeButton.TextColor3 = Color3.new(1, 1, 1)
-    closeButton.TextSize = 12
-    closeButton.Font = Enum.Font.SourceSansSemibold
+    closeButton.TextSize = 10
+    closeButton.Font = Enum.Font.GothamMedium
     closeButton.ZIndex = 31
     closeButton.Parent = overlay
+    styleSettingsButton(closeButton, Color3.fromRGB(49, 53, 60))
 
     table.insert(state.guiConnections, saveButton.Activated:Connect(function()
         status.Text = "VERIFYING TOKEN..."
@@ -7886,15 +8075,11 @@ state.openWebhookSettings = function()
     overlay.Size = UDim2.new(0, 390, 0, 222)
     overlay.AnchorPoint = Vector2.new(0.5, 0.5)
     overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
-    overlay.BackgroundColor3 = Color3.fromRGB(27, 29, 33)
     overlay.BorderSizePixel = 0
     overlay.ZIndex = 35
     overlay.Parent = state.gui
     state.webhookSettingsFrame = overlay
-
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 6)
-    corner.Parent = overlay
+    styleSettingsPanel(overlay)
 
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, -24, 0, 26)
@@ -7902,8 +8087,8 @@ state.openWebhookSettings = function()
     title.BackgroundTransparency = 1
     title.Text = "DISCORD ERROR REPORTING"
     title.TextColor3 = Color3.fromRGB(240, 242, 245)
-    title.TextSize = 15
-    title.Font = Enum.Font.SourceSansSemibold
+    title.TextSize = 14
+    title.Font = Enum.Font.GothamBold
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.ZIndex = 36
     title.Parent = overlay
@@ -7914,9 +8099,9 @@ state.openWebhookSettings = function()
     description.BackgroundTransparency = 1
     description.Text = "AI runtime errors and GitHub sync failures are sent to this webhook. The URL is saved locally as plaintext and is never uploaded to GitHub."
     description.TextWrapped = true
-    description.TextColor3 = Color3.fromRGB(180, 187, 198)
-    description.TextSize = 11
-    description.Font = Enum.Font.SourceSans
+    description.TextColor3 = Color3.fromRGB(166, 175, 187)
+    description.TextSize = 10
+    description.Font = Enum.Font.Gotham
     description.TextXAlignment = Enum.TextXAlignment.Left
     description.ZIndex = 36
     description.Parent = overlay
@@ -7924,17 +8109,18 @@ state.openWebhookSettings = function()
     local urlBox = Instance.new("TextBox")
     urlBox.Size = UDim2.new(1, -24, 0, 34)
     urlBox.Position = UDim2.new(0, 12, 0, 88)
-    urlBox.BackgroundColor3 = Color3.fromRGB(43, 46, 52)
+    urlBox.BackgroundColor3 = Color3.fromRGB(32, 36, 42)
     urlBox.BorderSizePixel = 0
-    urlBox.TextColor3 = Color3.fromRGB(240, 242, 245)
-    urlBox.PlaceholderColor3 = Color3.fromRGB(145, 151, 160)
+    urlBox.TextColor3 = Color3.fromRGB(235, 238, 242)
+    urlBox.PlaceholderColor3 = Color3.fromRGB(135, 144, 156)
     urlBox.PlaceholderText = config.webhookEnabled and "Webhook configured — paste replacement URL" or "Paste Discord webhook URL here"
     urlBox.Text = ""
     urlBox.ClearTextOnFocus = false
-    urlBox.TextSize = 11
-    urlBox.Font = Enum.Font.Code
+    urlBox.TextSize = 10
+    urlBox.Font = Enum.Font.Gotham
     urlBox.ZIndex = 36
     urlBox.Parent = overlay
+    styleSettingsInput(urlBox)
 
     local status = Instance.new("TextLabel")
     status.Size = UDim2.new(1, -24, 0, 24)
@@ -7942,8 +8128,8 @@ state.openWebhookSettings = function()
     status.BackgroundTransparency = 1
     status.Text = config.webhookEnabled and "WEBHOOK ENABLED | sent=" .. tostring(state.webhookSentCount) .. " failed=" .. tostring(state.webhookFailedCount) or "WEBHOOK NOT CONFIGURED"
     status.TextColor3 = config.webhookEnabled and Color3.fromRGB(143, 213, 160) or Color3.fromRGB(210, 170, 125)
-    status.TextSize = 10
-    status.Font = Enum.Font.SourceSans
+    status.TextSize = 9
+    status.Font = Enum.Font.Gotham
     status.TextXAlignment = Enum.TextXAlignment.Left
     status.ZIndex = 36
     status.Parent = overlay
@@ -7958,14 +8144,15 @@ state.openWebhookSettings = function()
         button.Text = text
         button.TextColor3 = Color3.new(1, 1, 1)
         button.TextSize = 10
-        button.Font = Enum.Font.SourceSansSemibold
+        button.Font = Enum.Font.GothamMedium
         button.ZIndex = 36
         button.Parent = overlay
+        styleSettingsButton(button, color)
         table.insert(state.guiConnections, button.Activated:Connect(callback))
         return button
     end
 
-    makeButton("SAVE", 12, 82, Color3.fromRGB(60, 106, 76), function()
+    makeButton("SAVE", 12, 82, Color3.fromRGB(49, 78, 58), function()
         local ok, message = configureWebhook(urlBox.Text)
         status.Text = message
         status.TextColor3 = ok and Color3.fromRGB(143, 213, 160) or Color3.fromRGB(230, 145, 135)
@@ -7974,18 +8161,18 @@ state.openWebhookSettings = function()
             if state.webhookButton then state.webhookButton.Text = "DISCORD: ON" end
         end
     end)
-    makeButton("TEST", 102, 82, Color3.fromRGB(54, 75, 105), function()
+    makeButton("TEST", 102, 82, Color3.fromRGB(48, 64, 84), function()
         local ok, message = testWebhook()
         status.Text = message
         status.TextColor3 = ok and Color3.fromRGB(143, 213, 160) or Color3.fromRGB(230, 145, 135)
     end)
-    makeButton("DISABLE", 192, 82, Color3.fromRGB(112, 65, 65), function()
+    makeButton("DISABLE", 192, 82, Color3.fromRGB(83, 52, 52), function()
         disableWebhook()
         status.Text = "WEBHOOK DISABLED"
         status.TextColor3 = Color3.fromRGB(210, 170, 125)
         if state.webhookButton then state.webhookButton.Text = "DISCORD: OFF" end
     end)
-    makeButton("CLOSE", 282, 96, Color3.fromRGB(76, 78, 84), function()
+    makeButton("CLOSE", 282, 96, Color3.fromRGB(49, 53, 60), function()
         overlay:Destroy()
         state.webhookSettingsFrame = nil
         state.webhookStatusLabel = nil
@@ -14586,7 +14773,7 @@ local function destroyScript()
 
     if state.cameraBound then
         pcall(function()
-            RunService:UnbindFromRenderStep("SaitamaAIv29_11_12CameraLock")
+            RunService:UnbindFromRenderStep("SaitamaAIv29_11_13CameraLock")
         end)
         state.cameraBound = false
     end
@@ -14600,11 +14787,19 @@ local function destroyScript()
     if state.gui then
         state.gui:Destroy()
         state.gui = nil
+        state.guiPanel = nil
+        state.guiBody = nil
+        state.feedbackLabel = nil
+        state.targetLabel = nil
+        state.debugLabel = nil
+        state.leaderboardLabel = nil
+        state.statusLabel = nil
     end
 
     releaseInjected()
     stopApproaching()
     environment.SaitamaAIv29 = nil
+    environment.SaitamaAIv29_11_13 = nil
     environment.SaitamaAIv29_11_12 = nil
     environment.SaitamaAIv29_11_10 = nil
     environment.SaitamaAIv29_11_9 = nil
@@ -14635,10 +14830,10 @@ end
 if config.webhookUrl ~= "" then
     local configured, message = configureWebhook(config.webhookUrl)
     if configured then
-        print("[Saitama v29.11.12] " .. message)
+        print("[Saitama v29.11.13] " .. message)
     else
         config.webhookUrl = ""
-        print("[Saitama v29.11.12] SAVED WEBHOOK URL REJECTED | " .. message)
+        print("[Saitama v29.11.13] SAVED WEBHOOK URL REJECTED | " .. message)
     end
 end
 
@@ -15091,6 +15286,13 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
             return
         end
 
+        if name == "RightShift" then
+            if state.gui then
+                state.gui.Enabled = not state.gui.Enabled
+            end
+            return
+        end
+
         if name == "R" then
             toggleRecording()
             return
@@ -15226,7 +15428,7 @@ state.lastCameraUpdate = 0
 
 state.cameraBindSuccess = pcall(function()
     RunService:BindToRenderStep(
-        "SaitamaAIv29_11_12CameraLock",
+        "SaitamaAIv29_11_13CameraLock",
         Enum.RenderPriority.Camera.Value + 1,
         function(deltaTime)
             local now = os.clock()
@@ -15636,7 +15838,7 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.11.10",
+    Version = "29.11.13",
     State = state,
 
     Toggle = function()
@@ -16249,6 +16451,7 @@ environment.SaitamaAIv29 = {
     PrintTrackingReport = state.printTrackingReport,
     Destroy = destroyScript,
 }
+environment.SaitamaAIv29_11_13 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_12 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_10 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_9 = environment.SaitamaAIv29
@@ -16296,7 +16499,7 @@ environment.SaitamaAIv24_5 = environment.SaitamaAIv29
 environment.SaitamaAIv23 = environment.SaitamaAIv29
 environment.SaitamaAIv23_1 = environment.SaitamaAIv29
 
-state.log("SAITAMA COMBAT v29.11.12 LOADED | Metal Bat, Blade Master and additional opponent animation profiles")
+state.log("SAITAMA COMBAT v29.11.13 LOADED | Metal Bat, Blade Master and additional opponent animation profiles")
 state.log("PROVIDED RUN ID | " .. tostring(config.providedRunId) .. " | current PlaceId=" .. tostring(game.PlaceId))
 state.log("ADAPTIVE SKILLS: four-slot cooldown planning, range, context, and learned hit rate")
 state.log("M = AI | R = RECORD | Y = CAMERA LOCK | L = COMBO LAB (manual opt-in) | O = DESTROY")
@@ -16349,7 +16552,7 @@ state.log("DECISION LOOP: " .. tostring(config.aiUpdateInterval) .. "s | TRACKIN
 state.log("ADAPTIVE TRACKING: smoothed velocity + acceleration prediction + opponent tendency profile")
 state.log("CONTEXT ADAPTATION: combo choice and move timing adapt to victim state")
 state.log("SAVE FILE: " .. config.saveFile)
-state.log("COMBAT HUD: compact layout")
+state.log("COMBAT HUD: redesigned draggable panel | RightShift toggles visibility")
 state.log("COMBO RULES: SIDE DASHES ENABLED BY DEFAULT | SKILL 2 MAX RANGE: " .. tostring(config.skillMaxRanges[2]) .. " STUDS")
 state.log("AUTO SKILL USAGE: " .. tostring(config.autoUseAvailableSkills) .. " | status: getgenv().SaitamaAIv29.PrintSkillStatus()")
 state.log("HIT CONFIRMATION: target health changes + nearest pending attack; overlapping attacks are attributed to the closest impact")
