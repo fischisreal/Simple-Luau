@@ -16,7 +16,7 @@ if type(getgenv) == "function" then
     end
 end
 
-for _, name in ipairs({"SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
+for _, name in ipairs({"SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
     local previous = environment[name]
     if type(previous) == "table" and type(previous.Destroy) == "function" then
         pcall(previous.Destroy)
@@ -24,7 +24,7 @@ for _, name in ipairs({"SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_
 end
 
 local animationDetection
-local animationModuleVersion = "29.11.0"
+local animationModuleVersion = "29.11.1"
 local animationModuleUrl = "https://raw.githubusercontent.com/fischisreal/Simple-Luau/main/SimpleLuau/SaitamaAI/AnimationDetection.lua"
 
 do
@@ -82,6 +82,14 @@ local config = {
 
     saveFile = "SaitamaAIv29_LossAnalysis_learned_combos.json",
     behaviorSaveFile = "SaitamaAIv29_SaitamaBehaviorProfiles.json",
+    damageThreatSaveFile = "DamageThreatAnimations.json",
+    githubTokenFile = "SaitamaAI_GitHubToken.txt",
+    githubOwner = "fischisreal",
+    githubRepository = "Simple-Luau",
+    githubBranch = "main",
+    githubDataFolder = "SimpleLuau/SaitamaAI/Data",
+    githubSyncDebounce = 12,
+    githubSyncMinimumInterval = 60,
     legacyFiles = {
         "SaitamaAIv27_AdaptiveLab_learned_combos.json",
         "SaitamaAIv26_ComboLab_learned_combos.json",
@@ -166,6 +174,8 @@ local config = {
     m1CloseTolerance = 1.05,
     m1CloseApproachWindow = 0.42,
     m1FinisherFollowupWindow = 0.65,
+    m1ThirdHitExtensionWait = 0.09,
+    m1ThirdHitExtensionHitGrace = 0.72,
     dashHitComboFollowupWindow = 2.25,
     blockM1MaxHold = 1.25,
     blockM1SecondHitDuration = 0.34,
@@ -229,14 +239,21 @@ local config = {
     chaseStopDistance = 4.2,
     pursuitLeadTime = 0.22,
     maxPursuitLead = 5.5,
-    directMoveInterval = 0.09,
-    combatFootworkInterval = 0.13,
+    directMoveInterval = 0.15,
+    directMoveRefreshInterval = 0.38,
+    directMoveGoalThreshold = 1.15,
+    combatFootworkInterval = 0.16,
     combatFootworkAngle = 0.46,
     combatFootworkSwitchInterval = 1.05,
     combatFootworkRadius = 2.0,
     minimumM1BeforeComboSkill = 3,
-    guardFlankMinimumRange = 1.0,
-    guardFlankMaximumRange = 15,
+    guardFlankMinimumRange = 3.2,
+    guardFlankMaximumRange = 18,
+    guardFlankSideDistance = 4.4,
+    guardFlankRearDistance = 2.8,
+    guardFlankRearArcDot = 0.16,
+    guardFlankRouteTimeout = 3.2,
+    guardFlankMoveInterval = 0.12,
     comboFootworkRadius = 1.25,
 
     dashMin = 10,
@@ -298,6 +315,18 @@ local config = {
     closingSpeed = 4.5,
     threatBlockThreshold = 0.72,
     recentDamageThreatBoost = 0.18,
+    damageThreatMinimumHits = 1,
+    damageThreatDodgeRange = 18,
+    damageThreatDodgeConfidence = 0.86,
+    sideDodgePreferredRange = 20,
+    sideDodgePreferenceBonus = 1.25,
+    sideDodgeBackPenalty = 0.55,
+    pressureSideDashInterval = 2.2,
+    pressureSideDashMinRange = 5.5,
+    pressureSideDashMaxRange = 16.5,
+    pressureSideDashLateralSpeed = 1.35,
+    ultimateMovementSettleTime = 0.70,
+    genosJumpCooldown = 1.15,
     missCloseDistance = 4.8,
     missCloseDuration = 1.35,
     emergencyDodgeThreshold = 0.78,
@@ -310,7 +339,7 @@ local config = {
     statusInterval = 3,
     threatScanInterval = 0.06,
     targetSelectionInterval = 0.10,
-    movementInterval = 0.07,
+    movementInterval = 0.14,
     basicAttackDelay = 0.18,
     basicComboEndDelay = 0.08,
     comboEndCooldown = 0.045,
@@ -337,17 +366,18 @@ local config = {
     counterWindow = 0.9,
     defenseEvaluationWindow = 0.55,
 
-    pathRecomputeInterval = 0.30,
-    pathTargetMoveThreshold = 2.5,
+    pathRecomputeInterval = 0.42,
+    pathTargetMoveThreshold = 3.0,
     pathWaypointReachDistance = 2.8,
     pathAgentRadius = 1.6,
     pathAgentHeight = 5,
     pathAgentJumpHeight = 9,
     pathAgentCanJump = true,
     pathAgentMaxSlope = 48,
-    pathJumpCooldown = 0.75,
-    directObstacleJumpDistance = 5,
-    stuckCheckInterval = 0.75,
+    pathJumpCooldown = 1.20,
+    pathJumpRetryCooldown = 1.85,
+    directObstacleJumpDistance = 4,
+    stuckCheckInterval = 1.0,
     stuckDistanceThreshold = 0.35,
     noPathRetry = 0.45,
 }
@@ -384,6 +414,15 @@ local skillSlots = {
 local state = {
     enabled = config.autoStart,
     destroyed = false,
+    githubToken = nil,
+    githubSyncBusy = false,
+    githubBuildingDocuments = false,
+    githubSyncScheduled = false,
+    githubSyncDirty = false,
+    githubLastSyncAt = 0,
+    githubSyncStatus = "NOT CONFIGURED",
+    githubSyncButton = nil,
+    githubSettingsFrame = nil,
     recording = false,
     cameraLock = config.cameraLockDefault,
 
@@ -465,6 +504,12 @@ local state = {
     attackEventAnimator = nil,
     attackEventTarget = nil,
     attackAnimationProfiles = {},
+    damageThreatAnimations = {},
+    recentThreatAnimationByPlayer = {},
+    damageThreatSaveScheduled = false,
+    pressureSideDashReadyAt = 0,
+    lastGenosJumpAt = -math.huge,
+    ultimateMovementPauseUntil = 0,
     ignoredAnimationIds = animationDetection.ignoredAnimationIds,
     knownAnimationTimings = animationDetection.knownAnimationTimings,
     blockBypassSlots = animationDetection.blockBypassSlots,
@@ -698,6 +743,13 @@ local state = {
     targetAttacking = nil,
     guardFlankTarget = nil,
     guardFlankAt = 0,
+    guardFlankSide = 0,
+    guardFlankPhase = "NONE",
+    guardFlankStartedAt = 0,
+    guardFlankMoveAt = 0,
+    guardFlankDashDirection = nil,
+    manualBlockHeld = false,
+    manualBlockReleaseAt = 0,
     targetStunCacheTarget = nil,
     targetStunCacheAt = 0,
     targetStunCacheValue = false,
@@ -780,6 +832,7 @@ local state = {
         lastGoal = nil,
         targetUserId = nil,
         lastMoveCommand = 0,
+        lastMoveGoal = nil,
         lastProgressCheck = 0,
         lastProgressPosition = nil,
         failedUntil = 0,
@@ -826,7 +879,7 @@ local handleLocalDamageStampChanged
 
 function state.log(message)
     message = tostring(message)
-    print("[Saitama v29.10.24] " .. message)
+    print("[Saitama v29.11.4] " .. message)
 
     if config.webhookEnabled and not config.webhookLossReportsOnly then
         table.insert(state.logBuffer, message)
@@ -882,7 +935,7 @@ local function printWebhookStatus()
     local status = getWebhookStatus()
 
     print(string.format(
-        "[Saitama v29.10.24] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
+        "[Saitama v29.11.4] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
         tostring(status.enabled),
         tostring(status.urlConfigured),
         status.transport,
@@ -892,15 +945,15 @@ local function printWebhookStatus()
     ))
 
     if status.lastStatus then
-        print("[Saitama v29.10.24] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
+        print("[Saitama v29.11.4] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
     end
 
     if status.lastError ~= "" then
-        print("[Saitama v29.10.24] WEBHOOK LAST ERROR | " .. status.lastError)
+        print("[Saitama v29.11.4] WEBHOOK LAST ERROR | " .. status.lastError)
     end
 
     if not status.transportAvailable then
-        print("[Saitama v29.10.24] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
+        print("[Saitama v29.11.4] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
     end
 
     return status
@@ -970,7 +1023,7 @@ local function flushWebhook()
         state.webhookLastError = "Webhook URL is not configured."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.10.24] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
+            print("[Saitama v29.11.4] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
         end
         return false
     end
@@ -984,7 +1037,7 @@ local function flushWebhook()
         state.webhookLastError = "No executor HTTP request function is available. HttpService:RequestAsync is server-only and is not a valid LocalScript fallback."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.10.24] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
+            print("[Saitama v29.11.4] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
         end
         return false
     end
@@ -1013,7 +1066,7 @@ local function flushWebhook()
         for index = #batch, 1, -1 do
             table.insert(state.logBuffer, 1, batch[index])
         end
-        print("[Saitama v29.10.24] WEBHOOK ERROR | " .. state.webhookLastError)
+        print("[Saitama v29.11.4] WEBHOOK ERROR | " .. state.webhookLastError)
         return false
     end
 
@@ -1027,7 +1080,7 @@ local function flushWebhook()
             state.webhookRetryAt = 0
             state.webhookLastError = ""
             state.webhookLastStatus = result
-            print("[Saitama v29.10.24] DISCORD DELIVERED | " .. result)
+            print("[Saitama v29.11.4] DISCORD DELIVERED | " .. result)
             return
         end
 
@@ -1047,7 +1100,7 @@ local function flushWebhook()
             end
         end
 
-        print("[Saitama v29.10.24] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
+        print("[Saitama v29.11.4] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
     end)
 
     return true
@@ -1103,6 +1156,18 @@ function state.getRoot(character)
         or character.PrimaryPart
         or character:FindFirstChild("Torso")
         or character:FindFirstChild("UpperTorso")
+end
+
+function state.isBehindGuard(target)
+    local root = state.getRoot(localPlayer.Character)
+    local targetRoot = target and state.getRoot(target.Character)
+    if not root or not targetRoot then return false end
+
+    local offset = Vector3.new(root.Position.X - targetRoot.Position.X, 0, root.Position.Z - targetRoot.Position.Z)
+    local targetLook = Vector3.new(targetRoot.CFrame.LookVector.X, 0, targetRoot.CFrame.LookVector.Z)
+    if offset.Magnitude < 0.05 or targetLook.Magnitude < 0.05 then return false end
+
+    return offset.Unit:Dot(targetLook.Unit) <= config.guardFlankRearArcDot
 end
 
 function state.getHumanoid(character)
@@ -2701,6 +2766,252 @@ local function scanCombatSignals(target)
     return blocking, attacking, attackInfo, animationDodging == true
 end
 
+local function getAnimationId(attackInfo)
+    if not attackInfo or attackInfo.source ~= "ANIMATION" then return nil end
+    local animationId = tostring(attackInfo.animationId or attackInfo.identifier or ""):match("%d+")
+    if not animationId or animationDetection.ignoredAnimationIds[animationId] then return nil end
+    return animationId
+end
+
+local function saveDamageThreatAnimations()
+    if type(writefile) ~= "function" then return false end
+
+    local profiles = {}
+    for animationId, profile in pairs(state.damageThreatAnimations) do
+        if type(profile) == "table" then
+            profiles[tostring(animationId)] = {
+                observations = math.max(0, tonumber(profile.observations) or 0),
+                hitInstances = math.max(0, tonumber(profile.hitInstances) or 0),
+                damageEvents = math.max(0, tonumber(profile.damageEvents) or 0),
+                totalDamage = math.max(0, tonumber(profile.totalDamage) or 0),
+                lastDamage = math.max(0, tonumber(profile.lastDamage) or 0),
+                lastSeenAt = tonumber(profile.lastSeenAt) or 0,
+                lastDamageAt = tonumber(profile.lastDamageAt) or 0,
+                style = tostring(profile.style or "UNKNOWN"),
+                moveName = tostring(profile.moveName or "Unknown move"),
+                animationName = tostring(profile.animationName or ""),
+                animationKind = tostring(profile.animationKind or "UNKNOWN"),
+                lastDamagedInstance = tostring(profile.lastDamagedInstance or ""),
+            }
+        end
+    end
+
+    local success, contents = pcall(function()
+        return HttpService:JSONEncode({
+            version = 1,
+            updatedAt = os.time(),
+            profiles = profiles,
+        })
+    end)
+    if not success then
+        state.log("DAMAGE THREAT SAVE FAILED | JSON encoding failed")
+        return false
+    end
+
+    local written, result = pcall(writefile, config.damageThreatSaveFile, contents)
+    if not written or result == false then
+        state.log("DAMAGE THREAT SAVE FAILED | executor filesystem rejected file")
+        return false
+    end
+    if state.scheduleGitHubSync then state.scheduleGitHubSync() end
+    return true
+end
+
+local function scheduleDamageThreatSave()
+    if state.damageThreatSaveScheduled then return end
+    state.damageThreatSaveScheduled = true
+
+    task.delay(1.0, function()
+        state.damageThreatSaveScheduled = false
+        if not state.destroyed then
+            saveDamageThreatAnimations()
+        end
+    end)
+end
+
+local function loadDamageThreatAnimations()
+    if type(readfile) ~= "function" then return false end
+
+    local success, contents = pcall(readfile, config.damageThreatSaveFile)
+    if not success or type(contents) ~= "string" then return false end
+
+    local decodedOk, decoded = pcall(function()
+        return HttpService:JSONDecode(contents)
+    end)
+    if not decodedOk or type(decoded) ~= "table" or type(decoded.profiles) ~= "table" then
+        state.log("DAMAGE THREAT LOAD FAILED | invalid JSON profile file")
+        return false
+    end
+
+    local loaded = 0
+    for animationId, sourceProfile in pairs(decoded.profiles) do
+        local numericId = tostring(animationId):match("%d+")
+        if numericId and not animationDetection.ignoredAnimationIds[numericId] and type(sourceProfile) == "table" then
+            state.damageThreatAnimations[numericId] = {
+                observations = math.max(0, tonumber(sourceProfile.observations) or 0),
+                hitInstances = math.max(0, tonumber(sourceProfile.hitInstances) or 0),
+                damageEvents = math.max(0, tonumber(sourceProfile.damageEvents) or 0),
+                totalDamage = math.max(0, tonumber(sourceProfile.totalDamage) or 0),
+                lastDamage = math.max(0, tonumber(sourceProfile.lastDamage) or 0),
+                lastSeenAt = tonumber(sourceProfile.lastSeenAt) or 0,
+                lastDamageAt = tonumber(sourceProfile.lastDamageAt) or 0,
+                style = tostring(sourceProfile.style or "UNKNOWN"),
+                moveName = tostring(sourceProfile.moveName or "Unknown move"),
+                animationName = tostring(sourceProfile.animationName or ""),
+                animationKind = tostring(sourceProfile.animationKind or "UNKNOWN"),
+                lastDamagedInstance = tostring(sourceProfile.lastDamagedInstance or ""),
+            }
+            loaded += 1
+        end
+    end
+
+    state.log(string.format("DAMAGE THREAT PROFILES LOADED | %d animations | %s", loaded, config.damageThreatSaveFile))
+    return true
+end
+
+local function recordThreatAnimationSeen(target, attackInfo)
+    local animationId = getAnimationId(attackInfo)
+    if not animationId or not target then return false end
+
+    local playerKey = tostring(target.UserId or target.Name)
+    local startedAt = tonumber(attackInfo.startedAt) or tonumber(attackInfo.eventAt) or os.clock()
+    local instanceKey = animationId .. ":" .. string.format("%.3f", startedAt)
+    local recent = state.recentThreatAnimationByPlayer[playerKey]
+    local now = os.clock()
+
+    if not recent or recent.instanceKey ~= instanceKey then
+        local profile = state.damageThreatAnimations[animationId]
+        if not profile then
+            profile = {
+                observations = 0,
+                hitInstances = 0,
+                damageEvents = 0,
+                totalDamage = 0,
+                lastDamage = 0,
+                lastSeenAt = 0,
+                lastDamageAt = 0,
+                style = "UNKNOWN",
+                moveName = "Unknown move",
+                animationName = "",
+                animationKind = "UNKNOWN",
+                lastDamagedInstance = "",
+            }
+            state.damageThreatAnimations[animationId] = profile
+        end
+
+        profile.observations = (tonumber(profile.observations) or 0) + 1
+        profile.lastSeenAt = os.time()
+        profile.style = tostring(attackInfo.animationStyle or profile.style or "UNKNOWN")
+        profile.moveName = tostring(attackInfo.animationMoveName or profile.moveName or "Unknown move")
+        profile.animationName = tostring(attackInfo.animationName or profile.animationName or "")
+        profile.animationKind = tostring(attackInfo.animationKind or profile.animationKind or "UNKNOWN")
+    end
+
+    state.recentThreatAnimationByPlayer[playerKey] = {
+        instanceKey = instanceKey,
+        animationId = animationId,
+        startedAt = startedAt,
+        seenAt = now,
+        info = {
+            source = "ANIMATION",
+            identifier = tostring(attackInfo.identifier or animationId),
+            animationId = animationId,
+            animationName = tostring(attackInfo.animationName or ""),
+            animationKind = tostring(attackInfo.animationKind or "UNKNOWN"),
+            animationStyle = tostring(attackInfo.animationStyle or "UNKNOWN"),
+            animationMoveName = tostring(attackInfo.animationMoveName or "Unknown move"),
+            startedAt = startedAt,
+            timePosition = tonumber(attackInfo.timePosition) or 0,
+            normalizedTime = tonumber(attackInfo.normalizedTime) or 0,
+        },
+    }
+    return true
+end
+
+local function getDamageThreatProfile(attackInfo)
+    local animationId = getAnimationId(attackInfo)
+    if not animationId then return nil, 0 end
+
+    local profile = state.damageThreatAnimations[animationId]
+    if type(profile) ~= "table" then return nil, 0 end
+
+    local hitInstances = tonumber(profile.hitInstances) or 0
+    if hitInstances < config.damageThreatMinimumHits then return nil, 0 end
+
+    local observations = math.max(tonumber(profile.observations) or 0, hitInstances, 1)
+    local hitRate = math.clamp(hitInstances / observations, 0, 1)
+    local risk = math.clamp(0.72 + hitRate * 0.12 + math.min(0.12, (hitInstances - 1) * 0.035), 0, 0.96)
+    return profile, risk
+end
+
+local function learnDamageThreatAnimation(target, damage)
+    if not target or not tonumber(damage) or damage <= 0 then return false end
+
+    local playerKey = tostring(target.UserId or target.Name)
+    local _, attacking, attackInfo = scanCombatSignals(target)
+    local recent = state.recentThreatAnimationByPlayer[playerKey]
+    local now = os.clock()
+
+    if (not attacking or not attackInfo or attackInfo.source ~= "ANIMATION")
+        and recent and now - (tonumber(recent.seenAt) or 0) <= 0.85 then
+        attackInfo = recent.info
+    end
+
+    if (not attackInfo or attackInfo.source ~= "ANIMATION") and target == state.target
+        and state.targetAttackInfo and now - (tonumber(state.targetAttackInfo.lastSeen) or 0) <= 0.85 then
+        attackInfo = state.targetAttackInfo
+    end
+
+    local animationId = getAnimationId(attackInfo)
+    if not animationId then return false end
+
+    local profile = state.damageThreatAnimations[animationId]
+    if not profile then
+        profile = {
+            observations = 0,
+            hitInstances = 0,
+            damageEvents = 0,
+            totalDamage = 0,
+            lastDamage = 0,
+            lastSeenAt = 0,
+            lastDamageAt = 0,
+            style = "UNKNOWN",
+            moveName = "Unknown move",
+            animationName = "",
+            animationKind = "UNKNOWN",
+            lastDamagedInstance = "",
+        }
+        state.damageThreatAnimations[animationId] = profile
+    end
+
+    local startedAt = tonumber(attackInfo.startedAt) or tonumber(attackInfo.eventAt) or now
+    local instanceKey = animationId .. ":" .. string.format("%.3f", startedAt)
+    if profile.lastDamagedInstance ~= instanceKey then
+        profile.hitInstances = (tonumber(profile.hitInstances) or 0) + 1
+        profile.lastDamagedInstance = instanceKey
+    end
+
+    profile.observations = math.max(tonumber(profile.observations) or 0, 1)
+    profile.damageEvents = (tonumber(profile.damageEvents) or 0) + 1
+    profile.totalDamage = (tonumber(profile.totalDamage) or 0) + damage
+    profile.lastDamage = damage
+    profile.lastDamageAt = os.time()
+    profile.style = tostring(attackInfo.animationStyle or profile.style or "UNKNOWN")
+    profile.moveName = tostring(attackInfo.animationMoveName or profile.moveName or "Unknown move")
+    profile.animationName = tostring(attackInfo.animationName or profile.animationName or "")
+    profile.animationKind = tostring(attackInfo.animationKind or profile.animationKind or "UNKNOWN")
+
+    state.log(string.format("DAMAGE ANIMATION LEARNED | %s | id=%s | hits=%d | damage=%.1f | observations=%d",
+        profile.moveName,
+        animationId,
+        tonumber(profile.hitInstances) or 0,
+        damage,
+        tonumber(profile.observations) or 0
+    ))
+    scheduleDamageThreatSave()
+    return true
+end
+
 local function bindTargetAttackEvents(target)
     local humanoid = target and state.getHumanoid(target.Character)
     local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
@@ -3577,7 +3888,7 @@ local function testWebhook()
     if not requestFunction then
         local message = "No executor request/http_request API is available. Direct Discord webhook delivery is unavailable in this executor build."
         state.webhookLastError = message
-        print("[Saitama v29.10.24] " .. message)
+        print("[Saitama v29.11.4] " .. message)
         return false, message
     end
 
@@ -3853,12 +4164,12 @@ local function setFeedbackTarget(label, comboName)
     updateFeedbackUI()
 end
 
-local function sendKey(name, down)
+local function sendKey(name, down, force)
     local key = Enum.KeyCode[name]
     if not key then return false end
 
     local currentlyDown = state.injectedKeys[name] == true
-    if currentlyDown == down then
+    if currentlyDown == down and not force then
         return true
     end
 
@@ -4107,6 +4418,7 @@ local function clearPath()
     navigation.targetUserId = nil
     navigation.lastProgressPosition = nil
     navigation.lastJumpIndex = nil
+    navigation.lastMoveGoal = nil
 end
 
 local function yieldToPlayerMovement()
@@ -4336,6 +4648,29 @@ local function requestPath(target)
     return true
 end
 
+local function requestNavigationJump(humanoid, now, jumpKey)
+    local navigation = state.navigation
+    if not humanoid or state.busy or state.dashing or now < state.ultimateMovementPauseUntil then
+        return false
+    end
+
+    if humanoid.FloorMaterial == Enum.Material.Air then return false end
+    local humanoidState = humanoid:GetState()
+    if humanoidState == Enum.HumanoidStateType.Jumping or humanoidState == Enum.HumanoidStateType.Freefall
+        or humanoidState == Enum.HumanoidStateType.Seated then
+        return false
+    end
+
+    if now - navigation.lastJumpAt < config.pathJumpCooldown then return false end
+    if jumpKey and navigation.lastJumpIndex == jumpKey
+        and now - navigation.lastJumpAt < config.pathJumpRetryCooldown then return false end
+
+    humanoid.Jump = true
+    navigation.lastJumpAt = now
+    navigation.lastJumpIndex = jumpKey or "NAVIGATION"
+    return true
+end
+
 local function walkToward(target)
     if manualMovementActive() then
         stopAutoRun(true)
@@ -4383,9 +4718,13 @@ local function walkToward(target)
             stopAutoRun()
         end
 
-        if now - navigation.lastMoveCommand >= config.directMoveInterval then
+        local moveGoalChanged = not navigation.lastMoveGoal
+            or (goal - navigation.lastMoveGoal).Magnitude >= config.directMoveGoalThreshold
+        local moveCommandExpired = now - navigation.lastMoveCommand >= config.directMoveRefreshInterval
+        if now - navigation.lastMoveCommand >= config.directMoveInterval and (moveGoalChanged or moveCommandExpired) then
             humanoid:MoveTo(goal)
             navigation.lastMoveCommand = now
+            navigation.lastMoveGoal = goal
         end
 
         if targetDistance > config.attackRange + 1 and now - navigation.lastJumpAt >= config.pathJumpCooldown then
@@ -4396,8 +4735,9 @@ local function walkToward(target)
                 local lowHit = state.raycastCollidable(lowOrigin, lookDirection, target)
                 local highHit = state.raycastCollidable(lowOrigin + Vector3.new(0, 3.2, 0), lookDirection, target)
                 if lowHit and not highHit then
-                    humanoid.Jump = true
-                    navigation.lastJumpAt = now
+                    requestNavigationJump(humanoid, now, "DIRECT_OBSTACLE")
+                elseif not lowHit then
+                    navigation.lastJumpIndex = nil
                 end
             end
         end
@@ -4407,10 +4747,7 @@ local function walkToward(target)
             local moved = (myRoot.Position - previousPosition).Magnitude
 
             if moved < config.stuckDistanceThreshold and state.distTo(target) > config.attackRange + 2 then
-                if now - navigation.lastJumpAt >= config.pathJumpCooldown then
-                    humanoid.Jump = true
-                    navigation.lastJumpAt = now
-                end
+                requestNavigationJump(humanoid, now, "DIRECT_STUCK")
                 navigation.forcePath = true
                 navigation.blocked = true
                 navigation.lastGoal = nil
@@ -4470,14 +4807,17 @@ local function walkToward(target)
         stopAutoRun()
     end
 
-    if waypoint.Action == Enum.PathWaypointAction.Jump and now - navigation.lastJumpAt >= config.pathJumpCooldown then
-        humanoid.Jump = true
-        navigation.lastJumpAt = now
+    if waypoint.Action == Enum.PathWaypointAction.Jump then
+        requestNavigationJump(humanoid, now, navigation.waypointIndex)
     end
 
-    if now - navigation.lastMoveCommand >= config.movementInterval then
+    local waypointChanged = not navigation.lastMoveGoal
+        or (waypoint.Position - navigation.lastMoveGoal).Magnitude >= 0.8
+    local waypointCommandExpired = now - navigation.lastMoveCommand >= 0.34
+    if now - navigation.lastMoveCommand >= config.movementInterval and (waypointChanged or waypointCommandExpired) then
         humanoid:MoveTo(waypoint.Position)
         navigation.lastMoveCommand = now
+        navigation.lastMoveGoal = waypoint.Position
     end
 
     if now - navigation.lastProgressCheck >= config.stuckCheckInterval then
@@ -4486,10 +4826,7 @@ local function walkToward(target)
         local waypointDistance = (myRoot.Position - waypoint.Position).Magnitude
 
         if moved < config.stuckDistanceThreshold and waypointDistance > config.pathWaypointReachDistance + 1 then
-            if now - navigation.lastJumpAt >= config.pathJumpCooldown then
-                humanoid.Jump = true
-                navigation.lastJumpAt = now
-            end
+            requestNavigationJump(humanoid, now, "PATH_STUCK_" .. tostring(navigation.waypointIndex))
             navigation.blocked = true
             navigation.forcePath = true
             navigation.lastCompute = -math.huge
@@ -4512,6 +4849,22 @@ state.maintainCombatFootwork = function(target, distance, committed)
     local targetRoot = state.getRoot(target.Character)
     if not humanoid or not root or not targetRoot or humanoid.Health <= 0 then
         return false
+    end
+
+    if state.targetBlocking == true and state.isBehindGuard(target) then
+        local navigation = state.navigation
+        if navigation.path or navigation.computing then
+            navigation.token += 1
+            navigation.computing = false
+            clearPath()
+            navigation.forcePath = false
+        end
+        humanoid:MoveTo(root.Position)
+        state.approaching = false
+        state.navigationMode = "GUARD REAR HOLD"
+        state.faceTarget(target)
+        state.footworkMode = "GUARD REAR HOLD"
+        return true
     end
 
     distance = (targetRoot.Position - root.Position).Magnitude
@@ -4576,6 +4929,7 @@ state.maintainCombatFootwork = function(target, distance, committed)
     if now - navigation.lastMoveCommand >= config.combatFootworkInterval then
         humanoid:MoveTo(goal)
         navigation.lastMoveCommand = now
+        navigation.lastMoveGoal = goal
         navigation.lastGoal = goal
     end
 
@@ -5897,11 +6251,16 @@ local function bindLocalDamageSignals(character)
             state.lastLocalDamageAt = now
             state.lastLocalDamageAmount = damage
             state.recentDamageUntil = now + 0.7
-            learnAttackImpactFromDamage()
             local aggressor = state.findRecentAggressor()
             local damageTarget = aggressor
                 or state.comboTarget and state.targetAlive(state.comboTarget) and state.comboTarget
                 or state.target and state.targetAlive(state.target) and state.target
+            learnAttackImpactFromDamage()
+            if aggressor then
+                learnDamageThreatAnimation(aggressor, damage)
+            elseif damageTarget then
+                learnDamageThreatAnimation(damageTarget, damage)
+            end
             recordLossDamage(damage, damageTarget, aggressor ~= nil)
 
             if aggressor then
@@ -6069,6 +6428,7 @@ local function saveBehaviorProfiles()
 
     local written, result = pcall(writefile, config.behaviorSaveFile, contents)
     if not written or result == false then return false end
+    if state.scheduleGitHubSync then state.scheduleGitHubSync() end
     return true
 end
 
@@ -6457,7 +6817,7 @@ local function createFeedbackUI()
 
     local frame = Instance.new("Frame")
     frame.Name = "CombatPanel"
-    frame.Size = UDim2.new(0, 318, 0, 265)
+    frame.Size = UDim2.new(0, 318, 0, 294)
     frame.AnchorPoint = Vector2.new(1, 1)
     frame.Position = UDim2.new(1, -18, 1, -18)
     frame.BackgroundColor3 = Color3.fromRGB(31, 33, 36)
@@ -6609,7 +6969,519 @@ local function createFeedbackUI()
         updateFeedbackUI()
     end, UDim2.new(0, 298, 0, 24))
 
+    state.githubSyncButton = createFeedbackButton(frame, "GITHUB SYNC", Color3.fromRGB(54, 75, 105), UDim2.new(0, 10, 0, 258), function()
+        if state.openGitHubSettings then state.openGitHubSettings() end
+    end, UDim2.new(0, 298, 0, 25))
+
     updateFeedbackUI()
+end
+
+state.base64Encode = function(data)
+    local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local output = {}
+    for index = 1, #data, 3 do
+        local first = string.byte(data, index) or 0
+        local second = string.byte(data, index + 1)
+        local third = string.byte(data, index + 2)
+        local value = first * 65536 + (second or 0) * 256 + (third or 0)
+        local a = math.floor(value / 262144) % 64 + 1
+        local b = math.floor(value / 4096) % 64 + 1
+        local c = math.floor(value / 64) % 64 + 1
+        local d = value % 64 + 1
+        output[#output + 1] = string.sub(alphabet, a, a)
+        output[#output + 1] = string.sub(alphabet, b, b)
+        output[#output + 1] = second and string.sub(alphabet, c, c) or "="
+        output[#output + 1] = third and string.sub(alphabet, d, d) or "="
+    end
+    return table.concat(output)
+end
+
+state.base64Decode = function(data)
+    local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local lookup = {}
+    for index = 1, #alphabet do
+        lookup[string.sub(alphabet, index, index)] = index - 1
+    end
+    data = tostring(data or ""):gsub("[^%w%+/%=]", "")
+    local output = {}
+    for index = 1, #data, 4 do
+        local a = lookup[string.sub(data, index, index)] or 0
+        local b = lookup[string.sub(data, index + 1, index + 1)] or 0
+        local cChar = string.sub(data, index + 2, index + 2)
+        local dChar = string.sub(data, index + 3, index + 3)
+        local c = lookup[cChar] or 0
+        local d = lookup[dChar] or 0
+        local value = a * 262144 + b * 4096 + c * 64 + d
+        output[#output + 1] = string.char(math.floor(value / 65536) % 256)
+        if cChar ~= "=" and cChar ~= "" then
+            output[#output + 1] = string.char(math.floor(value / 256) % 256)
+        end
+        if dChar ~= "=" and dChar ~= "" then
+            output[#output + 1] = string.char(value % 256)
+        end
+    end
+    return table.concat(output)
+end
+
+state.githubRequest = function(method, path, body)
+    if type(state.githubToken) ~= "string" or state.githubToken == "" then
+        return nil, 0, "GitHub token is not configured"
+    end
+    local requestFunction, requestName = getRequestFunction()
+    if not requestFunction then
+        return nil, 0, "Executor does not expose request/http_request"
+    end
+
+    local headers = {
+        ["Authorization"] = "Bearer " .. state.githubToken,
+        ["Accept"] = "application/vnd.github+json",
+        ["X-GitHub-Api-Version"] = "2022-11-28",
+        ["User-Agent"] = "SaitamaAI-Combat-Learning",
+    }
+    if body then headers["Content-Type"] = "application/json" end
+
+    local requestOptions = {
+        Url = "https://api.github.com" .. path,
+        Method = method,
+        Headers = headers,
+    }
+    if body then requestOptions.Body = HttpService:JSONEncode(body) end
+
+    local requestOk, response = pcall(requestFunction, requestOptions)
+    if not requestOk or type(response) ~= "table" then
+        return nil, 0, tostring(response or requestName .. " failed")
+    end
+
+    local statusCode = tonumber(response.StatusCode or response.Status or response.status_code) or 0
+    local responseBody = response.Body or response.body or ""
+    local decoded
+    if type(responseBody) == "string" and responseBody ~= "" then
+        local decodeOk, result = pcall(function() return HttpService:JSONDecode(responseBody) end)
+        if decodeOk then decoded = result end
+    end
+
+    if statusCode < 200 or statusCode >= 300 then
+        local message = type(decoded) == "table" and tostring(decoded.message or decoded.error or "GitHub request failed") or "GitHub request failed"
+        return decoded, statusCode, message .. " (HTTP " .. tostring(statusCode) .. ")"
+    end
+    return decoded, statusCode, nil
+end
+
+state.loadGitHubToken = function()
+    if type(readfile) ~= "function" then return false end
+    local ok, token = pcall(readfile, config.githubTokenFile)
+    if not ok or type(token) ~= "string" then return false end
+    token = token:gsub("^%s+", ""):gsub("%s+$", "")
+    if token == "" then return false end
+    state.githubToken = token
+    state.githubSyncStatus = "TOKEN SAVED LOCALLY"
+    return true
+end
+
+state.saveGitHubToken = function(token)
+    token = tostring(token or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if #token < 20 or token:find("%s") then
+        return false, "That does not look like a GitHub token. Use a fine-grained token."
+    end
+    if type(writefile) ~= "function" then
+        return false, "Executor writefile is unavailable; the token cannot be saved locally."
+    end
+
+    local previousToken = state.githubToken
+    state.githubToken = token
+    local requestFunction = getRequestFunction()
+    if not requestFunction then
+        state.githubToken = previousToken
+        return false, "This executor does not expose request/http_request, which GitHub API sync requires."
+    end
+
+    local repository, repositoryStatus, repositoryError = state.githubRequest("GET", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository)
+    if repositoryStatus ~= 200 or type(repository) ~= "table" then
+        state.githubToken = previousToken
+        return false, repositoryError or "The token cannot access the configured repository."
+    end
+
+    local writeOk, writeResult = pcall(writefile, config.githubTokenFile, token)
+    if not writeOk or writeResult == false then
+        state.githubToken = previousToken
+        return false, "GitHub verified the token, but the executor could not save it."
+    end
+
+    state.githubSyncStatus = "REPOSITORY ACCESS VERIFIED"
+    state.log("GITHUB TOKEN VERIFIED | repository=" .. config.githubOwner .. "/" .. config.githubRepository .. " | token saved locally")
+    return true, state.githubSyncStatus
+end
+
+state.buildGitHubDocuments = function()
+    local wasBusy = state.githubSyncBusy
+    state.githubBuildingDocuments = true
+    state.githubSyncBusy = true
+    saveDamageThreatAnimations()
+    saveBehaviorProfiles()
+    saveLearnedCombos()
+    state.githubSyncBusy = wasBusy
+    state.githubBuildingDocuments = false
+
+    local function readLocal(path, fallback)
+        if type(readfile) == "function" then
+            local ok, contents = pcall(readfile, path)
+            if ok and type(contents) == "string" and contents ~= "" then return contents end
+        end
+        return HttpService:JSONEncode(fallback)
+    end
+
+    local anonymousBehaviorProfiles = {}
+    local behaviorIndex = 0
+    for _, profile in pairs(state.behaviorProfiles) do
+        if type(profile) == "table" then
+            behaviorIndex += 1
+            local safeProfile = {}
+            for key, value in pairs(profile) do
+                if key ~= "playerName" and key ~= "userId" and key ~= "sequences" then
+                    safeProfile[key] = value
+                end
+            end
+            safeProfile.sequences = {}
+            for _, sequence in ipairs(profile.sequences or {}) do
+                if type(sequence) == "table" then
+                    table.insert(safeProfile.sequences, {
+                        damagePercent = sequence.damagePercent,
+                        animations = sequence.animations,
+                        moveDetails = sequence.moveDetails,
+                        recordedAt = sequence.recordedAt,
+                    })
+                end
+            end
+            anonymousBehaviorProfiles["SaitamaProfile_" .. behaviorIndex] = safeProfile
+        end
+    end
+
+    local anonymousOpponentProfiles = {}
+    local opponentIndex = 0
+    for _, profile in pairs(state.opponentProfiles) do
+        if type(profile) == "table" then
+            opponentIndex += 1
+            local safeProfile = {}
+            for key, value in pairs(profile) do
+                if key ~= "userId" and key ~= "playerName" and key ~= "username" and key ~= "displayName" and key ~= "name" then
+                    safeProfile[key] = value
+                end
+            end
+            anonymousOpponentProfiles["OpponentProfile_" .. opponentIndex] = safeProfile
+        end
+    end
+
+    local safeLossLearning = {
+        damageEvents = state.lossLearning.damageEvents,
+        deaths = state.lossLearning.deaths,
+        totalDamage = state.lossLearning.totalDamage,
+        lastCause = state.lossLearning.lastCause,
+        lastConfidence = state.lossLearning.lastConfidence,
+        causes = state.lossLearning.causes,
+        policies = state.lossLearning.policies,
+    }
+
+    local comboFallback = {
+        version = 36,
+        combos = state.learnedCombos,
+        feedback = state.feedbackStats,
+        attackStats = state.attackStats,
+        comboStats = state.comboStats,
+        opponentProfiles = anonymousOpponentProfiles,
+        attackAnimationProfiles = state.attackAnimationProfiles,
+        defenseTiming = state.defenseTiming,
+        defenseStats = state.defenseStats,
+        dodgeDirectionStats = state.dodgeDirectionStats,
+        lossLearning = safeLossLearning,
+        comboAttemptsTotal = state.comboAttemptsTotal,
+        generatedIndex = state.generatedIndex,
+    }
+
+    local learnedCombosDocument = readLocal(config.saveFile, comboFallback)
+    local comboDocumentOk, comboDocument = pcall(function() return HttpService:JSONDecode(learnedCombosDocument) end)
+    if comboDocumentOk and type(comboDocument) == "table" then
+        comboDocument.opponentProfiles = anonymousOpponentProfiles
+        comboDocument.lossLearning = safeLossLearning
+        learnedCombosDocument = HttpService:JSONEncode(comboDocument)
+    else
+        learnedCombosDocument = HttpService:JSONEncode(comboFallback)
+    end
+
+    return {
+        ["DamageThreatAnimations.json"] = readLocal(config.damageThreatSaveFile, {version = 1, profiles = state.damageThreatAnimations}),
+        ["BehaviorProfiles.json"] = HttpService:JSONEncode({version = 1, updatedAt = os.time(), profiles = anonymousBehaviorProfiles}),
+        ["LearnedCombos.json"] = learnedCombosDocument,
+        ["ComboStatistics.json"] = HttpService:JSONEncode({
+            version = 1,
+            updatedAt = os.time(),
+            comboStats = state.comboStats,
+            attackStats = state.attackStats,
+            feedbackStats = state.feedbackStats,
+            comboAttemptsTotal = state.comboAttemptsTotal,
+        }),
+        ["OpponentProfiles.json"] = HttpService:JSONEncode({version = 1, updatedAt = os.time(), profiles = anonymousOpponentProfiles}),
+        ["DefenseStatistics.json"] = HttpService:JSONEncode({
+            version = 1,
+            updatedAt = os.time(),
+            defenseStats = state.defenseStats,
+            dodgeDirectionStats = state.dodgeDirectionStats,
+            defenseTiming = state.defenseTiming,
+        }),
+        ["DeathAnalysis.json"] = HttpService:JSONEncode({version = 1, updatedAt = os.time(), lossLearning = safeLossLearning}),
+    }
+end
+
+state.githubPutFile = function(fileName, contents)
+    local filePath = config.githubDataFolder .. "/" .. fileName
+    local encodedPath = filePath:gsub(" ", "%%20")
+    local existing, getStatus, getError = state.githubRequest("GET", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository .. "/contents/" .. encodedPath .. "?ref=" .. config.githubBranch)
+    if getStatus ~= 200 and getStatus ~= 404 then
+        return false, getError or "Could not check the existing GitHub file."
+    end
+
+    local payload = {
+        message = "SaitamaAI learning sync: " .. fileName .. " (" .. os.date("!%Y-%m-%d %H:%M:%S") .. " UTC)",
+        content = state.base64Encode(contents),
+        branch = config.githubBranch,
+    }
+    if type(existing) == "table" and type(existing.sha) == "string" then payload.sha = existing.sha end
+
+    local result, status, putError = state.githubRequest("PUT", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository .. "/contents/" .. encodedPath, payload)
+    if status ~= 200 and status ~= 201 then
+        return false, putError or "GitHub refused the file update."
+    end
+    return true, type(result) == "table" and result.commit and result.commit.sha or nil
+end
+
+state.syncGitHubData = function()
+    if state.githubSyncBusy then return false, "A GitHub sync is already running." end
+    if type(state.githubToken) ~= "string" or state.githubToken == "" then
+        state.githubSyncStatus = "TOKEN REQUIRED"
+        return false, "Configure a GitHub token first."
+    end
+
+    state.githubSyncBusy = true
+    state.githubSyncDirty = false
+    state.githubSyncStatus = "SYNCING"
+    if state.githubSyncButton then state.githubSyncButton.Text = "SYNCING..." end
+
+    local success, documents = pcall(state.buildGitHubDocuments)
+    if not success or type(documents) ~= "table" then
+        state.githubSyncBusy = false
+        state.githubSyncStatus = "BUILD FAILED"
+        if state.githubSyncButton then state.githubSyncButton.Text = "GITHUB SYNC" end
+        return false, "Could not prepare learning files: " .. tostring(documents)
+    end
+
+    local uploaded = 0
+    local documentCount = 0
+    local failures = {}
+    for _ in pairs(documents) do documentCount += 1 end
+    for fileName, contents in pairs(documents) do
+        if state.destroyed then break end
+        local ok, result = state.githubPutFile(fileName, contents)
+        if ok then
+            uploaded += 1
+        else
+            failures[#failures + 1] = fileName .. ": " .. tostring(result)
+        end
+        task.wait(0.15)
+    end
+
+    state.githubSyncBusy = false
+    state.githubLastSyncAt = os.clock()
+    state.githubSyncDirty = state.githubSyncDirty or #failures > 0
+    state.githubSyncStatus = "SYNCED " .. uploaded .. "/" .. documentCount
+    if state.githubSyncButton then state.githubSyncButton.Text = "GITHUB SYNC" end
+    if #failures == 0 then
+        state.log("GITHUB LEARNING SYNC COMPLETE | " .. uploaded .. " files uploaded to " .. config.githubDataFolder)
+        if state.githubSyncDirty then state.scheduleGitHubSync() end
+        return true, state.githubSyncStatus
+    end
+    state.log("GITHUB LEARNING SYNC PARTIAL | " .. table.concat(failures, " | "))
+    if state.githubSyncDirty and not state.destroyed then state.scheduleGitHubSync() end
+    return false, table.concat(failures, "\n")
+end
+
+state.scheduleGitHubSync = function()
+    if not state.githubToken or state.destroyed or state.githubBuildingDocuments then return end
+    state.githubSyncDirty = true
+    if state.githubSyncBusy or state.githubSyncScheduled then return end
+    state.githubSyncScheduled = true
+
+    task.delay(config.githubSyncDebounce, function()
+        state.githubSyncScheduled = false
+        if state.destroyed or not state.githubSyncDirty or not state.githubToken then return end
+        local elapsed = os.clock() - state.githubLastSyncAt
+        if elapsed < config.githubSyncMinimumInterval then
+            task.delay(config.githubSyncMinimumInterval - elapsed, function()
+                if not state.destroyed and state.githubSyncDirty then
+                    task.spawn(state.syncGitHubData)
+                end
+            end)
+            return
+        end
+        task.spawn(state.syncGitHubData)
+    end)
+end
+
+state.openGitHubSettings = function()
+    if not state.gui then return end
+    if state.githubSettingsFrame then
+        state.githubSettingsFrame:Destroy()
+        state.githubSettingsFrame = nil
+    end
+
+    local overlay = Instance.new("Frame")
+    overlay.Name = "GitHubSettings"
+    overlay.Size = UDim2.new(0, 390, 0, 226)
+    overlay.AnchorPoint = Vector2.new(0.5, 0.5)
+    overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
+    overlay.BackgroundColor3 = Color3.fromRGB(27, 29, 33)
+    overlay.BorderSizePixel = 0
+    overlay.ZIndex = 30
+    overlay.Parent = state.gui
+    state.githubSettingsFrame = overlay
+
+    local overlayCorner = Instance.new("UICorner")
+    overlayCorner.CornerRadius = UDim.new(0, 6)
+    overlayCorner.Parent = overlay
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -24, 0, 26)
+    title.Position = UDim2.new(0, 12, 0, 10)
+    title.BackgroundTransparency = 1
+    title.Text = "GITHUB LEARNING SYNC"
+    title.TextColor3 = Color3.fromRGB(240, 242, 245)
+    title.TextSize = 15
+    title.Font = Enum.Font.SourceSansSemibold
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.ZIndex = 31
+    title.Parent = overlay
+
+    local description = Instance.new("TextLabel")
+    description.Size = UDim2.new(1, -24, 0, 50)
+    description.Position = UDim2.new(0, 12, 0, 39)
+    description.BackgroundTransparency = 1
+    description.Text = "Fine-grained token: select ONLY fischisreal/Simple-Luau and Contents: Read and write. Saved locally as plaintext. It can edit any file in this repo, so never share the token or run untrusted scripts."
+    description.TextWrapped = true
+    description.TextColor3 = Color3.fromRGB(180, 187, 198)
+    description.TextSize = 11
+    description.Font = Enum.Font.SourceSans
+    description.TextXAlignment = Enum.TextXAlignment.Left
+    description.ZIndex = 31
+    description.Parent = overlay
+
+    local tokenBox = Instance.new("TextBox")
+    tokenBox.Size = UDim2.new(1, -24, 0, 34)
+    tokenBox.Position = UDim2.new(0, 12, 0, 96)
+    tokenBox.BackgroundColor3 = Color3.fromRGB(43, 46, 52)
+    tokenBox.BorderSizePixel = 0
+    tokenBox.TextColor3 = Color3.fromRGB(240, 242, 245)
+    tokenBox.PlaceholderColor3 = Color3.fromRGB(145, 151, 160)
+    tokenBox.PlaceholderText = state.githubToken and "Enter a replacement token" or "Paste fine-grained GitHub token here"
+    tokenBox.Text = ""
+    tokenBox.ClearTextOnFocus = false
+    tokenBox.TextSize = 12
+    tokenBox.Font = Enum.Font.Code
+    tokenBox.ZIndex = 31
+    tokenBox.Parent = overlay
+
+    local status = Instance.new("TextLabel")
+    status.Size = UDim2.new(1, -24, 0, 25)
+    status.Position = UDim2.new(0, 12, 0, 137)
+    status.BackgroundTransparency = 1
+    status.Text = state.githubSyncStatus
+    status.TextColor3 = Color3.fromRGB(176, 190, 210)
+    status.TextSize = 10
+    status.Font = Enum.Font.SourceSans
+    status.TextXAlignment = Enum.TextXAlignment.Left
+    status.ZIndex = 31
+    status.Parent = overlay
+
+    local saveButton = Instance.new("TextButton")
+    saveButton.Size = UDim2.new(0, 112, 0, 32)
+    saveButton.Position = UDim2.new(0, 12, 1, -44)
+    saveButton.BackgroundColor3 = Color3.fromRGB(60, 106, 76)
+    saveButton.Text = "SAVE TOKEN"
+    saveButton.TextColor3 = Color3.new(1, 1, 1)
+    saveButton.TextSize = 12
+    saveButton.Font = Enum.Font.SourceSansSemibold
+    saveButton.ZIndex = 31
+    saveButton.Parent = overlay
+
+    local syncButton = Instance.new("TextButton")
+    syncButton.Size = UDim2.new(0, 112, 0, 32)
+    syncButton.Position = UDim2.new(0, 132, 1, -44)
+    syncButton.BackgroundColor3 = Color3.fromRGB(54, 75, 105)
+    syncButton.Text = "SYNC NOW"
+    syncButton.TextColor3 = Color3.new(1, 1, 1)
+    syncButton.TextSize = 12
+    syncButton.Font = Enum.Font.SourceSansSemibold
+    syncButton.ZIndex = 31
+    syncButton.Parent = overlay
+
+    local closeButton = Instance.new("TextButton")
+    closeButton.Size = UDim2.new(0, 112, 0, 32)
+    closeButton.Position = UDim2.new(1, -124, 1, -44)
+    closeButton.BackgroundColor3 = Color3.fromRGB(76, 78, 84)
+    closeButton.Text = "CLOSE"
+    closeButton.TextColor3 = Color3.new(1, 1, 1)
+    closeButton.TextSize = 12
+    closeButton.Font = Enum.Font.SourceSansSemibold
+    closeButton.ZIndex = 31
+    closeButton.Parent = overlay
+
+    table.insert(state.guiConnections, saveButton.Activated:Connect(function()
+        status.Text = "VERIFYING TOKEN..."
+        saveButton.Active = false
+        task.spawn(function()
+            local ok, message = state.saveGitHubToken(tokenBox.Text)
+            status.Text = message
+            saveButton.Active = true
+            if ok then
+                tokenBox.Text = ""
+                task.spawn(state.syncGitHubData)
+            end
+        end)
+    end))
+
+    table.insert(state.guiConnections, syncButton.Activated:Connect(function()
+        status.Text = "SYNCING LEARNING DATA..."
+        task.spawn(function()
+            local ok, message = state.syncGitHubData()
+            status.Text = tostring(message)
+        end)
+    end))
+
+    table.insert(state.guiConnections, closeButton.Activated:Connect(function()
+        overlay:Destroy()
+        state.githubSettingsFrame = nil
+    end))
+end
+
+state.verifySavedGitHubToken = function()
+    if not state.loadGitHubToken() then
+        state.githubSyncStatus = "TOKEN REQUIRED"
+        return false
+    end
+    if not getRequestFunction() then
+        state.githubSyncStatus = "EXECUTOR HTTP REQUEST API REQUIRED"
+        return false
+    end
+    local repository, repositoryStatus = state.githubRequest("GET", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository)
+    if repositoryStatus ~= 200 or type(repository) ~= "table" then
+        state.githubToken = nil
+        state.githubSyncStatus = "TOKEN INVALID OR REPOSITORY ACCESS FAILED"
+        return false
+    end
+    state.githubSyncStatus = "REPOSITORY ACCESS VERIFIED"
+    task.delay(3, function()
+        if not state.destroyed and state.githubToken then
+            task.spawn(state.syncGitHubData)
+        end
+    end)
+    return true
 end
 
 local function detectRecordedFinisher(actions)
@@ -7137,6 +8009,7 @@ saveLearnedCombos = function()
     end
 
     state.log(string.format("SAVED %d COMBOS | %s", #state.learnedCombos, config.saveFile))
+    if state.scheduleGitHubSync then state.scheduleGitHubSync() end
     return true
 end
 
@@ -9250,8 +10123,8 @@ local function executeComboAction(action, target, token, comboName, comboContext
     end
 
     if action.action == "M1" then
-        if state.targetBlocking == true then
-            state.log("COMBO INTERRUPTED | target started blocking; switching to guard-break decision")
+        if state.targetBlocking == true and not state.isBehindGuard(target) then
+            state.log("COMBO INTERRUPTED | target guarding from the front; switching to rear-angle guard-break decision")
             return false
         end
 
@@ -9414,7 +10287,7 @@ local function executeComboAction(action, target, token, comboName, comboContext
 end
 
 local function chooseContextualFinisher(target, finisherType)
-    if state.targetBlocking == true then return "NORMAL" end
+    if state.targetBlocking == true and not state.isBehindGuard(target) then return "NORMAL" end
 
     local physicalState = state.targetState(target)
     local distance = state.distTo(target)
@@ -9652,10 +10525,75 @@ local function startRecordedCombo(combo, target, index)
     return true
 end
 
+local function getImmediateM1Extension(target, distance)
+    if not config.autoUseAvailableSkills or not state.targetAlive(target) then return nil end
+
+    local now = os.clock()
+    local style = state.getLocalCharacterStyle()
+    local targetMode = state.targetState(target)
+    local bestCombo
+    local bestIndex
+    local bestScore = -math.huge
+
+    for index, combo in ipairs(state.learnedCombos) do
+        local actions = combo.actions
+        local firstAction = actions and actions[1]
+        local slot = firstAction and firstAction.action == "Skill" and tonumber(firstAction.slot)
+        if slot and (not combo.characterStyle or combo.characterStyle == style)
+            and combo.dashHitRoute ~= true
+            and (not combo.ultimateOnly or state.isSaitamaUltimateActive()
+                and (not combo.ultimateSlot or not state.ultimateMoveUsedSlots[combo.ultimateSlot])
+                and (not combo.requiresEnemyEvasive or state.hasRecentTargetEvasive(target)))
+            and (not combo.groundedOnly or config.groundedComboEnabled and targetMode == "downed"
+                and distance <= config.groundedComboRange)
+            and (not combo.downslamCombo or targetMode == "airborne")
+            and state.isCharacterSkillAllowed(slot, false)
+            and now >= (tonumber(state.cooldowns[slot]) or 0) then
+            local skillRange = state.getSkillMaxRange(slot)
+            local routeRange = tonumber(firstAction.maxRange)
+            local effectiveRange = routeRange and math.min(skillRange, routeRange) or skillRange
+            local followupM1Count = 0
+
+            for actionIndex = 2, #actions do
+                if actions[actionIndex].action == "M1" then
+                    followupM1Count += 1
+                end
+            end
+
+            if followupM1Count >= 2 and distance <= effectiveRange + 0.35 then
+                local attempts = tonumber(combo.attempts) or 0
+                local hits = tonumber(combo.hits) or 0
+                local hitRate = (hits + 1.5) / (attempts + 3)
+                local stunRate = math.clamp(tonumber(combo.averageStunChain) or 0, 0, 1)
+                local score = hitRate * 0.55 + stunRate * 0.25
+                    + math.clamp(tonumber(combo.score) or 0, -10, 10) * 0.01
+
+                if combo.tacticalRole == "PUNISH" then score += 0.08 end
+                if style == "SAITAMA" and slot == 4 then score += 0.28 end
+                if combo.name == state.lastComboName then score -= 0.035 end
+
+                if score > bestScore then
+                    bestScore = score
+                    bestCombo = combo
+                    bestIndex = index
+                end
+            end
+        end
+    end
+
+    return bestCombo, bestIndex
+end
+
 local function startBasicAttacks(target, attackCount, continueIntoCombo)
     if state.busy or state.recording then return end
 
     attackCount = math.clamp(math.floor(tonumber(attackCount) or 4), 1, 4)
+    local extensionCombo
+    local extensionIndex
+    local extensionSelected = false
+    if attackCount == 4 and not continueIntoCombo then
+        extensionCombo, extensionIndex = getImmediateM1Extension(target, state.distTo(target))
+    end
     state.busy = true
     state.comboTarget = target
     state.comboToken += 1
@@ -9703,8 +10641,8 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
                 break
             end
 
-            if state.targetBlocking == true then
-                state.log("BASIC M1 STOPPED | target is blocking")
+            if state.targetBlocking == true and not state.isBehindGuard(target) then
+                state.log("BASIC M1 STOPPED | target is guarding from the front")
                 break
             end
 
@@ -9784,6 +10722,42 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
             local gameComboStage = state.getLocalComboStage()
             state.log(string.format("M1 %d/%d | gameCombo=%s | M1Ready=%s | distance=%.1f", i, attackCount, tostring(gameComboStage), tostring(state.getLocalM1Ready()), state.distTo(target)))
 
+            if i == 3 and attackCount == 4 and extensionCombo and not continueIntoCombo
+                and not manualMovementActive() then
+                local confirmDeadline = os.clock() + config.m1ThirdHitExtensionWait
+                repeat
+                    local lastHitAge = os.clock() - (tonumber(state.lastConfirmedDamageAt) or 0)
+                    if basicAttempt.hits > 0 or state.lastConfirmedDamageCharacter == target.Character
+                        and lastHitAge <= config.m1ThirdHitExtensionHitGrace then
+                        break
+                    end
+                    task.wait(0.012)
+                until os.clock() >= confirmDeadline
+
+                local extensionAction = extensionCombo.actions[1]
+                local extensionSlot = tonumber(extensionAction and extensionAction.slot)
+                local extensionNow = os.clock()
+                local extensionDistance = state.distTo(target)
+                local lastHitAge = extensionNow - (tonumber(state.lastConfirmedDamageAt) or 0)
+                local confirmedChainHit = basicAttempt.hits > 0
+                    or state.lastConfirmedDamageCharacter == target.Character
+                    and lastHitAge <= config.m1ThirdHitExtensionHitGrace
+                local opponentState = state.getOpponentCombatState(target, extensionDistance)
+                local vulnerable = confirmedChainHit or targetIsStunned(target)
+                    or opponentState == "STUNNED" or opponentState == "RECOVERING"
+                    or opponentState == "GUARD_RECOVERY" or opponentState == "DOWNED"
+                    or opponentState == "AIRBORNE"
+                local skillReady = extensionSlot and state.isCharacterSkillAllowed(extensionSlot, false)
+                    and extensionNow >= (tonumber(state.cooldowns[extensionSlot]) or 0)
+                    and extensionDistance <= state.getSkillMaxRange(extensionSlot) + 0.35
+                    and state.hasLineOfSight(target)
+
+                if vulnerable and skillReady then
+                    extensionSelected = true
+                    state.log("M1 EXTENSION DECISION | third M1 connected; skipping ragdoll fourth hit for ready Skill " .. tostring(extensionSlot) .. " via " .. extensionCombo.name)
+                    break
+                end
+            end
         end
 
         closeComboAttempt(basicAttempt)
@@ -9795,14 +10769,38 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
             if continueIntoCombo and sentM1Count == attackCount then
                 state.nextComboAllowedAt = os.clock()
             end
-            task.wait(config.basicComboEndDelay)
+            task.wait(extensionSelected and 0.01 or config.basicComboEndDelay)
             releaseInjected()
             state.busy = false
             state.comboTarget = nil
             state.lastBasicAttack = os.clock()
-            state.nextComboAllowedAt = os.clock() + 0.12
+            state.nextComboAllowedAt = extensionSelected and os.clock() or os.clock() + 0.12
             state.log("BASIC M1 STRING END")
-            if continueIntoCombo and state.targetAlive(target) and not manualMovementActive() then
+            if extensionSelected and extensionCombo and state.targetAlive(target) and not manualMovementActive() then
+                state.nextComboAllowedAt = os.clock()
+                task.defer(function()
+                    if state.destroyed or not state.enabled or state.busy or state.dashing
+                        or manualMovementActive() or not state.targetAlive(target) then
+                        return
+                    end
+
+                    local extensionAction = extensionCombo.actions[1]
+                    local extensionSlot = tonumber(extensionAction and extensionAction.slot)
+                    local extensionDistance = state.distTo(target)
+                    local extensionStillReady = extensionSlot and state.isCharacterSkillAllowed(extensionSlot, false)
+                        and os.clock() >= (tonumber(state.cooldowns[extensionSlot]) or 0)
+                        and extensionDistance <= state.getSkillMaxRange(extensionSlot) + 0.35
+                        and state.hasLineOfSight(target)
+
+                    if extensionStillReady and startRecordedCombo(extensionCombo, target, extensionIndex) then
+                        state.combatMode = "M1 EXTENSION"
+                        state.lastDecision = "three-hit M1 opening converted directly into " .. extensionCombo.name
+                    else
+                        state.log("M1 EXTENSION CANCELLED | route no longer ready; using the fourth M1 instead")
+                        startBasicAttacks(target, 1)
+                    end
+                end)
+            elseif continueIntoCombo and state.targetAlive(target) and not manualMovementActive() then
                 if sentM1Count == attackCount then
                     state.dashHitComboTarget = target
                     state.dashHitComboUntil = os.clock() + config.dashHitComboFollowupWindow
@@ -10049,12 +11047,34 @@ local function autoBlock(target, threatConfidence, threatReason)
     return true
 end
 
+local function releaseManualBlockForOffense(reason)
+    if state.blockHeld then
+        return releaseAutoBlock(reason or "offensive opportunity available")
+    end
+
+    local localBlocking = getLocalBlockingState()
+    if not state.manualBlockHeld and localBlocking ~= true then return false end
+
+    local now = os.clock()
+    if now - state.manualBlockReleaseAt < 0.30 then return true end
+    if not sendKey("F", false, true) then
+        state.log("MANUAL BLOCK RELEASE FAILED | F key-up unavailable")
+        return false
+    end
+
+    state.manualBlockHeld = false
+    state.manualBlockReleaseAt = now
+    state.log("MANUAL BLOCK OVERRIDE | " .. tostring(reason or "no confirmed incoming attack; returning to offense"))
+    return true
+end
+
 local function getDefenseSuccessRate(name)
     return getDefenseRate(state.defenseStats[name])
 end
 
 local function shouldDodge(target, threatConfidence)
-    if state.isComboCommitted(target) and state.teamThreatCount < config.teamDodgeMinimumCount then
+    local learnedThreatProfile = getDamageThreatProfile(state.targetAttackInfo)
+    if state.isComboCommitted(target) and state.teamThreatCount < config.teamDodgeMinimumCount and not learnedThreatProfile then
         return false
     end
 
@@ -10100,6 +11120,134 @@ local function shouldDodge(target, threatConfidence)
     return false
 end
 
+local function getGuardFlankPlan(target, requestedSide)
+    local root = state.getRoot(localPlayer.Character)
+    local targetRoot = target and state.getRoot(target.Character)
+    if not root or not targetRoot then return nil end
+
+    local targetPosition = targetRoot.Position
+    local targetLook = Vector3.new(targetRoot.CFrame.LookVector.X, 0, targetRoot.CFrame.LookVector.Z)
+    local targetRight = Vector3.new(targetRoot.CFrame.RightVector.X, 0, targetRoot.CFrame.RightVector.Z)
+    if targetLook.Magnitude < 0.05 or targetRight.Magnitude < 0.05 then return nil end
+    targetLook = targetLook.Unit
+    targetRight = targetRight.Unit
+
+    local relative = Vector3.new(root.Position.X - targetPosition.X, 0, root.Position.Z - targetPosition.Z)
+    local sideSign = requestedSide
+    if sideSign ~= 1 and sideSign ~= -1 then
+        local currentSide = relative:Dot(targetRight)
+        if math.abs(currentSide) > 0.85 then
+            sideSign = currentSide > 0 and 1 or -1
+        else
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = {localPlayer.Character, target.Character}
+            params.IgnoreWater = true
+            local origin = root.Position + Vector3.new(0, 1, 0)
+            local leftHit = Workspace:Raycast(origin, -targetRight * config.dodgeSideRange, params)
+            local rightHit = Workspace:Raycast(origin, targetRight * config.dodgeSideRange, params)
+            local leftClearance = leftHit and (origin - leftHit.Position).Magnitude or config.dodgeSideRange
+            local rightClearance = rightHit and (origin - rightHit.Position).Magnitude or config.dodgeSideRange
+            sideSign = rightClearance >= leftClearance and 1 or -1
+        end
+    end
+
+    local sideGoal = targetPosition + targetLook * 1.25 + targetRight * sideSign * config.guardFlankSideDistance
+    local rearGoal = targetPosition - targetLook * config.guardFlankRearDistance + targetRight * sideSign * 2.65
+    local faceFrame = CFrame.lookAt(root.Position, Vector3.new(targetPosition.X, root.Position.Y, targetPosition.Z))
+    local faceRight = Vector3.new(faceFrame.RightVector.X, 0, faceFrame.RightVector.Z)
+    local toSideGoal = Vector3.new(sideGoal.X - root.Position.X, 0, sideGoal.Z - root.Position.Z)
+    local projection = toSideGoal:Dot(faceRight)
+    local dashDirection
+
+    if math.abs(projection) > 0.20 then
+        dashDirection = projection > 0 and "Right" or "Left"
+    else
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = {localPlayer.Character, target.Character}
+        params.IgnoreWater = true
+        local origin = root.Position + Vector3.new(0, 1, 0)
+        local leftHit = Workspace:Raycast(origin, -faceRight * config.dodgeSideRange, params)
+        local rightHit = Workspace:Raycast(origin, faceRight * config.dodgeSideRange, params)
+        local leftClearance = leftHit and (origin - leftHit.Position).Magnitude or config.dodgeSideRange
+        local rightClearance = rightHit and (origin - rightHit.Position).Magnitude or config.dodgeSideRange
+        dashDirection = rightClearance >= leftClearance and "Right" or "Left"
+    end
+
+    return sideSign, dashDirection, sideGoal, rearGoal
+end
+
+local function updateGuardFlankRoute(target)
+    if not config.allowSideDashes or manualMovementActive() then return false end
+
+    local root = state.getRoot(localPlayer.Character)
+    local humanoid = state.getHumanoid(localPlayer.Character)
+    local targetRoot = target and state.getRoot(target.Character)
+    if not root or not humanoid or not targetRoot then return false end
+
+    local now = os.clock()
+    if state.guardFlankTarget ~= target or state.guardFlankPhase == "NONE"
+        or now - state.guardFlankStartedAt > config.guardFlankRouteTimeout then
+        local sideSign, dashDirection = getGuardFlankPlan(target)
+        if not sideSign then return false end
+        state.guardFlankTarget = target
+        state.guardFlankSide = sideSign
+        state.guardFlankDashDirection = dashDirection
+        state.guardFlankPhase = "SIDE"
+        state.guardFlankStartedAt = now
+        state.guardFlankAt = 0
+        state.guardFlankMoveAt = 0
+    end
+
+    local _, dashDirection, sideGoal, rearGoal = getGuardFlankPlan(target, state.guardFlankSide)
+    if not sideGoal or not rearGoal then return false end
+    state.guardFlankDashDirection = dashDirection
+
+    local sideDistance = (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(sideGoal.X, 0, sideGoal.Z)).Magnitude
+    local rearDistance = (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(rearGoal.X, 0, rearGoal.Z)).Magnitude
+
+    if state.guardFlankPhase == "SIDE" and sideDistance <= 2.6 then
+        state.guardFlankPhase = "REAR"
+    end
+
+    if state.guardFlankPhase == "REAR" and (state.isBehindGuard(target) or rearDistance <= 2.8) then
+        state.guardFlankPhase = "ATTACK"
+        state.log("GUARD FLANK COMPLETE | reached the opponent's side/rear angle")
+        return false
+    end
+
+    if state.guardFlankPhase == "ATTACK" then
+        return false
+    end
+
+    local goal = state.guardFlankPhase == "SIDE" and sideGoal or rearGoal
+    if not state.dashing then
+        if state.guardFlankPhase == "SIDE" and state.guardFlankAt == 0
+            and sideDistance > config.guardFlankMinimumRange and now >= state.dashReadyAt then
+            if sendDash(dashDirection, target, "GUARD_FLANK") then
+                state.guardFlankAt = now
+                state.combatMode = "FLANKING GUARD"
+                state.lastDecision = "side-dashing to the open side before cutting behind the guard"
+                state.log("GUARD FLANK DASH | direction=" .. dashDirection .. " | side=" .. tostring(state.guardFlankSide))
+                return true
+            end
+        end
+
+        if now - state.guardFlankMoveAt >= config.guardFlankMoveInterval then
+            humanoid:MoveTo(goal)
+            state.guardFlankMoveAt = now
+        end
+        state.faceTarget(target)
+    end
+
+    state.combatMode = "FLANKING GUARD"
+    state.lastDecision = state.guardFlankPhase == "SIDE"
+        and "moving around the opponent's guard to reach the side angle"
+        or "cutting behind the opponent before attacking through the guard"
+    return true
+end
+
 local function chooseDodgeDirection(target, sideOnly)
     if sideOnly and not config.allowSideDashes then return nil end
 
@@ -10141,6 +11289,11 @@ local function chooseDodgeDirection(target, sideOnly)
         local hit = Workspace:Raycast(origin, candidate.vector * config.dodgeSideRange, params)
         local clearance = hit and (origin - hit.Position).Magnitude or config.dodgeSideRange
         local score = math.min(clearance, config.dodgeSideRange) * 0.55
+        if candidate.name == "Left" or candidate.name == "Right" then
+            score += config.sideDodgePreferenceBonus
+        elseif candidate.name == "Back" then
+            score -= config.sideDodgeBackPenalty
+        end
         local destination = root.Position + candidate.vector * config.dodgeTravelDistance
 
         for _, threat in ipairs(state.teamThreats) do
@@ -10179,6 +11332,48 @@ local function chooseDodgeDirection(target, sideOnly)
     end
 
     return bestDirection
+end
+
+local function tryPressureSideDash(target, distance)
+    local now = os.clock()
+    if not config.allowSideDashes or manualMovementActive() or state.busy or state.dashing
+        or state.isComboCommitted(target) or now < state.dashReadyAt or now < state.pressureSideDashReadyAt then
+        return false
+    end
+
+    if distance < config.pressureSideDashMinRange or distance > config.pressureSideDashMaxRange
+        or state.targetBlocking == true or state.targetAttacking == true or not state.hasLineOfSight(target) then
+        return false
+    end
+
+    if targetIsStunned(target) then return false end
+
+    local tracking = state.getTargetTracking(target)
+    local profile = state.opponentProfiles[state.getTargetProfileKey(target)]
+    local lateralSpeed = tracking and tonumber(tracking.lateralSpeed) or 0
+    local attackFrequency = tonumber(profile and profile.attackFrequency) or 0
+    local hasOpening = now <= state.counterOpportunityUntil or state.targetDodging
+    local needsAngle = lateralSpeed >= config.pressureSideDashLateralSpeed
+        or attackFrequency >= 0.30
+        or distance > config.attackRange + 0.8
+        or targetClosingOnUs(target)
+    if not hasOpening and not needsAngle then return false end
+
+    local direction = chooseDodgeDirection(target, true)
+    if direction ~= "Left" and direction ~= "Right" then return false end
+
+    if sendDash(direction, target, "PRESSURE_SIDE_DASH") then
+        state.pressureSideDashReadyAt = now + config.pressureSideDashInterval
+        state.lastDodgeDirection = direction
+        state.counterOpportunityUntil = math.max(state.counterOpportunityUntil, now + 0.48)
+        state.combatMode = "SIDE DASH PRESSURE"
+        state.lastDecision = "side-dashing around the opponent to avoid a predictable line and create a combo entry"
+        state.log("PRESSURE SIDE DASH | direction=" .. direction .. " | range=" .. string.format("%.1f", distance))
+        return true
+    end
+
+    state.pressureSideDashReadyAt = now + 0.65
+    return false
 end
 
 local function tryDashEvasive(target)
@@ -10282,7 +11477,11 @@ local function emergencyDodge(target, threatConfidence)
             end
         end
     end
-    local dodgeDirection = chooseDodgeDirection(target)
+    local currentDistance = state.distTo(target)
+    local dodgeDirection = currentDistance <= config.sideDodgePreferredRange and config.allowSideDashes
+        and chooseDodgeDirection(target, true)
+        or chooseDodgeDirection(target)
+    if not dodgeDirection then dodgeDirection = chooseDodgeDirection(target) end
     if not sendDash(dodgeDirection, target, "DODGE") then
         finishDefenseAttempt(attempt, nil, "dash input unavailable")
         return false
@@ -10291,6 +11490,8 @@ local function emergencyDodge(target, threatConfidence)
     state.lastDodgeDirection = dodgeDirection
     attempt.dodgeDirection = dodgeDirection
     state.emergencyDodgeReadyAt = os.clock() + config.dashCooldown
+    state.counterOpportunityUntil = math.max(state.counterOpportunityUntil, os.clock() + 0.62)
+    state.nextComboAllowedAt = math.max(state.nextComboAllowedAt, os.clock() + 0.12)
     setFeedbackTarget((dodgeDirection == "Left" or dodgeDirection == "Right") and "Side Dash" or "Back Dash", nil)
     state.combatMode = "EVADING"
     state.lastDecision = "evading with " .. dodgeDirection:lower() .. " dash"
@@ -10387,21 +11588,10 @@ local function startBlockBreaker(target)
             releaseInjected()
 
             if not usedSkill and state.targetAlive(target) and state.hasLineOfSight(target) then
-                local targetRoot = state.getRoot(target.Character)
-                local ownRoot = state.getRoot(localPlayer.Character)
-
-                if targetRoot and ownRoot and os.clock() >= state.dashReadyAt and config.allowSideDashes then
-                    state.faceTarget(target)
-                    local offset = ownRoot.Position - targetRoot.Position
-                    local direction = chooseDodgeDirection(target, true)
-
-                    if direction and sendDash(direction, target, "FLANK") then
-                        state.combatMode = "REPOSITIONING"
-                        state.lastDecision = "flanking a blocking opponent while block-break skills recover"
-                        state.log("BLOCK BREAKER | no skill ready; flanking with " .. direction .. " dash")
-                    end
+                if state.guardFlankPhase ~= "ATTACK" and updateGuardFlankRoute(target) then
+                    state.log("BLOCK BREAKER | no bypass skill ready; continuing the rear-angle route")
                 else
-                    state.lastDecision = "opponent is guarding; waiting for a block-break skill cooldown"
+                    state.lastDecision = "at the rear angle; waiting for a bypass skill or a safe M1 opening"
                     state.log("BLOCK BREAKER | no skill currently ready or in range")
                 end
             end
@@ -10858,6 +12048,7 @@ state.tryUseUltimate = function(target)
     end
 
     state.ultimateLastUsedAt = os.clock()
+    state.ultimateMovementPauseUntil = state.ultimateLastUsedAt + config.ultimateMovementSettleTime
     state.ultimateModeActiveUntil = state.ultimateLastUsedAt + config.saitamaUltimateFallbackDuration
     state.ultimateMoveUsedSlots = {}
     state.lastDecision = "ultimate activated at " .. tostring(math.floor(charge)) .. "%"
@@ -11173,7 +12364,11 @@ state.tryHandleSpecialMove = function(target, distance, humanoid)
     if not info.responseUsed and not state.busy and not state.dashing and not manualMovementActive() then
         info.responseUsed = true
         if info.style == "CYBORG" and (info.slot == 2 or info.slot == 3) then
-            if humanoid then humanoid.Jump = true end
+            if humanoid and humanoid.FloorMaterial ~= Enum.Material.Air
+                and now - state.lastGenosJumpAt >= config.genosJumpCooldown then
+                humanoid.Jump = true
+                state.lastGenosJumpAt = now
+            end
             if distance > 4 and distance <= config.dashMax and sendDash("Forward", target, "GENOS_RUSH") then
                 state.combatMode = "JUMP DASHING"
                 state.lastDecision = "jumping and forward-dashing through Genos move " .. tostring(info.slot)
@@ -11619,6 +12814,7 @@ local function tickAI(target, distance)
                 attackInfo.eventAt = now
                 state.recordOpponentAttack(target, attackInfo, distance)
                 state.recordOpponentMoveUse(target, attackInfo)
+                recordThreatAnimationSeen(target, attackInfo)
             end
 
             attackInfo.lastSeen = now
@@ -11654,6 +12850,7 @@ local function tickAI(target, distance)
     if now - state.lastTacticalSaveAt >= 30 then
         state.lastTacticalSaveAt = now
         if saveLearnedCombos then saveLearnedCombos() end
+        saveDamageThreatAnimations()
     end
 
     local victimStunned = targetIsStunned(target)
@@ -11684,6 +12881,13 @@ local function tickAI(target, distance)
         state.targetEvasiveUsedAt = 0
         state.targetEvasiveCharacter = nil
         state.targetEvasiveName = nil
+        state.guardFlankTarget = nil
+        state.guardFlankAt = 0
+        state.guardFlankSide = 0
+        state.guardFlankPhase = "NONE"
+        state.guardFlankStartedAt = 0
+        state.guardFlankMoveAt = 0
+        state.guardFlankDashDirection = nil
     end
 
     if now - state.counterScanAt >= config.counterScanInterval then
@@ -11897,6 +13101,16 @@ local function tickAI(target, distance)
 
     local threatConfidence, threatReason = evaluateThreat(target, distance)
     local attackInfo = state.targetAttackInfo
+    local learnedThreatProfile, learnedThreatRisk = getDamageThreatProfile(attackInfo)
+    if learnedThreatProfile and state.targetAttacking == true and distance <= config.damageThreatDodgeRange
+        and targetFacingUs(target) and now - (tonumber(attackInfo.lastSeen) or 0) <= config.attackCueStaleWindow then
+        threatConfidence = math.max(threatConfidence, config.damageThreatDodgeConfidence)
+        threatReason = string.format("learned damaging animation %s (%s); risk %.0f%%; favoring side-dash avoidance",
+            tostring(attackInfo.animationMoveName or learnedThreatProfile.moveName or attackInfo.animationId),
+            tostring(attackInfo.animationId),
+            learnedThreatRisk * 100
+        )
+    end
     if state.targetAttacking == true and attackInfo and distance <= config.blockRange
         and (targetFacingUs(target) or distance <= config.blockPointBlankRange) then
         local cueAt = tonumber(attackInfo.eventAt) or tonumber(attackInfo.startedAt) or now
@@ -11991,6 +13205,15 @@ local function tickAI(target, distance)
         if not playerMoving and not state.dashing then
             state.maintainCombatFootwork(target, distance, false)
         end
+        updateFeedbackUI()
+        return
+    end
+
+    if state.targetAttacking ~= true then
+        releaseManualBlockForOffense("no confirmed incoming attack; resuming movement and offense")
+    end
+
+    if tryPressureSideDash(target, distance) then
         updateFeedbackUI()
         return
     end
@@ -12102,48 +13325,76 @@ local function tickAI(target, distance)
     if state.targetBlocking ~= true and state.guardFlankTarget == target then
         state.guardFlankTarget = nil
         state.guardFlankAt = 0
+        state.guardFlankSide = 0
+        state.guardFlankPhase = "NONE"
+        state.guardFlankStartedAt = 0
+        state.guardFlankMoveAt = 0
+        state.guardFlankDashDirection = nil
     end
 
     local learnedBlocker = (tonumber(opponentProfile and opponentProfile.blocking) or 0) >= 0.72
     if not victimStunned and (state.targetBlocking == true or state.opponentStrategy == "GUARD_BREAK" and learnedBlocker) then
-        if distance > config.attackRange + 2 or not visible then
+        if state.targetAttacking ~= true then
+            releaseManualBlockForOffense("opponent is guarding or holding position; release own block to flank and punish")
+        end
+
+        if distance > config.guardFlankMaximumRange or not visible then
             if not playerMoving then
                 walkToward(target)
                 state.combatMode = "REPOSITIONING"
-                state.lastDecision = "closing to flank range against the blocking opponent"
+                state.lastDecision = "closing distance before taking the opponent's side/rear guard angle"
             end
         else
             state.faceTarget(target)
-            local shouldFlank = config.allowSideDashes and distance >= config.guardFlankMinimumRange
-                and distance <= config.attackRange + 2 and now >= state.dashReadyAt
-                and (state.guardFlankTarget ~= target or now - state.guardFlankAt >= 0.85)
-            if not playerMoving and shouldFlank then
-                local flankDirection = chooseDodgeDirection(target, true)
-                if flankDirection and sendDash(flankDirection, target, "FLANK") then
-                    state.lastDodgeDirection = flankDirection
-                    state.guardFlankTarget = target
-                    state.guardFlankAt = now
-                    state.combatMode = "FLANKING GUARD"
-                    state.lastDecision = "side-dashing around the guard before attempting a block-bypass attack"
-                    updateFeedbackUI()
-                    return
-                end
+
+            if state.isBehindGuard(target) then
+                state.guardFlankTarget = target
+                state.guardFlankPhase = "ATTACK"
             end
 
-            if not playerMoving then
+            if not playerMoving and state.guardFlankPhase ~= "ATTACK" and updateGuardFlankRoute(target) then
+                state.lastDodgeDirection = state.guardFlankDashDirection or state.lastDodgeDirection
+                updateFeedbackUI()
+                return
+            end
+
+            if not playerMoving and state.guardFlankPhase ~= "ATTACK" then
                 state.maintainCombatFootwork(target, distance, false)
+            elseif not playerMoving then
+                humanoid:MoveTo(root.Position)
+                state.faceTarget(target)
             end
 
-            local guardCombo, guardIndex = getNextCombo(target, distance, true, false, true)
+            local guardCombo, guardIndex
+            if state.guardFlankPhase == "ATTACK" or state.isBehindGuard(target) then
+                guardCombo, guardIndex = getNextCombo(target, distance, true)
+                if not guardCombo then guardCombo, guardIndex = getNextCombo(target, distance) end
+            else
+                guardCombo, guardIndex = getNextCombo(target, distance, true, false, true)
+            end
+
             if guardCombo and now >= state.nextComboAllowedAt and startRecordedCombo(guardCombo, target, guardIndex) then
                 state.combatMode = "COUNTERING"
-                state.lastDecision = "using a character-specific block-bypass combo against the guard"
+                state.lastDecision = state.guardFlankPhase == "ATTACK"
+                    and "attacking from the opponent's side/rear angle with " .. guardCombo.name
+                    or "using a character-specific block-bypass combo against the guard"
+            elseif state.guardFlankPhase == "ATTACK" and not state.busy and now >= state.nextComboAllowedAt
+                and startAvailableSkill(target, distance) then
+                state.combatMode = "GUARD PUNISH"
+                state.lastDecision = "rear angle reached; using a ready skill while guard faces away"
+            elseif state.guardFlankPhase == "ATTACK" and not state.busy and distance <= config.attackRange + 1
+                and now >= state.nextComboAllowedAt and now - state.lastBasicAttack > config.basicAttackDelay then
+                state.combatMode = "GUARD PUNISH"
+                state.lastDecision = "rear angle reached; using a complete M1 chain while guard faces away"
+                startBasicAttacks(target, 4)
             else
                 state.combatMode = "COUNTERING"
-                state.lastDecision = state.targetBlocking == true
-                    and "guard detected; orbiting until a block-bypass skill is ready"
-                    or "opponent habit profile favors a guard-break angle"
-                startBlockBreaker(target)
+                state.lastDecision = state.guardFlankPhase == "ATTACK"
+                    and "rear angle reached; waiting for a usable attack window"
+                    or "guard detected; continuing the side/rear route before attacking"
+                if state.guardFlankPhase ~= "ATTACK" then
+                    startBlockBreaker(target)
+                end
             end
         end
         updateFeedbackUI()
@@ -12344,6 +13595,7 @@ local function destroyScript()
         disconnectBehaviorObserver(player)
     end
     saveBehaviorProfiles()
+    saveDamageThreatAnimations()
     state.destroyed = true
     cancelAutomation()
     saveLearnedCombos()
@@ -12441,14 +13693,15 @@ end
 if config.webhookUrl ~= "" then
     local configured, message = configureWebhook(config.webhookUrl)
     if configured then
-        print("[Saitama v29.10.24] " .. message)
+        print("[Saitama v29.11.4] " .. message)
     else
         config.webhookUrl = ""
-        print("[Saitama v29.10.24] SAVED WEBHOOK URL REJECTED | " .. message)
+        print("[Saitama v29.11.4] SAVED WEBHOOK URL REJECTED | " .. message)
     end
 end
 
 loadBehaviorProfiles()
+loadDamageThreatAnimations()
 loadLearnedCombos()
 
 state.ensureBuiltInCombos = function()
@@ -12598,6 +13851,13 @@ state.ensureBuiltInCombos = function()
         {at = 0.78, action = "M1"},
         {at = 0.96, action = "M1"},
     }, false, false, "UPPERCUT", "SAITAMA")
+    addCombo("Preset_Saitama_ThirdM1_Move4_Extension", {
+        {at = 0, action = "Skill", slot = 4, maxRange = 18},
+        {at = 0.50, action = "M1"},
+        {at = 0.68, action = "M1"},
+        {at = 0.86, action = "M1"},
+        {at = 1.04, action = "M1"},
+    }, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
 
     addCombo("Preset_Hunter_Move1_Chain", {
         {at = 0, action = "Skill", slot = 1, maxRange = 18},
@@ -12837,6 +14097,13 @@ saveLearnedCombos()
 end)()
 
 createFeedbackUI()
+if not state.verifySavedGitHubToken() then
+    task.delay(1.25, function()
+        if not state.destroyed and state.openGitHubSettings then
+            state.openGitHubSettings()
+        end
+    end)
+end
 bindLocalDamageSignals(localPlayer.Character)
 state.characterAddedConn = localPlayer.CharacterAdded:Connect(bindLocalDamageSignals)
 
@@ -12861,6 +14128,8 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
                 state.lastMovementIntent = state.getMovementIntent()
                 yieldToPlayerMovement()
             end
+        elseif name == "F" and not injectedRecently then
+            state.manualBlockHeld = true
         elseif name == "Space" and not injectedRecently then
             yieldToPlayerMovement()
         end
@@ -12968,6 +14237,11 @@ state.inputEndedConn = UserInputService.InputEnded:Connect(function(input)
     state.physicalKeys[name] = nil
 
     local injectedRecently = os.clock() - (state.lastAIKeyAt[name] or -math.huge) < 0.22
+
+    if name == "F" and not injectedRecently then
+        state.manualBlockHeld = false
+        state.manualBlockReleaseAt = 0
+    end
 
     if movementKeys[name] then
         state.movementHeld[name] = nil
@@ -13408,7 +14682,7 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.10.24",
+    Version = "29.11.2",
     State = state,
 
     Toggle = function()
@@ -13947,6 +15221,36 @@ environment.SaitamaAIv29 = {
     end,
     SaveCombos = saveLearnedCombos,
     ReloadCombos = loadLearnedCombos,
+    SaveDamageThreatAnimations = saveDamageThreatAnimations,
+    ReloadDamageThreatAnimations = loadDamageThreatAnimations,
+    SyncGitHub = state.syncGitHubData,
+    OpenGitHubSettings = state.openGitHubSettings,
+    PrintDamageThreatAnimations = function()
+        local entries = {}
+        for animationId, profile in pairs(state.damageThreatAnimations) do
+            if (tonumber(profile.hitInstances) or 0) > 0 then
+                table.insert(entries, {
+                    animationId = animationId,
+                    moveName = profile.moveName,
+                    style = profile.style,
+                    hitInstances = tonumber(profile.hitInstances) or 0,
+                    observations = tonumber(profile.observations) or 0,
+                    totalDamage = tonumber(profile.totalDamage) or 0,
+                })
+            end
+        end
+        table.sort(entries, function(a, b)
+            if a.hitInstances == b.hitInstances then return a.totalDamage > b.totalDamage end
+            return a.hitInstances > b.hitInstances
+        end)
+        for index, entry in ipairs(entries) do
+            state.log(string.format("DAMAGE THREAT #%d | %s | %s | id=%s | hitInstances=%d/%d | damage=%.1f",
+                index, tostring(entry.style), tostring(entry.moveName), tostring(entry.animationId),
+                entry.hitInstances, entry.observations, entry.totalDamage))
+        end
+        state.log("DAMAGE THREAT ANIMATIONS | learned damaging IDs=" .. tostring(#entries) .. " | file=" .. config.damageThreatSaveFile)
+        return entries
+    end,
     CopyCombos = copyLearnedCombos,
     FlushWebhook = flushWebhook,
     ConfigureWebhook = configureWebhook,
@@ -13990,6 +15294,10 @@ environment.SaitamaAIv29 = {
     PrintTrackingReport = state.printTrackingReport,
     Destroy = destroyScript,
 }
+environment.SaitamaAIv29_11_4 = environment.SaitamaAIv29
+environment.SaitamaAIv29_11_3 = environment.SaitamaAIv29
+environment.SaitamaAIv29_11_2 = environment.SaitamaAIv29
+environment.SaitamaAIv29_11_1 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_0 = environment.SaitamaAIv29
 environment.SaitamaAIv29_10_24 = environment.SaitamaAIv29
 environment.SaitamaAIv29_10_17 = environment.SaitamaAIv29
@@ -14027,7 +15335,7 @@ environment.SaitamaAIv24_5 = environment.SaitamaAIv29
 environment.SaitamaAIv23 = environment.SaitamaAIv29
 environment.SaitamaAIv23_1 = environment.SaitamaAIv29
 
-state.log("SAITAMA COMBAT v29.11.0 LOADED | MainBrain + AnimationDetection module")
+state.log("SAITAMA COMBAT v29.11.4 LOADED | MainBrain + AnimationDetection module")
 state.log("PROVIDED RUN ID | " .. tostring(config.providedRunId) .. " | current PlaceId=" .. tostring(game.PlaceId))
 state.log("ADAPTIVE SKILLS: four-slot cooldown planning, range, context, and learned hit rate")
 state.log("M = AI | R = RECORD | Y = CAMERA LOCK | L = COMBO LAB (manual opt-in) | O = DESTROY")
@@ -14037,6 +15345,8 @@ state.log("MOVE STATE REPORT: getgenv().SaitamaAIv29.PrintMoveStateReport()")
 state.log("TRACKING REPORT: getgenv().SaitamaAIv29_9.PrintTrackingReport()")
 state.log("TACTICAL DEBUG PANEL ENABLED | movement intent + threat confidence + combat state")
 state.log("ATTACK LEARNING: PER-MOVE + PER-COMBO HIT RATES, DAMAGE, PARTIAL REWARDS, AND CONTEXT")
+state.log("DAMAGE-ANIMATION LEARNING: separate JSON profile; damaging animation IDs trigger learned side-dash avoidance | file=" .. config.damageThreatSaveFile)
+state.log("GITHUB BACKUP: repository Contents API | local plaintext token file=" .. config.githubTokenFile .. " | remote data folder=" .. config.githubDataFolder)
 state.log("ADAPTIVE TIMING: adjusts only when attack was attempted within plausible range and line of sight")
 state.log("COMBO LAB: parent sequence mutation + donor crossover + inherited move timing enabled")
 state.log("DEFENSE LEARNING: BLOCK + DODGE + COUNTER OUTCOMES")
@@ -14061,7 +15371,8 @@ state.log("MOUSE CAMERA INPUT TAKES PRIORITY OVER CAMERA LOCK")
 state.log("LEARNING AUTOSAVE: " .. tostring(config.npcTrainingSaveInterval) .. " SECONDS")
 state.log("NPC TARGETING: " .. tostring(config.includeNPCs) .. " | PvP players have priority")
 state.log("AUTONOMOUS COMBO LAB: " .. tostring(state.comboLab.enabled) .. " | manual opt-in | NPC-only=" .. tostring(config.comboLabNpcOnly) .. " | exploration=" .. tostring(config.explorationChance))
-state.log("PATHFINDING JUMPS: ENABLED | rail and low-obstacle jump recovery active")
+state.log("PATHFINDING: smoothed MoveTo updates, per-waypoint jump gating, and grounded-only obstacle jumps")
+state.log("SIDE DASH INTELLIGENCE: side-first threat evasion + timed pressure side-dashes to create combo entry angles")
 state.log("BUILT-IN COMBOS: Saitama skill routes, contextual finishers, and live hit-rate adaptation")
 state.log("COUNTER RESPONSE: Death Counter = continuous escape; Prey's Peril = 0.85s wait then combo punish")
 state.log("DASH HIT ROUTES: 3 M1s then character-specific ability chain; 30 variations loaded")
