@@ -94,9 +94,9 @@ local config = {
     githubBranch = "main",
     githubDataFolder = "SimpleLuau/SaitamaAI/Data",
     githubPermissionProbe = "SimpleLuau/SaitamaAI/MainBrain.lua",
-    githubSyncDebounce = 45,
-    githubSyncMinimumInterval = 1800,
-    githubSyncIdleRetry = 45,
+    githubSyncDebounce = 12,
+    githubSyncMinimumInterval = 45,
+    githubSyncIdleRetry = 10,
     legacyFiles = {
         "SaitamaAIv27_AdaptiveLab_learned_combos.json",
         "SaitamaAIv26_ComboLab_learned_combos.json",
@@ -7912,7 +7912,8 @@ end
 
 local function saveBehaviorProfiles()
     if type(writefile) ~= "function" then
-        state.log("BEHAVIOR SAVE FAILED | writefile unavailable")
+        state.log("LOCAL BEHAVIOR SAVE UNAVAILABLE | GitHub backup will be used when configured")
+        if state.scheduleGitHubSync then state.scheduleGitHubSync() end
         return false
     end
 
@@ -9573,7 +9574,13 @@ state.syncGitHubData = function()
 end
 
 state.scheduleGitHubSync = function()
-    if not state.githubToken or state.destroyed or state.githubBuildingDocuments then return end
+    if state.destroyed or state.githubBuildingDocuments then return end
+    if not state.githubToken then
+        state.githubSyncStatus = "LOCAL ONLY | GITHUB TOKEN REQUIRED"
+        if updateFeedbackUI then updateFeedbackUI() end
+        return
+    end
+
     state.githubSyncDirty = true
     if state.githubSyncBusy or state.githubSyncScheduled then return end
     state.githubSyncScheduled = true
@@ -9584,10 +9591,7 @@ state.scheduleGitHubSync = function()
             return
         end
 
-        local activeTarget = state.target
-        local targetInCombat = activeTarget and state.targetAlive(activeTarget)
-            and state.distTo(activeTarget) <= config.maxChaseDistance
-        if state.busy or state.dashing or state.recording or targetInCombat then
+        if state.busy or state.dashing or state.recording or state.hardTraining.recording or state.hardTraining.playing then
             task.delay(config.githubSyncIdleRetry, runWhenIdle)
             return
         end
@@ -9684,7 +9688,7 @@ state.openGitHubSettings = function()
     description.Size = UDim2.new(1, -24, 0, 50)
     description.Position = UDim2.new(0, 12, 0, 39)
     description.BackgroundTransparency = 1
-    description.Text = "Fine-grained token: select ONLY fischisreal/Simple-Luau and Contents: Read and write. Saved locally as plaintext. It can edit any file in this repo, so never share the token or run untrusted scripts."
+    description.Text = "Token required for cloud backup. Select ONLY fischisreal/Simple-Luau and Contents: Read and write. Learning data restores at startup and auto-uploads after new combos are saved. Token is stored locally as plaintext; never share it."
     description.TextWrapped = true
     description.TextColor3 = Color3.fromRGB(166, 175, 187)
     description.TextSize = 10
@@ -9767,7 +9771,13 @@ state.openGitHubSettings = function()
             saveButton.Active = true
             if ok then
                 tokenBox.Text = ""
-                state.scheduleGitHubSync()
+                task.spawn(function()
+                    local loaded, loadMessage = state.loadGitHubLearningData()
+                    if loaded then
+                        status.Text = tostring(loadMessage)
+                    end
+                    state.scheduleGitHubSync()
+                end)
             end
         end)
     end))
@@ -9932,10 +9942,13 @@ state.verifySavedGitHubToken = function()
 
     state.githubSyncStatus = "CONTENTS READ VERIFIED | WRITE CHECK PENDING"
     if updateFeedbackUI then updateFeedbackUI() end
-    task.delay(3, function()
-        if not state.destroyed and state.githubToken then
-            state.scheduleGitHubSync()
+    task.spawn(function()
+        if state.destroyed or not state.githubToken then return end
+        local loaded, message = state.loadGitHubLearningData()
+        if loaded then
+            state.log("GITHUB RESTORE COMPLETE | " .. tostring(message))
         end
+        state.scheduleGitHubSync()
     end)
     return true
 end
@@ -10453,7 +10466,8 @@ end
 
 saveLearnedCombos = function()
     if type(writefile) ~= "function" then
-        state.log("SAVE FAILED | writefile unavailable")
+        state.log("LOCAL COMBO SAVE UNAVAILABLE | GitHub backup will be used when configured")
+        if state.scheduleGitHubSync then state.scheduleGitHubSync() end
         return false
     end
 
@@ -10807,6 +10821,189 @@ local function loadLearnedCombos()
 
     state.log("NO VALID SAVED COMBOS FOUND")
     return false
+end
+
+state.getObservedSequenceFingerprint = function(sequence)
+    local success, fingerprint = pcall(function()
+        return HttpService:JSONEncode({
+            recordedAt = sequence.recordedAt,
+            damagePercent = sequence.damagePercent,
+            animations = sequence.animations,
+            timeline = sequence.timeline,
+            movementSummary = sequence.movementSummary,
+        })
+    end)
+    if success then return fingerprint end
+    return tostring(sequence.recordedAt or "") .. "|" .. table.concat(sequence.animations or {}, ",")
+end
+
+state.getComboPersistenceFingerprint = function(combo)
+    local success, fingerprint = pcall(function()
+        return HttpService:JSONEncode(combo.actions or {})
+    end)
+    if success then return fingerprint end
+    return tostring(combo.name)
+end
+
+state.loadGitHubLearningData = function()
+    if type(state.githubToken) ~= "string" or state.githubToken == "" then
+        return false, "GitHub token is not configured"
+    end
+    if state.githubSyncBusy then return false, "GitHub is already syncing" end
+
+    state.githubSyncBusy = true
+    local importedSequences = 0
+    local importedCombos = 0
+    local failures = {}
+
+    local function readDocument(fileName)
+        local filePath = config.githubDataFolder .. "/" .. fileName
+        local encodedPath = filePath:gsub(" ", "%%20")
+        local remote, status, message = state.githubRequest(
+            "GET",
+            "/repos/" .. config.githubOwner .. "/" .. config.githubRepository .. "/contents/" .. encodedPath .. "?ref=" .. config.githubBranch
+        )
+        if status == 404 then return nil end
+        if status ~= 200 or type(remote) ~= "table" or type(remote.content) ~= "string" then
+            return nil, message or (fileName .. " could not be read from GitHub")
+        end
+
+        local decodeSuccess, contents = pcall(state.base64Decode, remote.content)
+        if not decodeSuccess then return nil, "Could not decode " .. fileName end
+        local jsonSuccess, document = pcall(function()
+            return HttpService:JSONDecode(contents)
+        end)
+        if not jsonSuccess or type(document) ~= "table" then
+            return nil, "Invalid JSON in " .. fileName
+        end
+        return document
+    end
+
+    local behaviorDocument, behaviorError = readDocument("BehaviorProfiles.json")
+    if behaviorError then table.insert(failures, behaviorError) end
+    if type(behaviorDocument) == "table" and type(behaviorDocument.profiles) == "table" then
+        local knownSequences = {}
+        for _, profile in pairs(state.behaviorProfiles) do
+            if type(profile) == "table" and type(profile.sequences) == "table" then
+                for _, sequence in ipairs(profile.sequences) do
+                    if type(sequence) == "table" then
+                        knownSequences[state.getObservedSequenceFingerprint(sequence)] = true
+                    end
+                end
+            end
+        end
+
+        for sourceKey, sourceProfile in pairs(behaviorDocument.profiles) do
+            if type(sourceProfile) == "table" and type(sourceProfile.sequences) == "table" then
+                local profileKey = "GITHUB:" .. tostring(sourceKey)
+                local profile = state.behaviorProfiles[profileKey]
+
+                for _, sequence in ipairs(sourceProfile.sequences) do
+                    if type(sequence) == "table" and type(sequence.timeline) == "table" and type(sequence.animations) == "table" then
+                        local fingerprint = state.getObservedSequenceFingerprint(sequence)
+                        if not knownSequences[fingerprint] then
+                            knownSequences[fingerprint] = true
+                            if type(profile) ~= "table" then
+                                profile = {
+                                    playerName = "GitHub shared profile",
+                                    qualifiedFights = 0,
+                                    totalQualifiedDamagePercent = 0,
+                                    animationCounts = {},
+                                    animationKindCounts = {},
+                                    animationStyleCounts = {},
+                                    moveCounts = {},
+                                    sequences = {},
+                                    averageAnimationGap = math.max(0.04, tonumber(sourceProfile.averageAnimationGap) or 0.18),
+                                    averageSequenceLength = 0,
+                                    animationIntervals = 0,
+                                    movementSamples = 0,
+                                    observedDashes = 0,
+                                    observedJumps = 0,
+                                    shiftLockLikelyOnSamples = 0,
+                                    shiftLockLikelyOffSamples = 0,
+                                }
+                                state.behaviorProfiles[profileKey] = profile
+                            end
+
+                            profile.sequences = type(profile.sequences) == "table" and profile.sequences or {}
+                            profile.qualifiedFights = (tonumber(profile.qualifiedFights) or 0) + 1
+                            profile.totalQualifiedDamagePercent = (tonumber(profile.totalQualifiedDamagePercent) or 0) + math.max(0, tonumber(sequence.damagePercent) or 0)
+                            profile.averageSequenceLength = tonumber(profile.averageSequenceLength) or 0
+                            profile.averageSequenceLength += (#sequence.animations - profile.averageSequenceLength) / profile.qualifiedFights
+                            local movementSummary = type(sequence.movementSummary) == "table" and sequence.movementSummary or {}
+                            profile.movementSamples = (tonumber(profile.movementSamples) or 0) + math.max(0, tonumber(movementSummary.movementSamples) or 0)
+                            profile.observedDashes = (tonumber(profile.observedDashes) or 0) + math.max(0, tonumber(movementSummary.dashCount) or 0)
+                            profile.observedJumps = (tonumber(profile.observedJumps) or 0) + math.max(0, tonumber(movementSummary.jumpCount) or 0)
+                            profile.shiftLockLikelyOnSamples = (tonumber(profile.shiftLockLikelyOnSamples) or 0) + math.max(0, tonumber(movementSummary.shiftLockOnSamples) or 0)
+                            profile.shiftLockLikelyOffSamples = (tonumber(profile.shiftLockLikelyOffSamples) or 0) + math.max(0, tonumber(movementSummary.shiftLockOffSamples) or 0)
+                            local savedSequence = table.clone(sequence)
+                            savedSequence.opponent = nil
+                            table.insert(profile.sequences, savedSequence)
+                            importedSequences += 1
+                        end
+                    end
+                end
+
+                if type(profile) == "table" then
+                    while #profile.sequences > 30 do
+                        table.remove(profile.sequences, 1)
+                    end
+                end
+            end
+        end
+    end
+
+    local comboDocument, comboError = readDocument("LearnedCombos.json")
+    if comboError then table.insert(failures, comboError) end
+    if type(comboDocument) == "table" then
+        local previousGood = state.feedbackStats.good
+        local previousBad = state.feedbackStats.bad
+        local remoteCombos = normalizeCombos(comboDocument)
+        state.feedbackStats.good = math.max(previousGood, tonumber(comboDocument.feedback and comboDocument.feedback.good) or 0)
+        state.feedbackStats.bad = math.max(previousBad, tonumber(comboDocument.feedback and comboDocument.feedback.bad) or 0)
+
+        local knownCombos = {}
+        for _, combo in ipairs(state.learnedCombos) do
+            knownCombos[state.getComboPersistenceFingerprint(combo)] = true
+        end
+
+        for _, combo in ipairs(remoteCombos) do
+            local fingerprint = state.getComboPersistenceFingerprint(combo)
+            if not knownCombos[fingerprint] then
+                knownCombos[fingerprint] = true
+                local baseName = combo.name
+                if getComboByName(combo.name) then
+                    local suffix = 2
+                    combo.name = "GitHub_" .. baseName .. "_" .. suffix
+                    while getComboByName(combo.name) do
+                        suffix += 1
+                        combo.name = "GitHub_" .. baseName .. "_" .. suffix
+                    end
+                end
+                table.insert(state.learnedCombos, combo)
+                importedCombos += 1
+            end
+        end
+
+        if importedCombos > 0 then detectLearnedIndex() end
+    end
+
+    state.githubSyncBusy = false
+
+    if importedSequences > 0 then
+        saveBehaviorProfiles()
+        state.log("GITHUB LEARNING RESTORE | imported " .. importedSequences .. " observed sequences")
+    end
+    if importedCombos > 0 then
+        saveLearnedCombos()
+        state.log("GITHUB COMBO RESTORE | imported " .. importedCombos .. " combos")
+    end
+
+    if #failures > 0 then
+        state.log("GITHUB RESTORE WARNING | " .. table.concat(failures, " | "))
+    end
+
+    return true, string.format("Restored %d observed sequences and %d combos", importedSequences, importedCombos)
 end
 
 local function copyLearnedCombos()
