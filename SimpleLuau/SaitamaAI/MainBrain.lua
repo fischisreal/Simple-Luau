@@ -776,7 +776,9 @@ local state = {
     behaviorScanToken = 0,
     behaviorButton = nil,
     observedReplayButton = nil,
-    observedPlayback = {playing = false, token = 0, moveConnection = nil},
+    observedAutoButton = nil,
+    observedAutoUse = true,
+    observedPlayback = {playing = false, token = 0, moveConnection = nil, automatic = false, nextAutoAt = 0, nextAutoScanAt = 0, lastAutoSequenceKey = nil},
     behaviorAnchorConnection = nil,
     behaviorAnchorPosition = Vector3.new(0, 5000, 0),
     lastTacticalSaveAt = 0,
@@ -4845,6 +4847,11 @@ updateFeedbackUI = function()
         state.observedReplayButton.BackgroundColor3 = state.observedPlayback.playing and (palette and palette.accentSoft or Color3.fromRGB(66, 42, 31)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
     end
 
+    if state.observedAutoButton then
+        state.observedAutoButton.Text = "Auto learned combos  ·  " .. (state.observedAutoUse and "ON" or "OFF")
+        state.observedAutoButton.BackgroundColor3 = state.observedAutoUse and (palette and palette.green or Color3.fromRGB(34, 65, 55)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
+    end
+
     if state.personalityButton then
         local styleText = config.personalityMode == "AUTO" and ("Auto / " .. config.combatPersonality) or config.combatPersonality
         styleText = string.lower(styleText)
@@ -8153,33 +8160,79 @@ state.buildObservedSequenceTimeline = function(observer, opponent, startTime, en
     }
 end
 
-state.getBestObservedSequence = function()
+state.getBestObservedSequence = function(target, excludedKey)
     local bestSequence
     local bestProfile
+    local bestSequenceKey
     local bestScore = -math.huge
+    local now = os.clock()
+    local characterStyle = state.getLocalCharacterStyle()
 
-    for _, profile in pairs(state.behaviorProfiles) do
+    for profileKey, profile in pairs(state.behaviorProfiles) do
         if type(profile) == "table" then
-            for _, sequence in ipairs(profile.sequences or {}) do
+            for sequenceIndex, sequence in ipairs(profile.sequences or {}) do
                 local timeline = sequence.timeline
                 if type(timeline) == "table" and #timeline >= 3 then
-                    local attackCount = 0
-                    local movementCount = 0
+                    local firstAttackAt
                     for _, event in ipairs(timeline) do
                         if event.action == "M1" or event.action == "SKILL" then
-                            attackCount += 1
-                        elseif event.action == "MOVE" then
-                            movementCount += 1
+                            firstAttackAt = tonumber(event.at)
+                            break
                         end
                     end
-                    if attackCount > 0 and movementCount > 1 then
-                        local score = (tonumber(sequence.damagePercent) or 0)
-                            + math.min(0.12, attackCount * 0.008)
-                            + math.min(0.04, movementCount * 0.0002)
-                        if score > bestScore then
-                            bestScore = score
-                            bestSequence = sequence
-                            bestProfile = profile
+
+                    if firstAttackAt then
+                        local windowStart = math.max(0, firstAttackAt - 0.35)
+                        local windowEnd = windowStart + 4.5
+                        local selectedEvents = {}
+                        local attackCount = 0
+                        local movementCount = 0
+                        local styleCompatible = true
+                        local skillsReady = true
+
+                        for _, event in ipairs(timeline) do
+                            local eventAt = tonumber(event.at)
+                            if eventAt and eventAt >= windowStart and eventAt <= windowEnd then
+                                local copiedEvent = table.clone(event)
+                                copiedEvent.at = eventAt - windowStart
+                                table.insert(selectedEvents, copiedEvent)
+
+                                if event.action == "M1" or event.action == "SKILL" then
+                                    attackCount += 1
+                                elseif event.action == "MOVE" then
+                                    movementCount += 1
+                                end
+
+                                if event.style and event.style ~= "SHARED" and characterStyle and event.style ~= characterStyle then
+                                    styleCompatible = false
+                                end
+
+                                if event.action == "SKILL" then
+                                    local slot = tonumber(event.slot)
+                                    if not slot or slot < 1 or slot > 4
+                                        or not state.isCharacterSkillAllowed(slot, false)
+                                        or now + copiedEvent.at + 0.15 < (tonumber(state.cooldowns[slot]) or 0) then
+                                        skillsReady = false
+                                    end
+                                end
+                            end
+                        end
+
+                        local sequenceKey = tostring(profileKey) .. ":" .. tostring(sequence.recordedAt or sequenceIndex)
+                        if sequenceKey ~= excludedKey and attackCount >= 2 and movementCount > 1
+                            and #selectedEvents >= 4 and styleCompatible and skillsReady then
+                            local score = (tonumber(sequence.damagePercent) or 0)
+                                + math.min(0.20, attackCount * 0.02)
+                                + math.min(0.05, movementCount * 0.0003)
+                            if score > bestScore then
+                                local selectedSequence = table.clone(sequence)
+                                selectedSequence.timeline = selectedEvents
+                                selectedSequence.duration = selectedEvents[#selectedEvents].at
+                                bestScore = score
+                                bestSequence = selectedSequence
+                                bestProfile = profile
+                                bestSequenceKey = sequenceKey
+                            end
                         end
                     end
                 end
@@ -8187,7 +8240,7 @@ state.getBestObservedSequence = function()
         end
     end
 
-    return bestSequence, bestProfile
+    return bestSequence, bestProfile, bestSequenceKey
 end
 
 local function getSaitamaCharacterValue(character)
@@ -8926,6 +8979,12 @@ local function createFeedbackUI()
         else
             state.playObservedBehaviorCombo()
         end
+        state.lastUIUpdate = 0
+        updateFeedbackUI()
+    end)
+    state.observedAutoButton = makePageButton(trainingPage, "Auto learned combos  ·  ON", rightColumn, 61, columnWidth, function()
+        state.observedAutoUse = not state.observedAutoUse
+        state.log(state.observedAutoUse and "AUTO OBSERVED COMBOS ENABLED" or "AUTO OBSERVED COMBOS DISABLED")
         state.lastUIUpdate = 0
         updateFeedbackUI()
     end)
@@ -16443,6 +16502,11 @@ local function tickAI(target, distance)
         return
     end
 
+    if state.observedPlayback.playing then
+        updateFeedbackUI()
+        return
+    end
+
     if state.behaviorLearningActive then
         state.combatMode = "OBSERVING"
         state.lastDecision = state.behaviorLearningStatus
@@ -17254,6 +17318,11 @@ local function tickAI(target, distance)
     end
 
     if not playerMoving and visible and now >= state.nextComboAllowedAt then
+        if state.tryStartAutoObservedCombo(target, distance) then
+            updateFeedbackUI()
+            return
+        end
+
         local skillCombo, skillComboIndex = getNextCombo(target, distance, true)
         local firstAction = skillCombo and skillCombo.actions[1]
         local canStartSkillCombo = skillCombo and (distance <= config.attackRange + 1
@@ -17635,10 +17704,13 @@ state.stopObservedBehaviorPlayback = function()
     if humanoid then humanoid:Move(Vector3.zero, false) end
     state.busy = false
     state.comboTarget = nil
+    state.lastComboEnd = os.clock()
+    state.nextComboAllowedAt = math.max(state.nextComboAllowedAt, os.clock() + config.comboEndCooldown)
+    playback.automatic = false
     state.log("OBSERVED COMBO REPLAY STOPPED")
 end
 
-state.playObservedBehaviorCombo = function()
+state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, requestedProfile, automatic, sequenceKey)
     local playback = state.observedPlayback
     if playback.playing then
         state.stopObservedBehaviorPlayback()
@@ -17655,20 +17727,29 @@ state.playObservedBehaviorCombo = function()
         return
     end
 
-    local target = state.target
+    local target = requestedTarget or state.target
     if not state.targetAlive(target) then
         state.log("OBSERVED COMBO REPLAY SKIPPED | select a target first")
-        return
+        return false
     end
 
-    local sequence, profile = state.getBestObservedSequence()
+    local sequence = requestedSequence
+    local profile = requestedProfile
+    if not sequence then
+        sequence, profile = state.getBestObservedSequence(target)
+    end
     if not sequence then
         state.log("OBSERVED COMBO REPLAY SKIPPED | no qualified movement-and-attack sequence has been learned")
-        return
+        return false
     end
 
     cancelAutomation()
     playback.playing = true
+    playback.automatic = automatic == true
+    if playback.automatic then
+        playback.lastAutoSequenceKey = sequenceKey
+        playback.nextAutoAt = os.clock() + math.max(10, (tonumber(sequence.duration) or 4.5) + 5)
+    end
     playback.token += 1
     local playbackToken = playback.token
     local events = table.clone(sequence.timeline)
@@ -17787,6 +17868,34 @@ state.playObservedBehaviorCombo = function()
             state.log("OBSERVED COMBO REPLAY COMPLETED")
         end
     end)
+
+    return true
+end
+
+state.tryStartAutoObservedCombo = function(target, distance)
+    local playback = state.observedPlayback
+    local now = os.clock()
+    if not state.observedAutoUse or playback.playing or now < playback.nextAutoAt or now < playback.nextAutoScanAt then return false end
+    if not state.enabled or state.behaviorLearningActive or state.recording or state.hardTraining.recording or state.hardTraining.playing then return false end
+    if state.busy or state.dashing or state.approaching or manualMovementActive() then return false end
+    if not state.targetAlive(target) or state.targetBlocking == true or state.targetAttacking == true then return false end
+    if distance > config.attackRange + 2.5 or not state.hasLineOfSight(target) or now < state.nextComboAllowedAt then return false end
+
+    playback.nextAutoScanAt = now + 1.25
+    local sequence, profile, sequenceKey = state.getBestObservedSequence(target, playback.lastAutoSequenceKey)
+    if not sequence and playback.lastAutoSequenceKey then
+        sequence, profile, sequenceKey = state.getBestObservedSequence(target)
+    end
+    if not sequence then return false end
+
+    if state.playObservedBehaviorCombo(target, sequence, profile, true, sequenceKey) then
+        state.combatMode = "OBSERVED COMBO"
+        state.lastDecision = "automatically using an observed combo from " .. tostring(profile.playerName or "a Saitama player")
+        state.log(string.format("AUTO OBSERVED COMBO | source=%s | damage=%.0f%% | actions=%d", tostring(profile.playerName or "Saitama player"), (tonumber(sequence.damagePercent) or 0) * 100, #sequence.timeline))
+        return true
+    end
+
+    return false
 end
 
 state.hardTraining.toggle = function()
@@ -19260,6 +19369,12 @@ environment.SaitamaAIv29 = {
     PlayHardTraining = state.hardTraining.play,
     PlayObservedCombo = state.playObservedBehaviorCombo,
     StopObservedCombo = state.stopObservedBehaviorPlayback,
+    SetObservedAutoUse = function(enabled)
+        state.observedAutoUse = enabled == true
+        state.log(state.observedAutoUse and "AUTO OBSERVED COMBOS ENABLED" or "AUTO OBSERVED COMBOS DISABLED")
+        updateFeedbackUI()
+        return state.observedAutoUse
+    end,
     ClearHardTraining = function()
         if state.hardTraining.playing then state.hardTraining.stopPlayback() end
         state.hardTraining.recording = false
