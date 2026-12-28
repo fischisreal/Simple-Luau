@@ -16,7 +16,7 @@ if type(getgenv) == "function" then
     end
 end
 
-for _, name in ipairs({"SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
+for _, name in ipairs({"SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
     local previous = environment[name]
     if type(previous) == "table" and type(previous.Destroy) == "function" then
         pcall(previous.Destroy)
@@ -75,7 +75,12 @@ end
 
 local config = {
     providedRunId = 7815618175,
-    webhookUrl = type(environment.SaitamaAIWebhookUrl) == "string" and environment.SaitamaAIWebhookUrl or "",
+    webhookUrl = type(environment.SaitamaAIWebhookUrl) == "string" and environment.SaitamaAIWebhookUrl or (function()
+        if type(readfile) ~= "function" then return "" end
+        local ok, saved = pcall(readfile, "SaitamaAI_DiscordWebhook.txt")
+        return ok and type(saved) == "string" and saved or ""
+    end)(),
+    webhookFile = "SaitamaAI_DiscordWebhook.txt",
     webhookEnabled = false,
     webhookLossReportsOnly = true,
     webhookFlushInterval = 3,
@@ -420,7 +425,12 @@ local state = {
     githubSyncScheduled = false,
     githubSyncDirty = false,
     githubLastSyncAt = 0,
-    githubSyncStatus = "NOT CONFIGURED",
+    githubSyncStatus = "NOT SYNCED",
+    githubLastSyncText = "Never",
+    githubStatusLabel = nil,
+    webhookButton = nil,
+    webhookSettingsFrame = nil,
+    webhookStatusLabel = nil,
     githubSyncButton = nil,
     githubSettingsFrame = nil,
     recording = false,
@@ -817,6 +827,8 @@ local state = {
     webhookLastError = "",
     webhookLastStatus = nil,
     webhookTransport = "NONE",
+    webhookErrorLastSent = {},
+    webhookErrorSuppressed = {},
 
     unreachableTargets = {},
     navigation = {
@@ -879,11 +891,16 @@ local handleLocalDamageStampChanged
 
 function state.log(message)
     message = tostring(message)
-    print("[Saitama v29.11.5] " .. message)
+    print("[Saitama v29.11.6] " .. message)
 
-    if config.webhookEnabled and not config.webhookLossReportsOnly then
+    local upperMessage = string.upper(message)
+    local isError = string.find(upperMessage, "ERROR", 1, true)
+        or string.find(upperMessage, "FAILED", 1, true)
+
+    if config.webhookEnabled and isError then
+        if state.queueWebhookError then state.queueWebhookError(message) end
+    elseif config.webhookEnabled and not config.webhookLossReportsOnly then
         table.insert(state.logBuffer, message)
-
         while #state.logBuffer > 60 do
             table.remove(state.logBuffer, 1)
         end
@@ -935,7 +952,7 @@ local function printWebhookStatus()
     local status = getWebhookStatus()
 
     print(string.format(
-        "[Saitama v29.11.5] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
+        "[Saitama v29.11.6] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
         tostring(status.enabled),
         tostring(status.urlConfigured),
         status.transport,
@@ -945,15 +962,15 @@ local function printWebhookStatus()
     ))
 
     if status.lastStatus then
-        print("[Saitama v29.11.5] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
+        print("[Saitama v29.11.6] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
     end
 
     if status.lastError ~= "" then
-        print("[Saitama v29.11.5] WEBHOOK LAST ERROR | " .. status.lastError)
+        print("[Saitama v29.11.6] WEBHOOK LAST ERROR | " .. status.lastError)
     end
 
     if not status.transportAvailable then
-        print("[Saitama v29.11.5] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
+        print("[Saitama v29.11.6] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
     end
 
     return status
@@ -1023,7 +1040,7 @@ local function flushWebhook()
         state.webhookLastError = "Webhook URL is not configured."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.5] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
+            print("[Saitama v29.11.6] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
         end
         return false
     end
@@ -1037,7 +1054,7 @@ local function flushWebhook()
         state.webhookLastError = "No executor HTTP request function is available. HttpService:RequestAsync is server-only and is not a valid LocalScript fallback."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.5] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
+            print("[Saitama v29.11.6] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
         end
         return false
     end
@@ -1053,7 +1070,7 @@ local function flushWebhook()
 
     local payloadSuccess, payload = pcall(function()
         return HttpService:JSONEncode({
-            username = "Saitama Combat v29.9.6",
+            username = "Saitama Combat v29.11.6",
             content = message,
             allowed_mentions = {parse = {}},
         })
@@ -1066,7 +1083,7 @@ local function flushWebhook()
         for index = #batch, 1, -1 do
             table.insert(state.logBuffer, 1, batch[index])
         end
-        print("[Saitama v29.11.5] WEBHOOK ERROR | " .. state.webhookLastError)
+        print("[Saitama v29.11.6] WEBHOOK ERROR | " .. state.webhookLastError)
         return false
     end
 
@@ -1080,7 +1097,7 @@ local function flushWebhook()
             state.webhookRetryAt = 0
             state.webhookLastError = ""
             state.webhookLastStatus = result
-            print("[Saitama v29.11.5] DISCORD DELIVERED | " .. result)
+            print("[Saitama v29.11.6] DISCORD DELIVERED | " .. result)
             return
         end
 
@@ -1100,7 +1117,7 @@ local function flushWebhook()
             end
         end
 
-        print("[Saitama v29.11.5] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
+        print("[Saitama v29.11.6] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
     end)
 
     return true
@@ -1122,6 +1139,45 @@ local function queueWebhookReport(title, report)
     return true
 end
 
+state.queueWebhookError = function(message)
+    if not config.webhookEnabled or config.webhookUrl == "" then return false end
+
+    message = tostring(message or "Unknown AI error")
+    local function redactSecret(secret)
+        if type(secret) ~= "string" or secret == "" then return end
+        local startAt, endAt = message:find(secret, 1, true)
+        while startAt do
+            message = message:sub(1, startAt - 1) .. "[REDACTED]" .. message:sub(endAt + 1)
+            startAt, endAt = message:find(secret, startAt + 10, true)
+        end
+    end
+
+    redactSecret(config.webhookUrl)
+    redactSecret(state.githubToken)
+
+    local signature = message:match("AI ERROR:\n([^\n]+)") or message:match("([^\n]+)") or message
+    signature = signature:gsub(":%d+:", ":#:"):sub(1, 260)
+    local now = os.clock()
+    local previous = state.webhookErrorLastSent[signature]
+    if previous and now - previous < 10 then
+        state.webhookErrorSuppressed[signature] = (state.webhookErrorSuppressed[signature] or 0) + 1
+        return false
+    end
+
+    local repeated = state.webhookErrorSuppressed[signature] or 0
+    state.webhookErrorSuppressed[signature] = nil
+    state.webhookErrorLastSent[signature] = now
+
+    if repeated > 0 then
+        message ..= "\nRepeated " .. tostring(repeated) .. " more time(s) in the last 10 seconds."
+    end
+
+    local report = string.format("AI RUNTIME ERROR | version=29.11.6 | placeId=%s | time=%s\n%s",
+        tostring(game.PlaceId), os.date("!%Y-%m-%d %H:%M:%S UTC"), message)
+    if #report > 1650 then report = report:sub(1, 1650) .. "\n...truncated" end
+    return queueWebhookReport("SAITAMA AI ERROR", report)
+end
+
 local function configureWebhook(url)
     url = tostring(url or ""):match("^%s*(.-)%s*$")
 
@@ -1135,10 +1191,19 @@ local function configureWebhook(url)
     config.webhookUrl = url
     config.webhookEnabled = true
     environment.SaitamaAIWebhookUrl = url
+    local persisted = false
+    if type(writefile) == "function" then
+        persisted = pcall(writefile, config.webhookFile, url)
+    end
     state.webhookWarned = false
     state.webhookLastError = ""
     state.webhookRetryAt = 0
-    return true, "Webhook configured. Run TestWebhook() to verify delivery."
+    if state.webhookButton then state.webhookButton.Text = "DISCORD: ON" end
+    if updateFeedbackUI then updateFeedbackUI() end
+    if persisted then
+        return true, "Webhook configured and saved locally. Run TEST to verify delivery."
+    end
+    return true, "Webhook configured for this session only; executor writefile is unavailable, so it could not be saved."
 end
 
 local function disableWebhook()
@@ -1146,7 +1211,16 @@ local function disableWebhook()
     config.webhookUrl = ""
     environment.SaitamaAIWebhookUrl = nil
     state.logBuffer = {}
+    if type(delfile) == "function" then
+        pcall(function()
+            if type(isfile) ~= "function" or isfile(config.webhookFile) then delfile(config.webhookFile) end
+        end)
+    elseif type(writefile) == "function" then
+        pcall(writefile, config.webhookFile, "")
+    end
+    if state.webhookButton then state.webhookButton.Text = "DISCORD: OFF" end
     state.webhookLastError = "Webhook disabled."
+    if updateFeedbackUI then updateFeedbackUI() end
     return true
 end
 
@@ -3888,7 +3962,7 @@ local function testWebhook()
     if not requestFunction then
         local message = "No executor request/http_request API is available. Direct Discord webhook delivery is unavailable in this executor build."
         state.webhookLastError = message
-        print("[Saitama v29.11.5] " .. message)
+        print("[Saitama v29.11.6] " .. message)
         return false, message
     end
 
@@ -4065,6 +4139,37 @@ updateFeedbackUI = function()
 
     if state.labButton then
         state.labButton.Text = state.comboLab.enabled and "LAB ON" or "LAB OFF"
+    end
+
+    if state.githubSyncButton then
+        local githubStatus = tostring(state.githubSyncStatus or "NOT SYNCED")
+        if string.sub(githubStatus, 1, 6) == "SYNCED" then
+            state.githubSyncButton.Text = "GIT: " .. githubStatus
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(54, 105, 73)
+        elseif string.sub(githubStatus, 1, 7) == "PARTIAL" then
+            state.githubSyncButton.Text = "GIT: " .. githubStatus
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(146, 104, 49)
+        elseif githubStatus == "SYNCING" then
+            state.githubSyncButton.Text = "GIT: SYNCING"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(54, 75, 120)
+        elseif githubStatus == "TOKEN REQUIRED" or githubStatus == "NOT SYNCED"
+            or githubStatus == "REPOSITORY ACCESS VERIFIED" or githubStatus == "TOKEN SAVED LOCALLY" then
+            state.githubSyncButton.Text = "GIT: NOT SYNCED"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(105, 76, 65)
+        elseif string.find(githubStatus, "FAILED", 1, true)
+            or string.find(githubStatus, "INVALID", 1, true)
+            or string.find(githubStatus, "HTTP REQUEST API REQUIRED", 1, true) then
+            state.githubSyncButton.Text = "GIT: FAILED"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(125, 58, 58)
+        else
+            state.githubSyncButton.Text = "GIT: NOT SYNCED"
+            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(105, 76, 65)
+        end
+    end
+
+    if state.webhookButton then
+        state.webhookButton.Text = config.webhookEnabled and "DISCORD: ON" or "DISCORD: OFF"
+        state.webhookButton.BackgroundColor3 = config.webhookEnabled and Color3.fromRGB(79, 91, 139) or Color3.fromRGB(68, 72, 78)
     end
 
     if state.behaviorButton then
@@ -6969,9 +7074,13 @@ local function createFeedbackUI()
         updateFeedbackUI()
     end, UDim2.new(0, 298, 0, 24))
 
-    state.githubSyncButton = createFeedbackButton(frame, "GITHUB SYNC", Color3.fromRGB(54, 75, 105), UDim2.new(0, 10, 0, 258), function()
+    state.githubSyncButton = createFeedbackButton(frame, "GIT: NOT SYNCED", Color3.fromRGB(105, 76, 65), UDim2.new(0, 10, 0, 258), function()
         if state.openGitHubSettings then state.openGitHubSettings() end
-    end, UDim2.new(0, 298, 0, 25))
+    end, UDim2.new(0, 145, 0, 25))
+
+    state.webhookButton = createFeedbackButton(frame, "DISCORD: OFF", Color3.fromRGB(68, 72, 78), UDim2.new(0, 163, 0, 258), function()
+        if state.openWebhookSettings then state.openWebhookSettings() end
+    end, UDim2.new(0, 145, 0, 25))
 
     updateFeedbackUI()
 end
@@ -7257,19 +7366,24 @@ state.syncGitHubData = function()
     if state.githubSyncBusy then return false, "A GitHub sync is already running." end
     if type(state.githubToken) ~= "string" or state.githubToken == "" then
         state.githubSyncStatus = "TOKEN REQUIRED"
+        if updateFeedbackUI then updateFeedbackUI() end
+        if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus end
         return false, "Configure a GitHub token first."
     end
 
     state.githubSyncBusy = true
     state.githubSyncDirty = false
     state.githubSyncStatus = "SYNCING"
-    if state.githubSyncButton then state.githubSyncButton.Text = "SYNCING..." end
+    if updateFeedbackUI then updateFeedbackUI() end
+    if state.githubStatusLabel then state.githubStatusLabel.Text = "SYNCING LEARNING DATA..." end
 
     local success, documents = pcall(state.buildGitHubDocuments)
     if not success or type(documents) ~= "table" then
         state.githubSyncBusy = false
         state.githubSyncStatus = "BUILD FAILED"
-        if state.githubSyncButton then state.githubSyncButton.Text = "GITHUB SYNC" end
+        if updateFeedbackUI then updateFeedbackUI() end
+        if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus end
+        state.log("GITHUB SYNC ERROR | could not prepare learning files: " .. tostring(documents))
         return false, "Could not prepare learning files: " .. tostring(documents)
     end
 
@@ -7291,14 +7405,20 @@ state.syncGitHubData = function()
     state.githubSyncBusy = false
     state.githubLastSyncAt = os.clock()
     state.githubSyncDirty = state.githubSyncDirty or #failures > 0
-    state.githubSyncStatus = "SYNCED " .. uploaded .. "/" .. documentCount
-    if state.githubSyncButton then state.githubSyncButton.Text = "GITHUB SYNC" end
     if #failures == 0 then
-        state.log("GITHUB LEARNING SYNC COMPLETE | " .. uploaded .. " files uploaded to " .. config.githubDataFolder)
+        state.githubLastSyncText = os.date("%H:%M:%S")
+        state.githubSyncStatus = "SYNCED " .. uploaded .. "/" .. documentCount
+        state.log("GITHUB LEARNING SYNC COMPLETE | " .. uploaded .. "/" .. documentCount .. " files uploaded to " .. config.githubDataFolder)
         if state.githubSyncDirty then state.scheduleGitHubSync() end
+        if updateFeedbackUI then updateFeedbackUI() end
+        if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus .. " | last success " .. state.githubLastSyncText end
         return true, state.githubSyncStatus
     end
-    state.log("GITHUB LEARNING SYNC PARTIAL | " .. table.concat(failures, " | "))
+
+    state.githubSyncStatus = uploaded > 0 and ("PARTIAL " .. uploaded .. "/" .. documentCount) or ("FAILED 0/" .. documentCount)
+    state.log("GITHUB SYNC ERROR | " .. table.concat(failures, " | "))
+    if updateFeedbackUI then updateFeedbackUI() end
+    if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus .. " | previous success " .. state.githubLastSyncText end
     if state.githubSyncDirty and not state.destroyed then state.scheduleGitHubSync() end
     return false, table.concat(failures, "\n")
 end
@@ -7391,7 +7511,8 @@ state.openGitHubSettings = function()
     status.Size = UDim2.new(1, -24, 0, 25)
     status.Position = UDim2.new(0, 12, 0, 137)
     status.BackgroundTransparency = 1
-    status.Text = state.githubSyncStatus
+    status.Text = state.githubSyncStatus .. " | last success " .. tostring(state.githubLastSyncText or "Never")
+    state.githubStatusLabel = status
     status.TextColor3 = Color3.fromRGB(176, 190, 210)
     status.TextSize = 10
     status.Font = Enum.Font.SourceSans
@@ -7457,25 +7578,148 @@ state.openGitHubSettings = function()
     table.insert(state.guiConnections, closeButton.Activated:Connect(function()
         overlay:Destroy()
         state.githubSettingsFrame = nil
+        state.githubStatusLabel = nil
     end))
+end
+
+state.openWebhookSettings = function()
+    if not state.gui then return end
+    if state.webhookSettingsFrame then
+        state.webhookSettingsFrame:Destroy()
+        state.webhookSettingsFrame = nil
+    end
+
+    local overlay = Instance.new("Frame")
+    overlay.Name = "DiscordWebhookSettings"
+    overlay.Size = UDim2.new(0, 390, 0, 222)
+    overlay.AnchorPoint = Vector2.new(0.5, 0.5)
+    overlay.Position = UDim2.new(0.5, 0, 0.5, 0)
+    overlay.BackgroundColor3 = Color3.fromRGB(27, 29, 33)
+    overlay.BorderSizePixel = 0
+    overlay.ZIndex = 35
+    overlay.Parent = state.gui
+    state.webhookSettingsFrame = overlay
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = overlay
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -24, 0, 26)
+    title.Position = UDim2.new(0, 12, 0, 10)
+    title.BackgroundTransparency = 1
+    title.Text = "DISCORD ERROR REPORTING"
+    title.TextColor3 = Color3.fromRGB(240, 242, 245)
+    title.TextSize = 15
+    title.Font = Enum.Font.SourceSansSemibold
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.ZIndex = 36
+    title.Parent = overlay
+
+    local description = Instance.new("TextLabel")
+    description.Size = UDim2.new(1, -24, 0, 42)
+    description.Position = UDim2.new(0, 12, 0, 39)
+    description.BackgroundTransparency = 1
+    description.Text = "AI runtime errors and GitHub sync failures are sent to this webhook. The URL is saved locally as plaintext and is never uploaded to GitHub."
+    description.TextWrapped = true
+    description.TextColor3 = Color3.fromRGB(180, 187, 198)
+    description.TextSize = 11
+    description.Font = Enum.Font.SourceSans
+    description.TextXAlignment = Enum.TextXAlignment.Left
+    description.ZIndex = 36
+    description.Parent = overlay
+
+    local urlBox = Instance.new("TextBox")
+    urlBox.Size = UDim2.new(1, -24, 0, 34)
+    urlBox.Position = UDim2.new(0, 12, 0, 88)
+    urlBox.BackgroundColor3 = Color3.fromRGB(43, 46, 52)
+    urlBox.BorderSizePixel = 0
+    urlBox.TextColor3 = Color3.fromRGB(240, 242, 245)
+    urlBox.PlaceholderColor3 = Color3.fromRGB(145, 151, 160)
+    urlBox.PlaceholderText = config.webhookEnabled and "Webhook configured — paste replacement URL" or "Paste Discord webhook URL here"
+    urlBox.Text = ""
+    urlBox.ClearTextOnFocus = false
+    urlBox.TextSize = 11
+    urlBox.Font = Enum.Font.Code
+    urlBox.ZIndex = 36
+    urlBox.Parent = overlay
+
+    local status = Instance.new("TextLabel")
+    status.Size = UDim2.new(1, -24, 0, 24)
+    status.Position = UDim2.new(0, 12, 0, 128)
+    status.BackgroundTransparency = 1
+    status.Text = config.webhookEnabled and "WEBHOOK ENABLED | sent=" .. tostring(state.webhookSentCount) .. " failed=" .. tostring(state.webhookFailedCount) or "WEBHOOK NOT CONFIGURED"
+    status.TextColor3 = config.webhookEnabled and Color3.fromRGB(143, 213, 160) or Color3.fromRGB(210, 170, 125)
+    status.TextSize = 10
+    status.Font = Enum.Font.SourceSans
+    status.TextXAlignment = Enum.TextXAlignment.Left
+    status.ZIndex = 36
+    status.Parent = overlay
+    state.webhookStatusLabel = status
+
+    local function makeButton(text, x, width, color, callback)
+        local button = Instance.new("TextButton")
+        button.Size = UDim2.new(0, width, 0, 30)
+        button.Position = UDim2.new(0, x, 1, -42)
+        button.BackgroundColor3 = color
+        button.BorderSizePixel = 0
+        button.Text = text
+        button.TextColor3 = Color3.new(1, 1, 1)
+        button.TextSize = 10
+        button.Font = Enum.Font.SourceSansSemibold
+        button.ZIndex = 36
+        button.Parent = overlay
+        table.insert(state.guiConnections, button.Activated:Connect(callback))
+        return button
+    end
+
+    makeButton("SAVE", 12, 82, Color3.fromRGB(60, 106, 76), function()
+        local ok, message = configureWebhook(urlBox.Text)
+        status.Text = message
+        status.TextColor3 = ok and Color3.fromRGB(143, 213, 160) or Color3.fromRGB(230, 145, 135)
+        if ok then
+            urlBox.Text = ""
+            if state.webhookButton then state.webhookButton.Text = "DISCORD: ON" end
+        end
+    end)
+    makeButton("TEST", 102, 82, Color3.fromRGB(54, 75, 105), function()
+        local ok, message = testWebhook()
+        status.Text = message
+        status.TextColor3 = ok and Color3.fromRGB(143, 213, 160) or Color3.fromRGB(230, 145, 135)
+    end)
+    makeButton("DISABLE", 192, 82, Color3.fromRGB(112, 65, 65), function()
+        disableWebhook()
+        status.Text = "WEBHOOK DISABLED"
+        status.TextColor3 = Color3.fromRGB(210, 170, 125)
+        if state.webhookButton then state.webhookButton.Text = "DISCORD: OFF" end
+    end)
+    makeButton("CLOSE", 282, 96, Color3.fromRGB(76, 78, 84), function()
+        overlay:Destroy()
+        state.webhookSettingsFrame = nil
+        state.webhookStatusLabel = nil
+    end)
 end
 
 state.verifySavedGitHubToken = function()
     if not state.loadGitHubToken() then
         state.githubSyncStatus = "TOKEN REQUIRED"
+        if updateFeedbackUI then updateFeedbackUI() end
         return false
     end
     if not getRequestFunction() then
         state.githubSyncStatus = "EXECUTOR HTTP REQUEST API REQUIRED"
+        if updateFeedbackUI then updateFeedbackUI() end
         return false
     end
     local repository, repositoryStatus = state.githubRequest("GET", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository)
     if repositoryStatus ~= 200 or type(repository) ~= "table" then
         state.githubToken = nil
         state.githubSyncStatus = "TOKEN INVALID OR REPOSITORY ACCESS FAILED"
+        if updateFeedbackUI then updateFeedbackUI() end
         return false
     end
     state.githubSyncStatus = "REPOSITORY ACCESS VERIFIED"
+    if updateFeedbackUI then updateFeedbackUI() end
     task.delay(3, function()
         if not state.destroyed and state.githubToken then
             task.spawn(state.syncGitHubData)
@@ -13494,7 +13738,7 @@ local function tickAI(target, distance)
 
     if combo and now >= state.nextComboAllowedAt then
         state.combatMode = "ATTACKING"
-        state.lastDecision = "selected " .. combo.name .. " for " .. getRangeBucket(distance) .. " range"
+        state.lastDecision = "selected " .. tostring(combo.name or "combo") .. " for " .. state.getRangeBucket(distance) .. " range"
         startRecordedCombo(combo, target, index)
         updateFeedbackUI()
         return
@@ -13668,6 +13912,7 @@ local function destroyScript()
     releaseInjected()
     stopApproaching()
     environment.SaitamaAIv29 = nil
+    environment.SaitamaAIv29_11_6 = nil
     environment.SaitamaAIv29_10_3 = nil
     environment.SaitamaAIv29_9_6 = nil
     environment.SaitamaAIv29_9_5 = nil
@@ -13693,10 +13938,10 @@ end
 if config.webhookUrl ~= "" then
     local configured, message = configureWebhook(config.webhookUrl)
     if configured then
-        print("[Saitama v29.11.5] " .. message)
+        print("[Saitama v29.11.6] " .. message)
     else
         config.webhookUrl = ""
-        print("[Saitama v29.11.5] SAVED WEBHOOK URL REJECTED | " .. message)
+        print("[Saitama v29.11.6] SAVED WEBHOOK URL REJECTED | " .. message)
     end
 end
 
@@ -14682,7 +14927,7 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.11.5",
+    Version = "29.11.6",
     State = state,
 
     Toggle = function()
@@ -15254,6 +15499,7 @@ environment.SaitamaAIv29 = {
     CopyCombos = copyLearnedCombos,
     FlushWebhook = flushWebhook,
     ConfigureWebhook = configureWebhook,
+    OpenWebhookSettings = state.openWebhookSettings,
     DisableWebhook = disableWebhook,
     SendLossReport = sendCurrentLossReport,
     TestWebhook = testWebhook,
@@ -15294,6 +15540,7 @@ environment.SaitamaAIv29 = {
     PrintTrackingReport = state.printTrackingReport,
     Destroy = destroyScript,
 }
+environment.SaitamaAIv29_11_6 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_5 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_4 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_3 = environment.SaitamaAIv29
@@ -15336,7 +15583,7 @@ environment.SaitamaAIv24_5 = environment.SaitamaAIv29
 environment.SaitamaAIv23 = environment.SaitamaAIv29
 environment.SaitamaAIv23_1 = environment.SaitamaAIv29
 
-state.log("SAITAMA COMBAT v29.11.5 LOADED | MainBrain + AnimationDetection module")
+state.log("SAITAMA COMBAT v29.11.6 LOADED | MainBrain + AnimationDetection module")
 state.log("PROVIDED RUN ID | " .. tostring(config.providedRunId) .. " | current PlaceId=" .. tostring(game.PlaceId))
 state.log("ADAPTIVE SKILLS: four-slot cooldown planning, range, context, and learned hit rate")
 state.log("M = AI | R = RECORD | Y = CAMERA LOCK | L = COMBO LAB (manual opt-in) | O = DESTROY")
@@ -15356,7 +15603,7 @@ state.log("BLOCKING: requires a fresh confirmed attack cue; approach prediction 
 state.log("DAMAGE RULE: incoming damage costs the active combo 5 points and zero reward")
 state.log("LOSS ANALYSIS: fatal-hit attribution, known move IDs, attacker state, AI decision snapshot, and recent damage timeline")
 state.log("LOSS REPORT: getgenv().SaitamaAIv29.PrintLossReport() | includes fatal hit + last 5 damage events")
-state.log("DISCORD: ConfigureWebhook(url) | TestWebhook() | PrintWebhookStatus() | loss reports only by default")
+state.log("DISCORD: HUD settings or ConfigureWebhook(url) | AI runtime errors + GitHub sync failures + loss reports")
 state.webhookTransport = select(2, getRequestFunction())
 state.log("WEBHOOK TRANSPORT: " .. state.webhookTransport .. " | available=" .. tostring(state.webhookTransport ~= "NONE"))
 state.log("SIDE DASHES: predictive attacker lanes + wall clearance + learned direction success")
