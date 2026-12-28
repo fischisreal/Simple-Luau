@@ -25,7 +25,7 @@ end
 
 local animationDetection
 local animationModuleVersion = "29.11.0"
-local animationModuleUrl = "https://raw.githubusercontent.com/fischisreal/Simple-Luau/main/AnimationDetection.lua"
+local animationModuleUrl = "https://github.com/fischisreal/Simple-Luau/blob/main/SimpleLuau/SaitamaAI/AnimationDetection.lua"
 
 do
     local animationModule = environment.SaitamaAIAnimationDetectionModule
