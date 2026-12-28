@@ -17109,7 +17109,7 @@ local function setCameraLock(enabled)
     state.log(state.cameraLock and "CAMERA LOCK ENABLED" or "CAMERA LOCK DISABLED")
 end
 
-local function recordHardTrainingEvent(action, extra)
+state.hardTraining.recordEvent = function(action, extra)
     local training = state.hardTraining
     if not training.recording or #training.events >= config.maxRecordEvents then return end
 
@@ -17135,7 +17135,7 @@ local function recordHardTrainingEvent(action, extra)
     table.insert(training.events, event)
 end
 
-local function startHardTrainingRecording()
+state.hardTraining.startRecording = function()
     local training = state.hardTraining
     if training.playing then return end
 
@@ -17149,7 +17149,7 @@ local function startHardTrainingRecording()
     state.log("HARD TRAINING | recording started; press T again to finish")
 end
 
-local function stopHardTrainingPlayback()
+state.hardTraining.stopPlayback = function()
     local training = state.hardTraining
     if not training.playing then return end
 
@@ -17172,7 +17172,7 @@ local function stopHardTrainingPlayback()
     state.log("HARD TRAINING | playback stopped")
 end
 
-local function stopHardTrainingRecording()
+state.hardTraining.stopRecording = function()
     local training = state.hardTraining
     if not training.recording then return end
 
@@ -17182,7 +17182,7 @@ local function stopHardTrainingRecording()
     state.log(string.format("HARD TRAINING | recording saved in memory; events=%d; press T to replay", #training.events))
 end
 
-local function playHardTraining()
+state.hardTraining.play = function()
     local training = state.hardTraining
     if training.playing or #training.events == 0 then
         if #training.events == 0 then state.log("HARD TRAINING | no recording available") end
@@ -17292,23 +17292,23 @@ local function playHardTraining()
         end
 
         if training.playing and training.token == token then
-            stopHardTrainingPlayback()
+            state.hardTraining.stopPlayback()
             training.mode = "READY"
             state.log("HARD TRAINING | replay completed")
         end
     end)
 end
 
-local function toggleHardTraining()
+state.hardTraining.toggle = function()
     local training = state.hardTraining
     if training.recording then
-        stopHardTrainingRecording()
+        state.hardTraining.stopRecording()
     elseif training.playing then
-        stopHardTrainingPlayback()
+        state.hardTraining.stopPlayback()
     elseif training.mode == "EMPTY" then
-        startHardTrainingRecording()
+        state.hardTraining.startRecording()
     else
-        playHardTraining()
+        state.hardTraining.play()
     end
 end
 
@@ -17324,7 +17324,7 @@ local function destroyScript()
     end
 
     state.enabled = false
-    if state.hardTraining.playing then stopHardTrainingPlayback() end
+    if state.hardTraining.playing then state.hardTraining.stopPlayback() end
     state.hardTraining.recording = false
     state.behaviorLearningActive = false
     state.behaviorScanToken += 1
@@ -18090,7 +18090,7 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
         if name == "T" then
             if not state.physicalKeys[name] then
                 state.physicalKeys[name] = true
-                toggleHardTraining()
+                state.hardTraining.toggle()
             end
             return
         end
@@ -18116,23 +18116,23 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
 
         if state.hardTraining.recording and not injectedRecently then
             if movementKeys[name] then
-                recordHardTrainingEvent("MoveDown", {key = name})
+                state.hardTraining.recordEvent("MoveDown", {key = name})
             elseif name == "Space" then
-                recordHardTrainingEvent("JumpDown")
+                state.hardTraining.recordEvent("JumpDown")
             elseif skillSlots[name] then
-                recordHardTrainingEvent("Skill", {slot = skillSlots[name]})
+                state.hardTraining.recordEvent("Skill", {slot = skillSlots[name]})
             elseif name == "Q" then
                 local direction = state.movementHeld.A and "Left"
                     or state.movementHeld.D and "Right"
                     or state.movementHeld.S and "Back"
                     or "Forward"
-                recordHardTrainingEvent("Dash", {direction = direction})
+                state.hardTraining.recordEvent("Dash", {direction = direction})
             elseif name == "F" then
-                recordHardTrainingEvent("BlockDown")
+                state.hardTraining.recordEvent("BlockDown")
             elseif name == "Y" then
-                recordHardTrainingEvent("CameraLock", {enabled = not state.cameraLock})
+                state.hardTraining.recordEvent("CameraLock", {enabled = not state.cameraLock})
             elseif name ~= "O" and name ~= "M" and name ~= "R" and name ~= "L" and name ~= "RightShift" then
-                recordHardTrainingEvent("KeyDown", {key = name})
+                state.hardTraining.recordEvent("KeyDown", {key = name})
             end
         end
 
@@ -18221,7 +18221,7 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
                 or humanoid:GetState() == Enum.HumanoidStateType.Freefall
                 or root ~= nil and root.AssemblyLinearVelocity.Y > 1
             )
-            recordHardTrainingEvent("M1", {
+            state.hardTraining.recordEvent("M1", {
                 spaceHeld = state.physicalKeys.Space == true,
                 airborne = airborne,
             })
@@ -18258,13 +18258,13 @@ state.inputEndedConn = UserInputService.InputEnded:Connect(function(input)
     local name = input.KeyCode.Name
     if state.hardTraining.recording then
         if movementKeys[name] then
-            recordHardTrainingEvent("MoveUp", {key = name})
+            state.hardTraining.recordEvent("MoveUp", {key = name})
         elseif name == "Space" then
-            recordHardTrainingEvent("JumpUp")
+            state.hardTraining.recordEvent("JumpUp")
         elseif name == "F" then
-            recordHardTrainingEvent("BlockUp")
+            state.hardTraining.recordEvent("BlockUp")
         elseif name ~= "O" and name ~= "M" and name ~= "R" and name ~= "L" and name ~= "RightShift" and name ~= "T" and name ~= "Y" and not skillSlots[name] and name ~= "Q" then
-            recordHardTrainingEvent("KeyUp", {key = name})
+            state.hardTraining.recordEvent("KeyUp", {key = name})
         end
     end
     state.physicalKeys[name] = nil
@@ -18763,12 +18763,12 @@ environment.SaitamaAIv29 = {
     end,
 
     ToggleRecording = toggleRecording,
-    ToggleHardTraining = toggleHardTraining,
-    StartHardTrainingRecording = startHardTrainingRecording,
-    StopHardTrainingRecording = stopHardTrainingRecording,
-    PlayHardTraining = playHardTraining,
+    ToggleHardTraining = state.hardTraining.toggle,
+    StartHardTrainingRecording = state.hardTraining.startRecording,
+    StopHardTrainingRecording = state.hardTraining.stopRecording,
+    PlayHardTraining = state.hardTraining.play,
     ClearHardTraining = function()
-        if state.hardTraining.playing then stopHardTrainingPlayback() end
+        if state.hardTraining.playing then state.hardTraining.stopPlayback() end
         state.hardTraining.recording = false
         state.hardTraining.events = {}
         state.hardTraining.mode = "EMPTY"
