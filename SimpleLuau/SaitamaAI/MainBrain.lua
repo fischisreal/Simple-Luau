@@ -88,6 +88,7 @@ local config = {
     saveFile = "SaitamaAIv29_LossAnalysis_learned_combos.json",
     behaviorSaveFile = "SaitamaAIv29_SaitamaBehaviorProfiles.json",
     behaviorLearningMinimumDamagePercent = 0.13,
+    behaviorAutoUseMinimumDamagePercent = 0.30,
     damageThreatSaveFile = "DamageThreatAnimations.json",
     githubTokenFile = "SaitamaAI_GitHubToken.txt",
     githubOwner = "fischisreal",
@@ -8199,7 +8200,7 @@ state.buildObservedSequenceTimeline = function(observer, opponent, startTime, en
     }
 end
 
-state.getBestObservedSequence = function(target, excludedKey)
+state.getBestObservedSequence = function(target, excludedKey, minimumDamagePercent)
     local bestSequence
     local bestProfile
     local bestSequenceKey
@@ -8258,9 +8259,11 @@ state.getBestObservedSequence = function(target, excludedKey)
                         end
 
                         local sequenceKey = tostring(profileKey) .. ":" .. tostring(sequence.recordedAt or sequenceIndex)
+                        local sequenceDamagePercent = tonumber(sequence.damagePercent) or 0
                         if sequenceKey ~= excludedKey and attackCount >= 2 and movementCount > 1
-                            and #selectedEvents >= 4 and styleCompatible and skillsReady then
-                            local score = (tonumber(sequence.damagePercent) or 0)
+                            and #selectedEvents >= 4 and styleCompatible and skillsReady
+                            and (not minimumDamagePercent or sequenceDamagePercent >= minimumDamagePercent) then
+                            local score = sequenceDamagePercent
                                 + math.min(0.20, attackCount * 0.02)
                                 + math.min(0.05, movementCount * 0.0003)
                             if score > bestScore then
@@ -17870,11 +17873,6 @@ local function tickAI(target, distance)
             return
         end
 
-        if state.tryStartAutoObservedCombo(target, distance) then
-            updateFeedbackUI()
-            return
-        end
-
         local skillCombo, skillComboIndex = getNextCombo(target, distance, true)
         local firstAction = skillCombo and skillCombo.actions[1]
         local canStartSkillCombo = skillCombo and (distance <= config.attackRange + 1
@@ -17884,6 +17882,11 @@ local function tickAI(target, distance)
             state.combatMode = "ATTACKING"
             state.lastDecision = "using learned combo with ready abilities: " .. skillCombo.name
             startRecordedCombo(skillCombo, target, skillComboIndex)
+            updateFeedbackUI()
+            return
+        end
+
+        if state.tryStartAutoObservedCombo(target, distance) then
             updateFeedbackUI()
             return
         end
@@ -18434,9 +18437,10 @@ state.tryStartAutoObservedCombo = function(target, distance)
     if distance > config.attackRange + 2.5 or not state.hasLineOfSight(target) or now < state.nextComboAllowedAt then return false end
 
     playback.nextAutoScanAt = now + 1.25
-    local sequence, profile, sequenceKey = state.getBestObservedSequence(target, playback.lastAutoSequenceKey)
+    local minimumDamagePercent = config.behaviorAutoUseMinimumDamagePercent
+    local sequence, profile, sequenceKey = state.getBestObservedSequence(target, playback.lastAutoSequenceKey, minimumDamagePercent)
     if not sequence and playback.lastAutoSequenceKey then
-        sequence, profile, sequenceKey = state.getBestObservedSequence(target)
+        sequence, profile, sequenceKey = state.getBestObservedSequence(target, nil, minimumDamagePercent)
     end
     if not sequence then return false end
 
@@ -20645,6 +20649,7 @@ state.log("COMBAT BRAIN REPORT: getgenv().SaitamaAIv29.PrintCombatBrainReport()"
 state.log("AUTO BLOCK REPORT: getgenv().SaitamaAIv29.PrintAutoBlockReport() | disable with SetAutoBlock(false)")
 state.log("M1READY SYNC: " .. tostring(state.getLocalM1Ready()) .. " | COMBO: " .. tostring(state.getLocalComboStage()))
 state.log("LOW HEALTH THRESHOLD: " .. tostring(config.lowHealthPercent))
+state.log(string.format("OBSERVED COMBOS: learn at %.0f%% damage; auto-use at %.0f%% damage", config.behaviorLearningMinimumDamagePercent * 100, config.behaviorAutoUseMinimumDamagePercent * 100))
 state.log("LOADED COMBOS: " .. #state.learnedCombos)
 state.log("BASIC M1 FINISHER: " .. config.basicFinisher)
 state.log("DECISION LOOP: " .. tostring(config.aiUpdateInterval) .. "s | TRACKING LOOP: " .. tostring(config.trackingInterval) .. "s")
