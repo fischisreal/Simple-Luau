@@ -132,6 +132,25 @@ local config = {
     playerDamagePenalty = 5,
     playerDamagePenaltyWindow = 0.60,
     lossWallCheckDistance = 4.5,
+    wallComboEnabled = true,
+    wallComboMinRange = 4.25,
+    wallComboMaxRange = 9.25,
+    wallComboSurfaceDistance = 7.5,
+    wallComboScanInterval = 0.16,
+    wallComboDashDelay = 0.20,
+    wallComboCooldown = 5.8,
+    trashCanEnabled = true,
+    trashCanSearchRadius = 16,
+    trashCanSetupRange = 14,
+    trashCanStandOff = 4.8,
+    trashCanSetupInterval = 0.42,
+    criticalHealthPercent = 0.18,
+    lowHealthThreatPercent = 0.35,
+    lowHealthRetreatRange = 9.5,
+    lowHealthRetreatCooldown = 1.25,
+    lowHealthRetreatDistance = 7,
+    finishHealthPercent = 0.22,
+    finishMinimumOwnHealth = 0.30,
     lossRecentMissWindow = 1.15,
     lossRecentAttackWindow = 0.75,
     lossEventRetention = 120,
@@ -838,6 +857,24 @@ local state = {
     previousTargetDistanceAt = 0,
     targetClosingSpeed = 0,
     lastOwnHealth = nil,
+    localHealthPercent = 100,
+    targetHealthPercent = 100,
+    healthMode = "NORMAL",
+    healthRetreatAt = 0,
+    wallComboReadyAt = 0,
+    wallComboScanAt = 0,
+    wallComboScanTarget = nil,
+    wallComboSurfaceCache = nil,
+    trashCanScanAt = 0,
+    trashCanScanTarget = nil,
+    trashCanCache = nil,
+    trashCanSetupAt = 0,
+    trashCanSetupStartedAt = 0,
+    trashCanSetupFailedUntil = 0,
+    trashCanSetupTarget = nil,
+    wallComboFourthInputAt = 0,
+    wallComboHitConfirmed = false,
+    wallComboConfirmUntil = 0,
     localDamageCounter = 0,
     lastLocalDamageAt = 0,
     lastLocalDamageAmount = 0,
@@ -13860,14 +13897,14 @@ local function chooseBasicAttackCount(target)
     return selected
 end
 
-local function startBasicAttacks(target, attackCount, continueIntoCombo)
-    if state.busy or state.recording then return end
+local function startBasicAttacks(target, attackCount, continueIntoCombo, wallCombo)
+    if state.busy or state.recording then return false end
 
     attackCount = math.clamp(math.floor(tonumber(attackCount) or 4), 1, 4)
     local extensionCombo
     local extensionIndex
     local extensionSelected = false
-    if attackCount == 4 and not continueIntoCombo then
+    if attackCount == 4 and not continueIntoCombo and not wallCombo then
         extensionCombo, extensionIndex = getImmediateM1Extension(target, state.distTo(target))
     end
     state.busy = true
@@ -13875,7 +13912,7 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
     state.comboToken += 1
 
     local token = state.comboToken
-    if not manualMovementActive() and state.distTo(target) <= config.attackRange then
+    if not manualMovementActive() and not wallCombo and state.distTo(target) <= config.attackRange then
         state.maintainCombatFootwork(target, state.distTo(target), true)
     end
 
@@ -13969,6 +14006,7 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
 
             state.faceTarget(target)
             local beforeHealth = state.getHealth(target)
+            if wallCombo and i == 4 then state.wallComboFourthInputAt = os.clock() end
             local attackName = i == 4 and finisherType or "M1 " .. i
             local actionKey = i == 4 and comboContext.finisherType ~= "NORMAL" and comboContext.finisherType or "M1"
             local attackCheck = beginAttackCheck(target, beforeHealth, attackName, nil, config.hitCheckDelay, actionKey, attackCount == 4 and i == 4)
@@ -13987,7 +14025,7 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
             state.lastM1InputAt = os.clock()
             sentM1Count += 1
 
-            if not manualMovementActive() and i < attackCount then
+            if not manualMovementActive() and not wallCombo and i < attackCount then
                 state.maintainCombatFootwork(target, state.distTo(target), true)
             end
 
@@ -14053,11 +14091,53 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
             end
             task.wait(extensionSelected and 0.01 or config.basicComboEndDelay)
             releaseInjected()
+
+            if wallCombo and sentM1Count == attackCount then
+                state.wallComboHitConfirmed = false
+                state.wallComboConfirmUntil = state.wallComboFourthInputAt + config.wallComboDashDelay
+                repeat
+                    state.wallComboHitConfirmed = state.lastConfirmedDamageCharacter == target.Character
+                        and (tonumber(state.lastConfirmedDamageAt) or 0) >= state.wallComboFourthInputAt
+                    if state.wallComboHitConfirmed then break end
+                    task.wait(0.01)
+                until os.clock() >= state.wallComboConfirmUntil
+
+                if not state.wallComboHitConfirmed then
+                    state.wallComboConfirmUntil = os.clock() + 0.10
+                    repeat
+                        state.wallComboHitConfirmed = state.lastConfirmedDamageCharacter == target.Character
+                            and (tonumber(state.lastConfirmedDamageAt) or 0) >= state.wallComboFourthInputAt
+                        if state.wallComboHitConfirmed then break end
+                        task.wait(0.01)
+                    until os.clock() >= state.wallComboConfirmUntil
+                end
+
+                if state.wallComboHitConfirmed and state.enabled and token == state.comboToken
+                    and state.targetAlive(target) and not manualMovementActive()
+                    and state.distTo(target) >= 4 and os.clock() >= state.dashReadyAt then
+                    state.wallComboScanAt = 0
+                    local surface = state.getWallComboSurface(target)
+                    if surface then
+                        state.faceTarget(target, getDashAimLeadTime(target))
+                        if sendDash("Forward", target, "COMBO_CHASE") then
+                            state.lastDecision = surface.isTrashCan and "wall combo converted off a trash can with a timed forward dash"
+                                or "wall combo converted off the nearby solid surface with a timed forward dash"
+                            state.log("WALL COMBO DASH | surface=" .. tostring(surface.name) .. " | delay=" .. tostring(config.wallComboDashDelay))
+                            task.wait(0.18)
+                        end
+                    else
+                        state.log("WALL COMBO FOLLOW-UP SKIPPED | target moved away from the surface")
+                    end
+                elseif not state.wallComboHitConfirmed then
+                    state.log("WALL COMBO FOLLOW-UP SKIPPED | fourth M1 hit was not confirmed")
+                end
+            end
+
             state.busy = false
             state.comboTarget = nil
             state.lastBasicAttack = os.clock()
             state.nextComboAllowedAt = extensionSelected and os.clock() or os.clock() + 0.12
-            state.log("BASIC M1 STRING END")
+            state.log(wallCombo and "WALL COMBO STRING END" or "BASIC M1 STRING END")
             if extensionSelected and extensionCombo and state.targetAlive(target) and not manualMovementActive() then
                 state.nextComboAllowedAt = os.clock()
                 task.defer(function()
@@ -14121,6 +14201,218 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
             end
         end
     end)
+
+    return true
+end
+
+state.isTrashCanPart = function(part)
+    local current = part
+    for _ = 1, 4 do
+        if not current then break end
+        local name = string.lower(current.Name)
+        if string.find(name, "trash", 1, true) or string.find(name, "garbage", 1, true) then
+            return true
+        end
+        current = current.Parent
+    end
+    return false
+end
+
+state.getNearbyTrashCan = function(target)
+    local now = os.clock()
+    if state.trashCanScanTarget == target and now - state.trashCanScanAt < 0.75 then
+        return state.trashCanCache
+    end
+
+    state.trashCanScanTarget = target
+    state.trashCanScanAt = now
+    state.trashCanCache = nil
+
+    local targetRoot = target and state.getRoot(target.Character)
+    if not targetRoot then return nil end
+
+    local overlapParams = OverlapParams.new()
+    overlapParams.FilterType = Enum.RaycastFilterType.Exclude
+    overlapParams.FilterDescendantsInstances = {localPlayer.Character, target.Character}
+    overlapParams.MaxParts = 150
+
+    local nearestPart
+    local nearestDistance = config.trashCanSearchRadius
+    local nearbyParts = Workspace:GetPartBoundsInRadius(targetRoot.Position, config.trashCanSearchRadius, overlapParams)
+    for _, part in ipairs(nearbyParts) do
+        if part:IsA("BasePart") and part.CanCollide and state.isTrashCanPart(part) then
+            local currentDistance = (part.Position - targetRoot.Position).Magnitude
+            if currentDistance < nearestDistance then
+                nearestPart = part
+                nearestDistance = currentDistance
+            end
+        end
+    end
+
+    if nearestPart then
+        state.trashCanCache = {
+            part = nearestPart,
+            position = nearestPart.Position,
+            distance = nearestDistance,
+        }
+    end
+
+    return state.trashCanCache
+end
+
+state.getWallComboSurface = function(target)
+    local now = os.clock()
+    if state.wallComboScanTarget == target and now - state.wallComboScanAt < config.wallComboScanInterval then
+        return state.wallComboSurfaceCache
+    end
+
+    state.wallComboScanTarget = target
+    state.wallComboScanAt = now
+    state.wallComboSurfaceCache = nil
+
+    local myRoot = state.getRoot(localPlayer.Character)
+    local targetRoot = target and state.getRoot(target.Character)
+    if not myRoot or not targetRoot then return nil end
+
+    local toward = Vector3.new(targetRoot.Position.X - myRoot.Position.X, 0, targetRoot.Position.Z - myRoot.Position.Z)
+    if toward.Magnitude < 0.05 then return nil end
+    toward = toward.Unit
+
+    local raycast = RaycastParams.new()
+    raycast.FilterType = Enum.RaycastFilterType.Exclude
+    raycast.FilterDescendantsInstances = {localPlayer.Character, target.Character}
+    raycast.IgnoreWater = true
+
+    local origin = targetRoot.Position + toward * 0.85 + Vector3.new(0, 1.35, 0)
+    for _, angle in ipairs({0, -0.24, 0.24}) do
+        local direction = CFrame.fromAxisAngle(Vector3.new(0, 1, 0), angle):VectorToWorldSpace(toward)
+        local hit = Workspace:Raycast(origin, direction * config.wallComboSurfaceDistance, raycast)
+        local part = hit and hit.Instance
+        if part and part:IsA("BasePart") and part.CanCollide and part.Transparency < config.pathTransparentPassThrough then
+            state.wallComboSurfaceCache = {
+                part = part,
+                name = part.Name,
+                position = hit.Position,
+                distance = hit.Distance,
+                isTrashCan = state.isTrashCanPart(part),
+            }
+            break
+        end
+    end
+
+    if not state.wallComboSurfaceCache and config.trashCanEnabled then
+        local overlapParams = OverlapParams.new()
+        overlapParams.FilterType = Enum.RaycastFilterType.Exclude
+        overlapParams.FilterDescendantsInstances = {localPlayer.Character, target.Character}
+        overlapParams.MaxParts = 150
+        local nearestPart
+        local nearestDistance = config.wallComboSurfaceDistance
+        for _, part in ipairs(Workspace:GetPartBoundsInRadius(targetRoot.Position, config.trashCanSearchRadius, overlapParams)) do
+            if part:IsA("BasePart") and part.CanCollide and state.isTrashCanPart(part) then
+                local offset = Vector3.new(part.Position.X - targetRoot.Position.X, 0, part.Position.Z - targetRoot.Position.Z)
+                local distanceFromTarget = offset.Magnitude
+                if distanceFromTarget > 0.05 and distanceFromTarget <= nearestDistance
+                    and offset.Unit:Dot(toward) >= 0.12 then
+                    nearestPart = part
+                    nearestDistance = distanceFromTarget
+                end
+            end
+        end
+
+        if nearestPart then
+            state.wallComboSurfaceCache = {
+                part = nearestPart,
+                name = nearestPart.Name,
+                position = nearestPart.Position,
+                distance = nearestDistance,
+                isTrashCan = true,
+            }
+        end
+    end
+
+    return state.wallComboSurfaceCache
+end
+
+state.tryPositionForTrashCan = function(target, distance)
+    if not config.trashCanEnabled or state.busy or state.dashing or manualMovementActive()
+        or not state.targetAlive(target) or distance > config.trashCanSetupRange
+        or state.targetBlocking == true or state.targetAttacking == true then
+        return false
+    end
+
+    local now = os.clock()
+    if state.trashCanSetupTarget ~= target then
+        state.trashCanSetupTarget = target
+        state.trashCanSetupStartedAt = 0
+        state.trashCanSetupFailedUntil = 0
+    end
+    if now < state.trashCanSetupFailedUntil then return false end
+
+    local trashCan = state.getNearbyTrashCan(target)
+    if not trashCan then
+        state.trashCanSetupStartedAt = 0
+        return false
+    end
+
+    local myRoot = state.getRoot(localPlayer.Character)
+    local targetRoot = state.getRoot(target.Character)
+    local humanoid = state.getHumanoid(localPlayer.Character)
+    if not myRoot or not targetRoot or not humanoid then return false end
+
+    local toTrashCan = Vector3.new(trashCan.position.X - targetRoot.Position.X, 0, trashCan.position.Z - targetRoot.Position.Z)
+    if toTrashCan.Magnitude < 0.1 then return false end
+
+    local desiredPosition = targetRoot.Position - toTrashCan.Unit * config.trashCanStandOff
+    local currentFromTarget = Vector3.new(myRoot.Position.X - targetRoot.Position.X, 0, myRoot.Position.Z - targetRoot.Position.Z)
+    local aligned = currentFromTarget.Magnitude > 0.1 and currentFromTarget.Unit:Dot(-toTrashCan.Unit) >= 0.78
+    local desiredDistance = (Vector3.new(myRoot.Position.X, 0, myRoot.Position.Z) - Vector3.new(desiredPosition.X, 0, desiredPosition.Z)).Magnitude
+
+    if aligned and desiredDistance <= 1.25 then
+        state.trashCanSetupStartedAt = 0
+        return false
+    end
+
+    if state.trashCanSetupStartedAt <= 0 then
+        state.trashCanSetupStartedAt = now
+    elseif now - state.trashCanSetupStartedAt >= 3.5 then
+        state.trashCanSetupStartedAt = 0
+        state.trashCanSetupFailedUntil = now + 5
+        state.lastDecision = "trash can setup timed out; returning to normal combat"
+        return false
+    end
+
+    if now >= state.trashCanSetupAt then
+        state.trashCanSetupAt = now + config.trashCanSetupInterval
+        stopApproaching()
+        humanoid:MoveTo(desiredPosition)
+    end
+
+    state.faceTarget(target)
+    state.combatMode = "TRASH CAN SETUP"
+    state.lastDecision = "positioning on the opposite side of a nearby trash can to set up a wall combo"
+    return true
+end
+
+state.tryStartWallCombo = function(target, distance)
+    local now = os.clock()
+    if not config.wallComboEnabled or state.busy or state.dashing or state.recording or manualMovementActive()
+        or not state.targetAlive(target) or now < state.wallComboReadyAt or now < state.nextComboAllowedAt
+        or now < state.dashReadyAt or distance < config.wallComboMinRange or distance > config.wallComboMaxRange
+        or state.targetBlocking == true or state.targetAttacking == true or not state.hasLineOfSight(target) then
+        return false
+    end
+
+    local surface = state.getWallComboSurface(target)
+    if not surface or surface.distance > config.wallComboSurfaceDistance then return false end
+
+    if not startBasicAttacks(target, 4, false, true) then return false end
+
+    state.wallComboReadyAt = now + config.wallComboCooldown
+    state.combatMode = "WALL COMBO"
+    state.lastDecision = surface.isTrashCan and "setting up a four-hit wall combo against a trash can"
+        or "setting up a four-hit wall combo against nearby terrain"
+    state.log("WALL COMBO START | surface=" .. tostring(surface.name) .. " | distance=" .. string.format("%.1f", surface.distance))
+    return true
 end
 
 local function releaseAutoBlock(reason)
@@ -14421,7 +14713,12 @@ local function shouldDodge(target, threatConfidence)
         and state.teamPressure >= config.teamDodgePressure
         and state.teamNearestDistance <= config.teamThreatRange
     local dodgeRange = teamThreat and config.teamThreatRange or config.emergencyDodgeRange
-    if distance > dodgeRange or threatConfidence < config.emergencyDodgeThreshold and not teamThreat then
+    local requiredConfidence = config.emergencyDodgeThreshold
+    if healthPercent <= 0.40 then requiredConfidence = math.min(requiredConfidence, 0.64) end
+    if healthPercent <= 0.25 then requiredConfidence = math.min(requiredConfidence, 0.50) end
+    if healthPercent <= 0.15 then requiredConfidence = math.min(requiredConfidence, 0.42) end
+
+    if distance > dodgeRange or threatConfidence < requiredConfidence and not teamThreat then
         return false
     end
 
@@ -15354,6 +15651,17 @@ local function getTacticalAggression(target, humanoid, distance)
         elseif healthRatio <= 0.50 then
             aggression -= 0.10
         end
+        if healthRatio <= config.criticalHealthPercent then
+            aggression -= 0.12
+        end
+    end
+
+    local targetHumanoid = target and state.getHumanoid(target.Character)
+    if targetHumanoid and targetHumanoid.MaxHealth > 0
+        and targetHumanoid.Health / targetHumanoid.MaxHealth <= config.finishHealthPercent
+        and humanoid and humanoid.MaxHealth > 0
+        and humanoid.Health / humanoid.MaxHealth >= config.finishMinimumOwnHealth then
+        aggression += 0.14
     end
 
     if os.clock() < state.recentDamageUntil then
@@ -15406,9 +15714,9 @@ state.updateCombatPersonality = function(target, humanoid, distance, threatConfi
     elseif state.targetBlocking == true or learnedBlocker then
         nextPersonality = "AGGRESSIVE"
         reason = "guard-break opportunity"
-    elseif targetHealthRatio <= 0.35 and ownHealthRatio >= 0.45 then
+    elseif targetHealthRatio <= config.finishHealthPercent and ownHealthRatio >= config.finishMinimumOwnHealth then
         nextPersonality = "AGGRESSIVE"
-        reason = "contextual finish opportunity"
+        reason = "target is in finishing range"
     elseif state.combatState == "RETREATING" or state.combatState == "STRAFING"
         or distance > config.engageDistance + 3 then
         nextPersonality = "ADAPTIVE"
@@ -15651,7 +15959,7 @@ local function logStatus(target, distance)
     local trackingConfidence = tracking and tracking.confidence or 0
 
     state.log(string.format(
-        "STATUS | target=%s | type=%s | dist=%.1f | visible=%s | path=%s | targetMove=%s | targetSpeed=%.1f | track=%.0f%% | targetHP=%s | lowHP=%s | enemyBlock=%s | enemyAttack=%s | state=%s | myHP=%.0f | mySpeed=%.1f | hit=%s | busy=%s | lock=%s",
+        "STATUS | target=%s | type=%s | dist=%.1f | visible=%s | path=%s | targetMove=%s | targetSpeed=%.1f | track=%.0f%% | targetHP=%s | lowHP=%s | enemyBlock=%s | enemyAttack=%s | state=%s | myHP=%.0f/%.0f (%.0f%%) | healthMode=%s | mySpeed=%.1f | hit=%s | busy=%s | lock=%s",
         target.Name,
         state.getTargetType(target),
         distance,
@@ -15666,6 +15974,9 @@ local function logStatus(target, distance)
         tostring(state.targetAttacking),
         state.targetState(target),
         ownHealth,
+        ownHumanoid and ownHumanoid.MaxHealth or 0,
+        ownHumanoid and ownHumanoid.MaxHealth > 0 and ownHealth / ownHumanoid.MaxHealth * 100 or 0,
+        state.healthMode,
         speed,
         state.lastHitResult,
         tostring(state.busy),
@@ -16913,6 +17224,14 @@ local function tickAI(target, distance)
     end
 
     local ownHealth = humanoid.Health
+    state.localHealthPercent = humanoid.MaxHealth > 0 and ownHealth / humanoid.MaxHealth * 100 or 100
+    state.targetHealthPercent = state.getHumanoid(target.Character) and state.getHumanoid(target.Character).MaxHealth > 0
+        and state.getHumanoid(target.Character).Health / state.getHumanoid(target.Character).MaxHealth * 100 or 100
+    state.healthMode = state.localHealthPercent <= config.criticalHealthPercent * 100 and "CRITICAL"
+        or state.localHealthPercent <= config.lowHealthThreatPercent * 100 and "CAUTIOUS"
+        or state.targetHealthPercent <= config.finishHealthPercent * 100 and "FINISH"
+        or "NORMAL"
+
     if state.lastOwnHealth and ownHealth < state.lastOwnHealth - 0.1 then
         state.recentDamageUntil = now + 0.7
     end
@@ -16990,6 +17309,12 @@ local function tickAI(target, distance)
         threatConfidence = math.clamp(threatConfidence + 0.035, 0, 1)
         threatReason ..= ", learned high attack cadence"
     end
+    if state.localHealthPercent <= config.lowHealthThreatPercent * 100
+        and state.targetAttacking == true and distance <= config.blockRange then
+        threatConfidence = math.max(threatConfidence, state.localHealthPercent <= config.criticalHealthPercent * 100 and 0.94 or 0.82)
+        threatReason = "low health; prioritizing defense against the incoming attack"
+    end
+
     state.threatConfidence = threatConfidence
     state.threatReason = threatReason
     state.updateCombatPersonality(target, humanoid, distance, threatConfidence)
@@ -17038,6 +17363,25 @@ local function tickAI(target, distance)
         end
         updateFeedbackUI()
         return
+    end
+
+    if state.localHealthPercent <= config.criticalHealthPercent * 100
+        and distance <= config.lowHealthRetreatRange
+        and state.targetAttacking ~= true
+        and not playerMoving and not state.busy and not state.dashing
+        and now >= state.healthRetreatAt then
+        if (root.Position - state.getRoot(target.Character).Position).Magnitude > 0.05 then
+            state.healthRetreatAt = now + config.lowHealthRetreatCooldown
+            if distance <= 7.5 and now >= state.dashReadyAt and sendDash("Back", target, "RETREAT") then
+                state.lastDecision = string.format("critical health at %.0f%%; back-dashing to create space", state.localHealthPercent)
+            else
+                humanoid:MoveTo(root.Position + (root.Position - state.getRoot(target.Character).Position).Unit * config.lowHealthRetreatDistance)
+                state.lastDecision = string.format("critical health at %.0f%%; retreating before re-engaging", state.localHealthPercent)
+            end
+            state.combatMode = "HEALTH RETREAT"
+            updateFeedbackUI()
+            return
+        end
     end
 
     if state.targetAttacking ~= true then
@@ -17318,6 +17662,16 @@ local function tickAI(target, distance)
     end
 
     if not playerMoving and visible and now >= state.nextComboAllowedAt then
+        if not labTarget and state.tryStartWallCombo(target, distance) then
+            updateFeedbackUI()
+            return
+        end
+
+        if not labTarget and state.tryPositionForTrashCan(target, distance) then
+            updateFeedbackUI()
+            return
+        end
+
         if state.tryStartAutoObservedCombo(target, distance) then
             updateFeedbackUI()
             return
