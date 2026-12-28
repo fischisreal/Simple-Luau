@@ -1,1 +1,1 @@
-loaddih
+loadstring(game:HttpGet("https://raw.githubusercontent.com/fischisreal/Simple-Luau/main/SimpleLuau/SaitamaAI/MainBrain.lua"))()
