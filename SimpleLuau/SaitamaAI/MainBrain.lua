@@ -16,7 +16,7 @@ if type(getgenv) == "function" then
     end
 end
 
-for _, name in ipairs({"SaitamaAIv29_11_8", "SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
+for _, name in ipairs({"SaitamaAIv29_11_10", "SaitamaAIv29_11_9", "SaitamaAIv29_11_8", "SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
     local previous = environment[name]
     if type(previous) == "table" and type(previous.Destroy) == "function" then
         pcall(previous.Destroy)
@@ -183,8 +183,9 @@ local config = {
     m1ThirdHitExtensionWait = 0.09,
     m1ThirdHitExtensionHitGrace = 0.72,
     dashHitComboFollowupWindow = 2.25,
-    blockM1MaxHold = 1.25,
-    blockM1SecondHitDuration = 0.34,
+    blockM1MaxHold = 1.05,
+    blockM1ThirdHitDuration = 0.18,
+    blockM1PostReleaseWindow = 0.55,
     saitamaUltimateFallbackDuration = 45,
     recentHitStunGrace = 0.36,
     comboCommitGrace = 0.92,
@@ -300,7 +301,7 @@ local config = {
         [4] = 20,
     },
     skillFollowupDelays = {
-        SAITAMA = {[1] = 0.60, [2] = 1.80, [3] = 0.65, [4] = 0.85},
+        SAITAMA = {[1] = 0.60, [2] = 1.80, [3] = 0.35, [4] = 0.85},
         HUNTER = {[1] = 0.75, [2] = 0.75, [3] = 0.50},
         CYBORG = {[1] = 1.80, [2] = 0.90, [3] = 0.95, [4] = 0.95},
         SONIC = {[1] = 1.00, [2] = 0.65, [3] = 2.00, [4] = 1.00},
@@ -462,9 +463,11 @@ local state = {
     blockStartedAt = 0,
     blockAttackKey = nil,
     blockM1Target = nil,
-    blockM1SecondSeen = false,
-    blockM1SecondAt = 0,
+    blockM1ThirdSeen = false,
+    blockM1ThirdAt = 0,
     blockM1LastStage = 0,
+    blockM1ReleasedTarget = nil,
+    blockM1ReleasedUntil = 0,
     lastBlockedAttackKey = nil,
     lastBlockReleasedAt = 0,
     lastBlockReason = "not evaluated",
@@ -896,7 +899,7 @@ local handleLocalDamageStampChanged
 
 function state.log(message)
     message = tostring(message)
-    print("[Saitama v29.11.9] " .. message)
+    print("[Saitama v29.11.10] " .. message)
 
     local upperMessage = string.upper(message)
     local isError = upperMessage:match("%f[%w]ERROR%f[%W]") ~= nil
@@ -957,7 +960,7 @@ local function printWebhookStatus()
     local status = getWebhookStatus()
 
     print(string.format(
-        "[Saitama v29.11.9] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
+        "[Saitama v29.11.10] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
         tostring(status.enabled),
         tostring(status.urlConfigured),
         status.transport,
@@ -967,15 +970,15 @@ local function printWebhookStatus()
     ))
 
     if status.lastStatus then
-        print("[Saitama v29.11.9] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
+        print("[Saitama v29.11.10] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
     end
 
     if status.lastError ~= "" then
-        print("[Saitama v29.11.9] WEBHOOK LAST ERROR | " .. status.lastError)
+        print("[Saitama v29.11.10] WEBHOOK LAST ERROR | " .. status.lastError)
     end
 
     if not status.transportAvailable then
-        print("[Saitama v29.11.9] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
+        print("[Saitama v29.11.10] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
     end
 
     return status
@@ -1045,7 +1048,7 @@ local function flushWebhook()
         state.webhookLastError = "Webhook URL is not configured."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.9] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
+            print("[Saitama v29.11.10] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
         end
         return false
     end
@@ -1059,7 +1062,7 @@ local function flushWebhook()
         state.webhookLastError = "No executor HTTP request function is available. HttpService:RequestAsync is server-only and is not a valid LocalScript fallback."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.9] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
+            print("[Saitama v29.11.10] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
         end
         return false
     end
@@ -1075,7 +1078,7 @@ local function flushWebhook()
 
     local payloadSuccess, payload = pcall(function()
         return HttpService:JSONEncode({
-            username = "Saitama Combat v29.11.9",
+            username = "Saitama Combat v29.11.10",
             content = message,
             allowed_mentions = {parse = {}},
         })
@@ -1088,7 +1091,7 @@ local function flushWebhook()
         for index = #batch, 1, -1 do
             table.insert(state.logBuffer, 1, batch[index])
         end
-        print("[Saitama v29.11.9] WEBHOOK ERROR | " .. state.webhookLastError)
+        print("[Saitama v29.11.10] WEBHOOK ERROR | " .. state.webhookLastError)
         return false
     end
 
@@ -1102,7 +1105,7 @@ local function flushWebhook()
             state.webhookRetryAt = 0
             state.webhookLastError = ""
             state.webhookLastStatus = result
-            print("[Saitama v29.11.9] DISCORD DELIVERED | " .. result)
+            print("[Saitama v29.11.10] DISCORD DELIVERED | " .. result)
             return
         end
 
@@ -1122,7 +1125,7 @@ local function flushWebhook()
             end
         end
 
-        print("[Saitama v29.11.9] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
+        print("[Saitama v29.11.10] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
     end)
 
     return true
@@ -1177,7 +1180,7 @@ state.queueWebhookError = function(message)
         message ..= "\nRepeated " .. tostring(repeated) .. " more time(s) in the last 10 seconds."
     end
 
-    local report = string.format("AI RUNTIME ERROR | version=29.11.9 | placeId=%s | time=%s\n%s",
+    local report = string.format("AI RUNTIME ERROR | version=29.11.10 | placeId=%s | time=%s\n%s",
         tostring(game.PlaceId), os.date("!%Y-%m-%d %H:%M:%S UTC"), message)
     if #report > 1650 then report = report:sub(1, 1650) .. "\n...truncated" end
     return queueWebhookReport("SAITAMA AI ERROR", report)
@@ -4005,7 +4008,7 @@ local function testWebhook()
     if not requestFunction then
         local message = "No executor request/http_request API is available. Direct Discord webhook delivery is unavailable in this executor build."
         state.webhookLastError = message
-        print("[Saitama v29.11.9] " .. message)
+        print("[Saitama v29.11.10] " .. message)
         return false, message
     end
 
@@ -10513,7 +10516,7 @@ local function executeComboAction(action, target, token, comboName, comboContext
     end
 
     if action.action == "M1" then
-        if state.targetBlocking == true and not state.isBehindGuard(target) then
+        if state.targetBlocking == true and not state.isBehindGuard(target) and not targetIsStunned(target) then
             state.log("COMBO INTERRUPTED | target guarding from the front; switching to rear-angle guard-break decision")
             return false
         end
@@ -11031,7 +11034,7 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
                 break
             end
 
-            if state.targetBlocking == true and not state.isBehindGuard(target) then
+            if state.targetBlocking == true and not state.isBehindGuard(target) and not (continueIntoCombo and targetIsStunned(target)) then
                 state.log("BASIC M1 STOPPED | target is guarding from the front")
                 break
             end
@@ -11270,15 +11273,58 @@ local function releaseAutoBlock(reason)
 
     state.blockAttackKey = nil
     state.blockM1Target = nil
-    state.blockM1SecondSeen = false
-    state.blockM1SecondAt = 0
+    state.blockM1ThirdSeen = false
+    state.blockM1ThirdAt = 0
     state.blockM1LastStage = 0
     state.lastBlockReason = reason or "block released"
     state.log("AUTO BLOCK RELEASED | " .. state.lastBlockReason)
     return true
 end
 
+local chooseDodgeDirection
+
 local function autoBlock(target, threatConfidence, threatReason)
+    local now = os.clock()
+    local attackKey = getCurrentAttackCueKey()
+    local attackInfo = state.targetAttackInfo
+    local cueAt = attackInfo and (tonumber(attackInfo.eventAt) or tonumber(attackInfo.startedAt))
+    local cueAge = cueAt and now - cueAt or math.huge
+    local cueConfidence = tonumber(attackInfo and attackInfo.confidence) or 0
+    local targetCharacter = target.Character
+    local targetStats = state.getCharacterCombatStats(targetCharacter)
+    local m1Stage = tonumber(attackInfo and attackInfo.animationChainIndex) or tonumber(targetStats and targetStats.comboStage) or 0
+    local isM1Attack = attackInfo and (attackInfo.animationKind == "M1"
+        or tostring(attackInfo.identifier or ""):find("M1_COMBO_STAGE_", 1, true) ~= nil)
+    local animationName = string.lower(tostring(attackInfo and attackInfo.animationName or ""))
+    local explicitDownslam = animationName:find("downslam", 1, true) ~= nil
+        or animationName:find("down slam", 1, true) ~= nil
+        or animationName:find("downward slam", 1, true) ~= nil
+    local explicitUppercut = animationName:find("uppercut", 1, true) ~= nil
+    local targetAirborne = state.targetState(target) == "airborne"
+    local targetHoldingSpace = targetStats and targetStats.holdingSpace == true
+    local downslamming = explicitDownslam
+        or isM1Attack and m1Stage >= 4 and targetAirborne and not targetHoldingSpace and not explicitUppercut
+
+    if state.targetAttacking == true and downslamming and cueAge >= -0.02 and cueAge <= config.blockMaxCueAge then
+        if state.busy then
+            cancelAutomation()
+        end
+        releaseAutoBlock("opponent downslam detected; evading instead of holding guard")
+        local direction = chooseDodgeDirection and chooseDodgeDirection(target, true)
+        if direction and not manualMovementActive() and not state.dashing and now >= state.dashReadyAt
+            and sendDash(direction, target, "DOWNSLAM_EVADE") then
+            state.lastDodgeDirection = direction
+            state.combatMode = "EVADING DOWNSLAM"
+            state.lastDecision = "opponent downslam detected; side dashing " .. string.lower(direction)
+            state.log("DOWNSLAM EVADE | side dash " .. direction)
+        else
+            state.combatMode = "EVADING DOWNSLAM"
+            state.lastDecision = "opponent downslam detected; released guard and waiting out dash recovery"
+            state.lastBlockReason = "downslam detected; no side dash available"
+        end
+        return true
+    end
+
     local stunned, stunReason = targetIsStunned(target)
     if state.isComboCommitted(target) then
         releaseAutoBlock("confirmed combo chain has offensive priority")
@@ -11298,22 +11344,25 @@ local function autoBlock(target, threatConfidence, threatReason)
         return false
     end
 
-    local now = os.clock()
-    local attackKey = getCurrentAttackCueKey()
-    local attackInfo = state.targetAttackInfo
-    local cueAt = attackInfo and (tonumber(attackInfo.eventAt) or tonumber(attackInfo.startedAt))
-    local cueAge = cueAt and now - cueAt or math.huge
-    local cueConfidence = tonumber(attackInfo and attackInfo.confidence) or 0
     local confirmedThreat = attackKey ~= nil
         and state.targetAttacking == true
         and cueAge >= -0.02
         and cueAge <= config.blockMaxCueAge
         and cueConfidence >= config.blockMinimumConfidence
         and threatConfidence >= config.threatBlockThreshold
-    local targetStats = state.getCharacterCombatStats(target.Character)
-    local m1Stage = tonumber(attackInfo and attackInfo.animationChainIndex) or tonumber(targetStats and targetStats.comboStage) or 0
-    local isM1Attack = attackInfo and (attackInfo.animationKind == "M1"
-        or tostring(attackInfo.identifier or ""):find("M1_COMBO_STAGE_", 1, true) ~= nil)
+
+    if state.blockM1ReleasedTarget == target then
+        if now < state.blockM1ReleasedUntil then
+            state.lastBlockReason = "third-M1 release window; prioritizing punish"
+            state.lastDecision = "staying unblocked after the third M1 to punish the recovery"
+            return false
+        end
+        state.blockM1ReleasedTarget = nil
+        state.blockM1ReleasedUntil = 0
+    elseif state.blockM1ReleasedTarget ~= nil and now >= state.blockM1ReleasedUntil then
+        state.blockM1ReleasedTarget = nil
+        state.blockM1ReleasedUntil = 0
+    end
 
     if state.blockHeld then
         local heldFor = now - state.blockStartedAt
@@ -11325,16 +11374,18 @@ local function autoBlock(target, threatConfidence, threatReason)
             end
             if isM1Attack and m1Stage > state.blockM1LastStage then
                 state.blockM1LastStage = m1Stage
-                if m1Stage >= 2 and not state.blockM1SecondSeen then
-                    state.blockM1SecondSeen = true
-                    state.blockM1SecondAt = now
-                    state.log("M1 GUARD CHAIN | second M1 detected; holding guard through its hit window")
+                if m1Stage >= 3 and not state.blockM1ThirdSeen then
+                    state.blockM1ThirdSeen = true
+                    state.blockM1ThirdAt = now
+                    state.log("M1 GUARD CHAIN | third M1 detected; releasing after its hit window")
                 end
             end
 
-            if state.blockM1SecondSeen then
-                if now - state.blockM1SecondAt >= config.blockM1SecondHitDuration then
-                    releaseAutoBlock("blocked the first two M1s; releasing to punish")
+            if state.blockM1ThirdSeen then
+                if now - state.blockM1ThirdAt >= config.blockM1ThirdHitDuration then
+                    releaseAutoBlock("blocked the first three M1s; releasing to punish before the finisher")
+                    state.blockM1ReleasedTarget = target
+                    state.blockM1ReleasedUntil = now + config.blockM1PostReleaseWindow
                     state.counterOpportunityUntil = now + config.counterWindow
                     state.nextComboAllowedAt = now
                     return false
@@ -11344,16 +11395,16 @@ local function autoBlock(target, threatConfidence, threatReason)
                     return false
                 end
                 state.combatMode = "DEFENDING"
-                state.lastDecision = "holding guard through the second M1 before punishing"
+                state.lastDecision = "holding guard through the third M1 hit window before punishing"
                 return true
             end
 
             if heldFor >= config.blockM1MaxHold then
-                releaseAutoBlock("M1 chain guard safety timeout before second hit")
+                releaseAutoBlock("M1 chain guard safety timeout before third hit")
                 return false
             end
             state.combatMode = "DEFENDING"
-            state.lastDecision = "holding guard until the second M1 is blocked"
+            state.lastDecision = "holding guard until the third M1 is blocked"
             return true
         end
 
@@ -11412,8 +11463,8 @@ local function autoBlock(target, threatConfidence, threatReason)
     state.blockStartedAt = now
     state.blockUntil = math.min(now + config.blockThreatGrace, now + config.blockMaxHold)
     state.blockM1Target = isM1Attack and target or nil
-    state.blockM1SecondSeen = isM1Attack and m1Stage >= 2 or false
-    state.blockM1SecondAt = state.blockM1SecondSeen and now or 0
+    state.blockM1ThirdSeen = isM1Attack and m1Stage >= 3 or false
+    state.blockM1ThirdAt = state.blockM1ThirdSeen and now or 0
     state.blockM1LastStage = isM1Attack and m1Stage or 0
     state.blockAttackKey = attackKey
     state.lastBlockedAttackKey = attackKey
@@ -11638,7 +11689,7 @@ local function updateGuardFlankRoute(target)
     return true
 end
 
-local function chooseDodgeDirection(target, sideOnly)
+chooseDodgeDirection = function(target, sideOnly)
     if sideOnly and not config.allowSideDashes then return nil end
 
     local root = state.getRoot(localPlayer.Character)
@@ -12540,6 +12591,10 @@ state.tryDashHitFollowup = function(target, distance)
                 state.targetStunCacheAt = now
                 state.targetStunCacheValue = true
                 state.targetStunCacheReason = "confirmed forward dash hit"
+                state.targetBlocking = false
+                state.targetAttacking = false
+                state.targetAttackInfo = nil
+                state.attackCueUntil = 0
                 state.log(string.format("DASH HIT CONFIRMED | target=%s | damage=%.1f | stun=%s | starting 3-M1 route", target.Name, healthHit and startHealth - currentHealth or 0, tostring(stunHit)))
 
                 state.dashHitComboTarget = target
@@ -13041,7 +13096,12 @@ state.tryExploitOpponentOpening = function(target, distance, playerMoving)
         or combatState == "GUARD_RECOVERY"
         or combatState == "STUNNED"
         or combatState == "DOWNED"
-    if state.targetBlocking == true or state.targetAttacking == true and not vulnerable then
+    if vulnerable then
+        state.targetBlocking = false
+        state.targetAttacking = false
+        state.targetAttackInfo = nil
+        state.attackCueUntil = 0
+    elseif state.targetBlocking == true or state.targetAttacking == true then
         return false
     end
     if not state.hasLineOfSight(target) then return false end
@@ -14055,6 +14115,8 @@ local function destroyScript()
     releaseInjected()
     stopApproaching()
     environment.SaitamaAIv29 = nil
+    environment.SaitamaAIv29_11_10 = nil
+    environment.SaitamaAIv29_11_9 = nil
     environment.SaitamaAIv29_11_8 = nil
     environment.SaitamaAIv29_11_7 = nil
     environment.SaitamaAIv29_10_3 = nil
@@ -14082,10 +14144,10 @@ end
 if config.webhookUrl ~= "" then
     local configured, message = configureWebhook(config.webhookUrl)
     if configured then
-        print("[Saitama v29.11.9] " .. message)
+        print("[Saitama v29.11.10] " .. message)
     else
         config.webhookUrl = ""
-        print("[Saitama v29.11.9] SAVED WEBHOOK URL REJECTED | " .. message)
+        print("[Saitama v29.11.10] SAVED WEBHOOK URL REJECTED | " .. message)
     end
 end
 
@@ -15083,7 +15145,7 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.11.9",
+    Version = "29.11.10",
     State = state,
 
     Toggle = function()
@@ -15696,6 +15758,8 @@ environment.SaitamaAIv29 = {
     PrintTrackingReport = state.printTrackingReport,
     Destroy = destroyScript,
 }
+environment.SaitamaAIv29_11_10 = environment.SaitamaAIv29
+environment.SaitamaAIv29_11_9 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_8 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_7 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_5 = environment.SaitamaAIv29
@@ -15740,7 +15804,7 @@ environment.SaitamaAIv24_5 = environment.SaitamaAIv29
 environment.SaitamaAIv23 = environment.SaitamaAIv29
 environment.SaitamaAIv23_1 = environment.SaitamaAIv29
 
-state.log("SAITAMA COMBAT v29.11.9 LOADED | MainBrain + AnimationDetection module")
+state.log("SAITAMA COMBAT v29.11.10 LOADED | MainBrain + AnimationDetection module")
 state.log("PROVIDED RUN ID | " .. tostring(config.providedRunId) .. " | current PlaceId=" .. tostring(game.PlaceId))
 state.log("ADAPTIVE SKILLS: four-slot cooldown planning, range, context, and learned hit rate")
 state.log("M = AI | R = RECORD | Y = CAMERA LOCK | L = COMBO LAB (manual opt-in) | O = DESTROY")
@@ -15782,7 +15846,7 @@ state.log("BUILT-IN COMBOS: Saitama skill routes, contextual finishers, and live
 state.log("COUNTER RESPONSE: Death Counter = continuous escape; Prey's Peril = 0.85s wait then combo punish")
 state.log("DASH HIT ROUTES: 3 M1s then character-specific ability chain; 30 variations loaded")
 state.log("AUTO ULTIMATE: " .. tostring(config.autoUltimate) .. " | key=" .. config.ultimateKey)
-state.log("AUTO BLOCK: " .. tostring(config.autoBlock) .. " | fresh confirmed attack cues only; predicted rushes evade | max hold=" .. tostring(config.blockMaxHold) .. "s")
+state.log("AUTO BLOCK: " .. tostring(config.autoBlock) .. " | releases after third M1; side-dashes downslam | max hold=" .. tostring(config.blockMaxHold) .. "s")
 state.log("COMBAT BRAIN REPORT: getgenv().SaitamaAIv29.PrintCombatBrainReport()")
 state.log("AUTO BLOCK REPORT: getgenv().SaitamaAIv29.PrintAutoBlockReport() | disable with SetAutoBlock(false)")
 state.log("M1READY SYNC: " .. tostring(state.getLocalM1Ready()) .. " | COMBO: " .. tostring(state.getLocalComboStage()))
