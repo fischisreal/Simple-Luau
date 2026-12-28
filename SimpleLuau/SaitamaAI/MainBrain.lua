@@ -146,6 +146,15 @@ local config = {
     trashCanSetupRange = 14,
     trashCanStandOff = 4.8,
     trashCanSetupInterval = 0.42,
+    trashCanPickupRange = 6.2,
+    trashCanPickupTargetMinimumDistance = 11.5,
+    trashCanThrowMaximumRange = 30,
+    trashCanThrowHealthPercent = 0.42,
+    trashCanPickupCooldown = 5,
+    trashCanThrowCooldown = 2.2,
+    observedSequenceRetireAttempts = 5,
+    observedSequenceRetireDuration = 120,
+    learnedComboRetireDuration = 120,
     criticalHealthPercent = 0.18,
     lowHealthThreatPercent = 0.35,
     lowHealthRetreatRange = 9.5,
@@ -799,7 +808,7 @@ local state = {
     observedReplayButton = nil,
     observedAutoButton = nil,
     observedAutoUse = true,
-    observedPlayback = {playing = false, token = 0, moveConnection = nil, automatic = false, nextAutoAt = 0, nextAutoScanAt = 0, lastAutoSequenceKey = nil},
+    observedPlayback = {playing = false, token = 0, moveConnection = nil, automatic = false, nextAutoAt = 0, nextAutoScanAt = 0, lastAutoSequenceKey = nil, activeAttempt = nil},
     behaviorAnchorConnection = nil,
     behaviorAnchorPosition = Vector3.new(0, 5000, 0),
     lastTacticalSaveAt = 0,
@@ -874,6 +883,12 @@ local state = {
     trashCanSetupStartedAt = 0,
     trashCanSetupFailedUntil = 0,
     trashCanSetupTarget = nil,
+    trashCanPickupAt = 0,
+    trashCanThrowAt = 0,
+    trashCanLastCarryMoveAt = 0,
+    trashCanHeldSince = 0,
+    trashCanActionBusy = false,
+    trashCanHeldPart = nil,
     wallComboFourthInputAt = 0,
     wallComboHitConfirmed = false,
     wallComboConfirmUntil = 0,
@@ -5933,6 +5948,30 @@ state.maintainCombatFootwork = function(target, distance, committed)
     end
 
     local goal = Vector3.new(predicted.X, root.Position.Y, predicted.Z) + direction * radius
+    local moveOffset = Vector3.new(goal.X - root.Position.X, 0, goal.Z - root.Position.Z)
+    local obstacle = moveOffset.Magnitude > 0.5
+        and state.raycastCollidable(root.Position + Vector3.new(0, 1.1, 0), moveOffset, target)
+    if obstacle and obstacle.Distance < moveOffset.Magnitude - 0.65 then
+        local side = Vector3.new(-moveOffset.Unit.Z, 0, moveOffset.Unit.X)
+        local origin = root.Position + Vector3.new(0, 1.1, 0)
+        local leftHit = state.raycastCollidable(origin, -side * 4.2, target)
+        local rightHit = state.raycastCollidable(origin, side * 4.2, target)
+        local leftClearance = leftHit and leftHit.Distance or 4.2
+        local rightClearance = rightHit and rightHit.Distance or 4.2
+        local chosenSide = leftClearance >= rightClearance and -side or side
+        local clearance = math.max(leftClearance, rightClearance)
+        if clearance >= 1.8 then
+            goal = root.Position + chosenSide * math.min(3.2, clearance * 0.72) + moveOffset.Unit * 1.1
+            state.footworkPattern = "OBSTACLE AVOIDANCE"
+            state.lastDecision = "taking the clearer side around an obstacle during combat footwork"
+        else
+            walkToward(target)
+            state.navigationMode = "PATHFINDING"
+            state.footworkMode = "PATHFINDING"
+            return true
+        end
+    end
+
     state.approaching = true
     state.navigationMode = "COMBAT FOOTWORK"
     navigation.targetUserId = targetId
@@ -6618,7 +6657,15 @@ local function finalizeComboAttempt(comboAttempt)
     overallContext.averageReward = overallContext.rewardTotal / math.max(overallContext.attempts, 1)
 
     if combo then
-        local recentOutcome = {reward = quality, context = context}
+        local recentOutcome = {
+            reward = quality,
+            context = context,
+            punished = playerDamaged,
+            blocked = opponentBlocked,
+            dodged = opponentDodged,
+            retaliated = opponentRetaliated,
+            time = os.time(),
+        }
         local recentOutcomeKey = targetIsLab and "labRecentOutcomes"
             or targetIsNPC and "npcRecentOutcomes"
             or "playerRecentOutcomes"
@@ -6626,6 +6673,32 @@ local function finalizeComboAttempt(comboAttempt)
         table.insert(combo[recentOutcomeKey], recentOutcome)
         while #combo[recentOutcomeKey] > 24 do
             table.remove(combo[recentOutcomeKey], 1)
+        end
+
+        if not targetIsNPC and #combo[recentOutcomeKey] >= 5 then
+            local recentReward = 0
+            local poorResults = 0
+            local resultCount = 0
+            for resultIndex = #combo[recentOutcomeKey], math.max(1, #combo[recentOutcomeKey] - 4), -1 do
+                local result = combo[recentOutcomeKey][resultIndex]
+                if type(result) == "table" then
+                    local resultReward = tonumber(result.reward) or 0
+                    recentReward += resultReward
+                    resultCount += 1
+                    if resultReward < 0.22 or result.punished == true then
+                        poorResults += 1
+                    end
+                end
+            end
+
+            local averageRecentReward = recentReward / math.max(resultCount, 1)
+            if resultCount >= 5 and poorResults >= 4 and averageRecentReward < 0.24 then
+                combo.retiredUntil = os.time() + config.learnedComboRetireDuration
+                combo.retirementCount = (tonumber(combo.retirementCount) or 0) + 1
+                state.log(string.format("COMBO TEMPORARILY RETIRED | %s | recent reward=%.2f | poor results=%d/5", combo.name, averageRecentReward, poorResults))
+            elseif resultCount >= 3 and averageRecentReward >= 0.58 then
+                combo.retiredUntil = 0
+            end
         end
 
         local chainSamples = (tonumber(combo.stunChainSamples) or 0) + 1
@@ -8260,13 +8333,52 @@ state.getBestObservedSequence = function(target, excludedKey, minimumDamagePerce
 
                         local sequenceKey = tostring(profileKey) .. ":" .. tostring(sequence.recordedAt or sequenceIndex)
                         local sequenceDamagePercent = tonumber(sequence.damagePercent) or 0
-                        if sequenceKey ~= excludedKey and attackCount >= 2 and movementCount > 1
+                        local performance = type(sequence.performance) == "table" and sequence.performance or {}
+                        local performanceAttempts = tonumber(performance.attempts) or 0
+                        local performanceReward = performanceAttempts > 0
+                            and (tonumber(performance.rewardTotal) or 0) / performanceAttempts or 0.5
+                        local punishedRate = performanceAttempts > 0
+                            and (tonumber(performance.punished) or 0) / performanceAttempts or 0
+                        local blockedRate = performanceAttempts > 0
+                            and (tonumber(performance.blocked) or 0) / performanceAttempts or 0
+                        local dodgedRate = performanceAttempts > 0
+                            and (tonumber(performance.dodged) or 0) / performanceAttempts or 0
+                        local retaliatedRate = performanceAttempts > 0
+                            and (tonumber(performance.retaliated) or 0) / performanceAttempts or 0
+                        local confidence = performanceAttempts / (performanceAttempts + 3)
+                        local sequenceRetired = (tonumber(sequence.retiredUntil) or 0) > os.time()
+
+                        if sequenceKey ~= excludedKey and not sequenceRetired and attackCount >= 2 and movementCount > 1
                             and #selectedEvents >= 4 and styleCompatible and skillsReady
                             and (not minimumDamagePercent or sequenceDamagePercent >= minimumDamagePercent) then
                             local score = sequenceDamagePercent
                                 + math.min(0.20, attackCount * 0.02)
                                 + math.min(0.05, movementCount * 0.0003)
-                            if score > bestScore then
+                            if performanceAttempts > 0 then
+                                score += (performanceReward - 0.5) * 0.58 * confidence
+                                score -= (punishedRate * 0.34 + blockedRate * 0.12 + dodgedRate * 0.16 + retaliatedRate * 0.18) * confidence
+                            end
+
+                            local targetProfileKey = state.getTargetProfileKey(target)
+                            local opponentResults = type(sequence.opponentResults) == "table" and sequence.opponentResults or {}
+                            local opponentResult = targetProfileKey and opponentResults[targetProfileKey]
+                            local opponentAttempts = tonumber(opponentResult and opponentResult.attempts) or 0
+                            if opponentAttempts >= 2 then
+                                local opponentConfidence = opponentAttempts / (opponentAttempts + 3)
+                                local opponentReward = (tonumber(opponentResult.rewardTotal) or 0) / opponentAttempts
+                                local opponentPunished = (tonumber(opponentResult.punished) or 0) / opponentAttempts
+                                score += (opponentReward - performanceReward) * 0.34 * opponentConfidence
+                                score -= opponentPunished * 0.22 * opponentConfidence
+                            end
+
+                            if performanceAttempts >= config.observedSequenceRetireAttempts
+                                and performanceReward < 0.16 and punishedRate >= 0.45 then
+                                sequence.retiredUntil = os.time() + config.observedSequenceRetireDuration
+                                sequence.retireCount = (tonumber(sequence.retireCount) or 0) + 1
+                                sequenceRetired = true
+                            end
+
+                            if not sequenceRetired and score > bestScore then
                                 local selectedSequence = table.clone(sequence)
                                 selectedSequence.timeline = selectedEvents
                                 selectedSequence.duration = selectedEvents[#selectedEvents].at
@@ -9365,6 +9477,11 @@ state.buildGitHubDocuments = function()
                         moveDetails = sequence.moveDetails,
                         timeline = sequence.timeline,
                         movementSummary = sequence.movementSummary,
+                        performance = sequence.performance,
+                        recentResults = sequence.recentResults,
+                        opponentResults = sequence.opponentResults,
+                        retiredUntil = sequence.retiredUntil,
+                        retireCount = sequence.retireCount,
                         recordedAt = sequence.recordedAt,
                     })
                 end
@@ -10290,6 +10407,8 @@ local function normalizeCombos(data)
             table.insert(combos, {
                 name = combo.name,
                 actions = actions,
+                retiredUntil = tonumber(combo.retiredUntil) or 0,
+                retirementCount = tonumber(combo.retirementCount) or 0,
                 tacticalRole = type(combo.tacticalRole) == "string" and combo.tacticalRole or nil,
                 characterStyle = type(combo.characterStyle) == "string" and combo.characterStyle or nil,
                 dashHitRoute = combo.dashHitRoute == true,
@@ -12220,6 +12339,10 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             candidateAllowed = true
         end
 
+        if (tonumber(combo.retiredUntil) or 0) > os.time() then
+            candidateAllowed = false
+        end
+
         if dashHitOnly then
             candidateAllowed = candidateAllowed and combo.dashHitRoute == true
         elseif combo.dashHitRoute == true then
@@ -12593,6 +12716,7 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             local index = comboEntry.index
             local groundedAllowed = not combo.groundedOnly or config.groundedComboEnabled and grounded and distance <= config.groundedComboRange
             local contextAllowed = not prioritizeGroundedOnly or combo.groundedOnly == true
+            local notRetired = (tonumber(combo.retiredUntil) or 0) <= os.time()
             local dashRouteAllowed = dashHitOnly and combo.dashHitRoute == true or not dashHitOnly and combo.dashHitRoute ~= true
             local skillsReady = true
             local hasSkill = false
@@ -12636,7 +12760,7 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
                     or combatState == "GUARD_RECOVERY" or now <= state.counterOpportunityUntil)
             local openerAllowed = isNPC or not hasSkill or openingM1Count >= config.minimumM1BeforeComboSkill
                 or fastSkillStarterAllowed
-            if #combo.actions >= 3 and groundedAllowed and contextAllowed and dashRouteAllowed and skillsReady
+            if notRetired and #combo.actions >= 3 and groundedAllowed and contextAllowed and dashRouteAllowed and skillsReady
                 and openerAllowed and (not guardBreakOnly or hasBlockBypass and usableBypassSkillCount > 0)
                 and (not requireSkill or hasSkill and usableSkillCount > 0) then
                 local isLabCandidate = labMode and isNPC and combo.labCandidate == true
@@ -14619,6 +14743,182 @@ state.tryStartWallCombo = function(target, distance)
     state.lastDecision = surface.isTrashCan and "setting up a four-hit wall combo against a trash can"
         or "setting up a four-hit wall combo against nearby terrain"
     state.log("WALL COMBO START | surface=" .. tostring(surface.name) .. " | distance=" .. string.format("%.1f", surface.distance))
+    return true
+end
+
+state.getHeldTrashCan = function()
+    local character = localPlayer.Character
+    if not character then return false end
+
+    local root = state.getRoot(character)
+    local humanoid = state.getHumanoid(character)
+    for _, object in ipairs({character, root, humanoid}) do
+        if object then
+            for _, attributeName in ipairs({"HoldingTrashCan", "HasTrashCan", "CarryingTrashCan", "HoldingGarbage"}) do
+                if object:GetAttribute(attributeName) == true then
+                    return true, object
+                end
+            end
+        end
+    end
+
+    for _, object in ipairs(character:GetDescendants()) do
+        if object:IsA("BasePart") and state.isTrashCanPart(object) then
+            return true, object
+        end
+    end
+
+    return false
+end
+
+state.getNearbyTrashCanForLocal = function(target)
+    local root = state.getRoot(localPlayer.Character)
+    if not root then return nil end
+
+    local overlapParams = OverlapParams.new()
+    overlapParams.FilterType = Enum.RaycastFilterType.Exclude
+    overlapParams.FilterDescendantsInstances = {localPlayer.Character, target and target.Character}
+    overlapParams.MaxParts = 100
+
+    local nearestPart
+    local nearestDistance = config.trashCanPickupRange
+    for _, part in ipairs(Workspace:GetPartBoundsInRadius(root.Position, config.trashCanPickupRange, overlapParams)) do
+        if part:IsA("BasePart") and part.CanCollide and state.isTrashCanPart(part) then
+            local currentDistance = (part.Position - root.Position).Magnitude
+            if currentDistance < nearestDistance then
+                nearestPart = part
+                nearestDistance = currentDistance
+            end
+        end
+    end
+
+    if nearestPart then
+        return {part = nearestPart, position = nearestPart.Position, distance = nearestDistance}
+    end
+    return nil
+end
+
+state.tryUseTrashCan = function(target, distance, allowPickup)
+    if not config.trashCanEnabled or state.busy or state.dashing or state.recording
+        or state.behaviorLearningActive or manualMovementActive() or not state.targetAlive(target) then
+        return false
+    end
+    if state.trashCanActionBusy then return true end
+
+    local character = localPlayer.Character
+    local humanoid = state.getHumanoid(character)
+    local root = state.getRoot(character)
+    local targetRoot = state.getRoot(target.Character)
+    local targetHumanoid = state.getHumanoid(target.Character)
+    if not humanoid or not root or not targetRoot or not targetHumanoid or humanoid.Health <= 0 then return false end
+
+    local now = os.clock()
+    local holding, heldObject = state.getHeldTrashCan()
+    if holding then
+        state.trashCanHeldPart = heldObject
+        if state.trashCanHeldSince <= 0 then state.trashCanHeldSince = now end
+
+        if distance > config.trashCanThrowMaximumRange or not state.hasLineOfSight(target) then
+            local predicted = state.getPredictedTargetPosition(target, 0.16, false) or targetRoot.Position
+            if now - (tonumber(state.trashCanLastCarryMoveAt) or 0) >= 0.35 then
+                state.trashCanLastCarryMoveAt = now
+                humanoid:MoveTo(predicted)
+            end
+            state.faceTarget(target)
+            state.combatMode = "TRASH CAN CARRY"
+            state.lastDecision = "closing to throwing range while carrying a trash can"
+            return true
+        end
+
+        local targetHealthPercent = targetHumanoid.Health / math.max(targetHumanoid.MaxHealth, 1)
+        local shouldThrow = state.targetBlocking == true
+            or targetHealthPercent <= config.trashCanThrowHealthPercent
+            or distance <= 18
+            or now - state.trashCanHeldSince >= 8
+        if not shouldThrow or now < state.trashCanThrowAt then
+            state.combatMode = "TRASH CAN READY"
+            state.lastDecision = "holding a trash can for a guard break or finishing opportunity"
+            return true
+        end
+
+        state.trashCanActionBusy = true
+        state.trashCanThrowAt = now + config.trashCanThrowCooldown
+        state.faceTarget(target, 0.12)
+        state.combatMode = "TRASH CAN THROW"
+        state.lastDecision = "throwing the carried trash can at the current target"
+        task.spawn(function()
+            local sent = tapMouse()
+            task.wait(0.35)
+            local stillHolding = state.getHeldTrashCan()
+            state.trashCanActionBusy = false
+            if sent and not stillHolding then
+                state.trashCanHeldPart = nil
+                state.trashCanHeldSince = 0
+                state.log("TRASH CAN THROW INPUT SENT")
+            else
+                state.log("TRASH CAN THROW NOT CONFIRMED | keeping normal combat available")
+            end
+        end)
+        return true
+    end
+
+    state.trashCanHeldPart = nil
+    state.trashCanHeldSince = 0
+    if allowPickup ~= true then return false end
+
+    local opponentCombatState = state.getOpponentCombatState(target, distance)
+    if now < state.trashCanPickupAt or distance < config.trashCanPickupTargetMinimumDistance
+        or distance > 30 or targetHumanoid.Health <= 0
+        or state.targetAttacking == true or humanoid.Health <= humanoid.MaxHealth * 0.30
+        or opponentCombatState == "RECOVERING" or opponentCombatState == "GUARD_RECOVERY"
+        or opponentCombatState == "STUNNED" or opponentCombatState == "DOWNED" then
+        return false
+    end
+
+    local ultimateCharge = state.getUltimateCharge()
+    if config.autoUltimate and ultimateCharge and ultimateCharge >= config.ultimateMinimumCharge
+        and distance <= config.ultimateRange and state.hasLineOfSight(target) then
+        return false
+    end
+
+    local trashCan = state.getNearbyTrashCanForLocal(target)
+    if not trashCan then return false end
+    if (trashCan.position - targetRoot.Position).Magnitude < config.trashCanPickupTargetMinimumDistance then return false end
+
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+        if otherPlayer ~= localPlayer and otherPlayer.Character then
+            local otherRoot = state.getRoot(otherPlayer.Character)
+            if otherRoot and (otherRoot.Position - trashCan.position).Magnitude < 8 then
+                return false
+            end
+        end
+    end
+
+    state.trashCanActionBusy = true
+    state.trashCanPickupAt = now + config.trashCanPickupCooldown
+    state.faceTarget(target)
+    state.combatMode = "TRASH CAN PICKUP"
+    state.lastDecision = "picking up a nearby trash can while the opponent is outside immediate attack range"
+    task.spawn(function()
+        local currentRoot = state.getRoot(localPlayer.Character)
+        if currentRoot and trashCan.part and trashCan.part.Parent then
+            local toCan = Vector3.new(trashCan.position.X - currentRoot.Position.X, 0, trashCan.position.Z - currentRoot.Position.Z)
+            if toCan.Magnitude > 0.05 then
+                currentRoot.CFrame = CFrame.lookAt(currentRoot.Position, currentRoot.Position + toCan.Unit)
+            end
+            tapMouse()
+        end
+        task.wait(0.4)
+        local isHolding, object = state.getHeldTrashCan()
+        state.trashCanActionBusy = false
+        if isHolding then
+            state.trashCanHeldPart = object
+            state.trashCanHeldSince = os.clock()
+            state.log("TRASH CAN PICKUP CONFIRMED")
+        else
+            state.log("TRASH CAN PICKUP NOT CONFIRMED")
+        end
+    end)
     return true
 end
 
@@ -17526,6 +17826,11 @@ local function tickAI(target, distance)
     state.threatReason = threatReason
     state.updateCombatPersonality(target, humanoid, distance, threatConfidence)
 
+    if not playerMoving and state.tryUseTrashCan(target, distance, false) then
+        updateFeedbackUI()
+        return
+    end
+
     if now - state.lastStatusLog >= config.statusInterval then
         state.lastStatusLog = now
         logStatus(target, distance)
@@ -17650,6 +17955,11 @@ local function tickAI(target, distance)
 
     if state.tryUseUltimate(target) then
         state.combatMode = "ULTIMATE"
+        updateFeedbackUI()
+        return
+    end
+
+    if not playerMoving and state.tryUseTrashCan(target, distance, true) then
         updateFeedbackUI()
         return
     end
@@ -18246,10 +18556,126 @@ state.hardTraining.play = function()
     end)
 end
 
-state.stopObservedBehaviorPlayback = function()
+state.updateObservedReplayOutcome = function(reason)
+    local playback = state.observedPlayback
+    local attempt = playback.activeAttempt
+    if not attempt or attempt.resolved then return false end
+
+    attempt.resolved = true
+    local ownCharacter = attempt.ownCharacter
+    local targetCharacter = attempt.targetCharacter
+    local ownHumanoid = ownCharacter and state.getHumanoid(ownCharacter)
+    local targetHumanoid = targetCharacter and state.getHumanoid(targetCharacter)
+    local ownDamage = ownHumanoid and ownHumanoid.Health < attempt.ownStartHealth
+        and attempt.ownStartHealth - ownHumanoid.Health or 0
+    local targetDamage = targetHumanoid and targetHumanoid.Health < attempt.targetStartHealth
+        and attempt.targetStartHealth - targetHumanoid.Health or 0
+    local ownDamagePercent = ownDamage / math.max(attempt.ownMaxHealth, 1)
+    local targetDamagePercent = targetDamage / math.max(attempt.targetMaxHealth, 1)
+    local completed = reason == "completed"
+    local connected = targetDamage >= math.max(0.5, attempt.targetMaxHealth * 0.005)
+    local reward = math.clamp(
+        targetDamagePercent * 0.72
+            + (connected and 0.20 or 0)
+            + (completed and 0.10 or -0.08)
+            - ownDamagePercent * 0.90
+            - (attempt.blocked and 0.10 or 0)
+            - (attempt.dodged and 0.10 or 0)
+            - (attempt.retaliated and 0.12 or 0),
+        0,
+        1
+    )
+
+    local sequence = attempt.sequence
+    local performance = type(sequence.performance) == "table" and sequence.performance or {
+        attempts = 0,
+        hits = 0,
+        damage = 0,
+        rewardTotal = 0,
+        punished = 0,
+        blocked = 0,
+        dodged = 0,
+        retaliated = 0,
+        completed = 0,
+    }
+    performance.attempts = (tonumber(performance.attempts) or 0) + 1
+    performance.hits = (tonumber(performance.hits) or 0) + (connected and 1 or 0)
+    performance.damage = (tonumber(performance.damage) or 0) + targetDamage
+    performance.rewardTotal = (tonumber(performance.rewardTotal) or 0) + reward
+    performance.punished = (tonumber(performance.punished) or 0) + (ownDamage > 0.5 and 1 or 0)
+    performance.blocked = (tonumber(performance.blocked) or 0) + (attempt.blocked and 1 or 0)
+    performance.dodged = (tonumber(performance.dodged) or 0) + (attempt.dodged and 1 or 0)
+    performance.retaliated = (tonumber(performance.retaliated) or 0) + (attempt.retaliated and 1 or 0)
+    performance.completed = (tonumber(performance.completed) or 0) + (completed and 1 or 0)
+    performance.averageReward = performance.rewardTotal / math.max(performance.attempts, 1)
+    performance.averageDamagePercent = ((tonumber(performance.averageDamagePercent) or 0) * (performance.attempts - 1) + targetDamagePercent) / performance.attempts
+    sequence.performance = performance
+
+    sequence.recentResults = type(sequence.recentResults) == "table" and sequence.recentResults or {}
+    table.insert(sequence.recentResults, {
+        reward = reward,
+        damagePercent = targetDamagePercent,
+        ownDamagePercent = ownDamagePercent,
+        blocked = attempt.blocked == true,
+        dodged = attempt.dodged == true,
+        retaliated = attempt.retaliated == true,
+        completed = completed,
+        time = os.time(),
+    })
+    while #sequence.recentResults > 12 do
+        table.remove(sequence.recentResults, 1)
+    end
+
+    local targetProfileKey = state.getTargetProfileKey(attempt.target)
+    if targetProfileKey then
+        sequence.opponentResults = type(sequence.opponentResults) == "table" and sequence.opponentResults or {}
+        local opponentResult = sequence.opponentResults[targetProfileKey]
+        if type(opponentResult) ~= "table" then
+            opponentResult = {attempts = 0, hits = 0, rewardTotal = 0, damagePercentTotal = 0, punished = 0, blocked = 0, dodged = 0, retaliated = 0}
+            sequence.opponentResults[targetProfileKey] = opponentResult
+        end
+        opponentResult.attempts = (tonumber(opponentResult.attempts) or 0) + 1
+        opponentResult.hits = (tonumber(opponentResult.hits) or 0) + (connected and 1 or 0)
+        opponentResult.rewardTotal = (tonumber(opponentResult.rewardTotal) or 0) + reward
+        opponentResult.damagePercentTotal = (tonumber(opponentResult.damagePercentTotal) or 0) + targetDamagePercent
+        opponentResult.punished = (tonumber(opponentResult.punished) or 0) + (ownDamage > 0.5 and 1 or 0)
+        opponentResult.blocked = (tonumber(opponentResult.blocked) or 0) + (attempt.blocked and 1 or 0)
+        opponentResult.dodged = (tonumber(opponentResult.dodged) or 0) + (attempt.dodged and 1 or 0)
+        opponentResult.retaliated = (tonumber(opponentResult.retaliated) or 0) + (attempt.retaliated and 1 or 0)
+    end
+
+    if performance.attempts >= config.observedSequenceRetireAttempts
+        and performance.averageReward < 0.16
+        and performance.punished / math.max(performance.attempts, 1) >= 0.45 then
+        sequence.retiredUntil = os.time() + config.observedSequenceRetireDuration
+        sequence.retireCount = (tonumber(sequence.retireCount) or 0) + 1
+        state.log(string.format("OBSERVED COMBO TEMPORARILY RETIRED | reward=%.2f | punished=%d/%d", performance.averageReward, performance.punished, performance.attempts))
+    elseif #sequence.recentResults >= 3 then
+        local recentReward = 0
+        for index = math.max(1, #sequence.recentResults - 2), #sequence.recentResults do
+            recentReward += tonumber(sequence.recentResults[index].reward) or 0
+        end
+        if recentReward / math.min(3, #sequence.recentResults) >= 0.58 then
+            sequence.retiredUntil = 0
+        end
+    end
+
+    state.log(string.format("OBSERVED COMBO RESULT | damage=%.1f%% | taken=%.1f%% | reward=%.2f | %s",
+        targetDamagePercent * 100,
+        ownDamagePercent * 100,
+        reward,
+        completed and "completed" or "interrupted"
+    ))
+    saveBehaviorProfiles()
+    return true
+end
+
+state.stopObservedBehaviorPlayback = function(reason)
     local playback = state.observedPlayback
     if not playback.playing then return end
 
+    state.updateObservedReplayOutcome(reason or "stopped")
+    playback.activeAttempt = nil
     playback.playing = false
     playback.token += 1
     state.comboToken += 1
@@ -18311,6 +18737,33 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
         playback.lastAutoSequenceKey = sequenceKey
         playback.nextAutoAt = os.clock() + math.max(10, (tonumber(sequence.duration) or 4.5) + 5)
     end
+    local ownCharacter = localPlayer.Character
+    local ownHumanoid = state.getHumanoid(ownCharacter)
+    local targetHumanoid = state.getHumanoid(target.Character)
+    if not ownHumanoid or not targetHumanoid then
+        state.log("OBSERVED COMBO REPLAY SKIPPED | missing character health state")
+        playback.automatic = false
+        return false
+    end
+
+    playback.activeAttempt = {
+        sequence = sequence,
+        profile = profile,
+        target = target,
+        ownCharacter = ownCharacter,
+        targetCharacter = target.Character,
+        ownStartHealth = ownHumanoid.Health,
+        ownMaxHealth = ownHumanoid.MaxHealth,
+        targetStartHealth = targetHumanoid.Health,
+        targetMaxHealth = targetHumanoid.MaxHealth,
+        blocked = false,
+        dodged = false,
+        retaliated = false,
+        startedAt = os.clock(),
+        lastSampleAt = 0,
+        sequenceKey = sequenceKey,
+    }
+
     playback.token += 1
     local playbackToken = playback.token
     local events = table.clone(sequence.timeline)
@@ -18340,6 +18793,16 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
         local root = state.getRoot(localPlayer.Character)
         local targetRoot = state.getRoot(target.Character)
         if not humanoid or not root or not targetRoot then return end
+
+        local sampleAt = os.clock()
+        local attempt = playback.activeAttempt
+        if attempt and sampleAt - (tonumber(attempt.lastSampleAt) or 0) >= 0.12 then
+            local blocking, attacking, _, dodging = scanCombatSignals(target)
+            attempt.blocked = attempt.blocked or blocking == true
+            attempt.retaliated = attempt.retaliated or attacking == true
+            attempt.dodged = attempt.dodged or dodging == true
+            attempt.lastSampleAt = sampleAt
+        end
 
         local toward = Vector3.new(targetRoot.Position.X - root.Position.X, 0, targetRoot.Position.Z - root.Position.Z)
         if toward.Magnitude < 0.05 then return end
@@ -18384,6 +18847,7 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
             duration = math.max(duration, tonumber(event.at) or 0)
         end
 
+        local completed = true
         for _, event in ipairs(events) do
             if event.action ~= "MOVE" then
                 local waitUntil = startTime + math.max(0, tonumber(event.at) or 0)
@@ -18392,7 +18856,11 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
                     task.wait(math.min(0.025, waitUntil - os.clock()))
                 end
 
-                if not playback.playing or playback.token ~= playbackToken or not comboShouldContinue(comboToken, target) then break end
+                if not playback.playing or playback.token ~= playbackToken then return end
+                if not comboShouldContinue(comboToken, target) then
+                    completed = false
+                    break
+                end
 
                 if event.action == "M1" then
                     local finisher = event.airborne and "DOWNSLAM" or nil
@@ -18420,13 +18888,18 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
         end
 
         while playback.playing and playback.token == playbackToken and os.clock() < startTime + duration do
-            if not comboShouldContinue(comboToken, target) then break end
+            if not comboShouldContinue(comboToken, target) then
+                completed = false
+                break
+            end
             task.wait(0.025)
         end
 
         if playback.playing and playback.token == playbackToken then
-            state.stopObservedBehaviorPlayback()
-            state.log("OBSERVED COMBO REPLAY COMPLETED")
+            state.stopObservedBehaviorPlayback(completed and "completed" or "interrupted")
+            if completed then
+                state.log("OBSERVED COMBO REPLAY COMPLETED")
+            end
         end
     end)
 
