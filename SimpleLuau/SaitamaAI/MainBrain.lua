@@ -87,6 +87,7 @@ local config = {
 
     saveFile = "SaitamaAIv29_LossAnalysis_learned_combos.json",
     behaviorSaveFile = "SaitamaAIv29_SaitamaBehaviorProfiles.json",
+    behaviorLearningMinimumDamagePercent = 0.13,
     damageThreatSaveFile = "DamageThreatAnimations.json",
     githubTokenFile = "SaitamaAI_GitHubToken.txt",
     githubOwner = "fischisreal",
@@ -8454,7 +8455,7 @@ local function observeSaitamaPlayer(player)
                     progress.lastDamageAt = now
                     progress.damage += previousHealth - newHealth
                     local damagePercent = progress.damage / math.max(progress.startHealth, 1)
-                if damagePercent < 0.65 or progress.saved then return end
+                if damagePercent < config.behaviorLearningMinimumDamagePercent or progress.saved then return end
 
                 local profileKey = tostring(player.UserId)
                 local profile = state.behaviorProfiles[profileKey] or {
