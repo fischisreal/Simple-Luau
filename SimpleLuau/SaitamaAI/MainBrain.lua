@@ -16,7 +16,7 @@ if type(getgenv) == "function" then
     end
 end
 
-for _, name in ipairs({"SaitamaAIv29_11_18", "SaitamaAIv29_11_17", "SaitamaAIv29_11_16", "SaitamaAIv29_11_15", "SaitamaAIv29_11_14", "SaitamaAIv29_11_13", "SaitamaAIv29_11_12", "SaitamaAIv29_11_11", "SaitamaAIv29_11_10", "SaitamaAIv29_11_9", "SaitamaAIv29_11_8", "SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
+for _, name in ipairs({"SaitamaAIv29_11_19", "SaitamaAIv29_11_18", "SaitamaAIv29_11_17", "SaitamaAIv29_11_16", "SaitamaAIv29_11_15", "SaitamaAIv29_11_14", "SaitamaAIv29_11_13", "SaitamaAIv29_11_12", "SaitamaAIv29_11_11", "SaitamaAIv29_11_10", "SaitamaAIv29_11_9", "SaitamaAIv29_11_8", "SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
     local previous = environment[name]
     if type(previous) == "table" and type(previous.Destroy) == "function" then
         pcall(previous.Destroy)
@@ -646,6 +646,17 @@ local state = {
     recordedActions = {},
     recordingStart = nil,
     lastRecordedDash = -math.huge,
+    hardTraining = {
+        recording = false,
+        playing = false,
+        events = {},
+        startedAt = nil,
+        startCameraLock = false,
+        token = 0,
+        heldMovement = {},
+        moveConnection = nil,
+        mode = "EMPTY",
+    },
 
     learnedCombos = {},
     learnedIndex = 0,
@@ -849,6 +860,7 @@ local state = {
     injectedKeys = {},
     injectedMouseDown = false,
     mouseClickFallback = false,
+    lastAIMouseAt = -math.huge,
 
     logBuffer = {},
     lastFlush = 0,
@@ -936,10 +948,11 @@ local tryGenerateCombo
 local generateComboLabCandidate
 local getDefenseRate
 local handleLocalDamageStampChanged
+local chooseDodgeDirection
 
 function state.log(message)
     message = tostring(message)
-    print("[Saitama v29.11.18] " .. message)
+    print("[Saitama v29.11.19] " .. message)
 
     local upperMessage = string.upper(message)
     local isError = upperMessage:match("%f[%w]ERROR%f[%W]") ~= nil
@@ -1000,7 +1013,7 @@ local function printWebhookStatus()
     local status = getWebhookStatus()
 
     print(string.format(
-        "[Saitama v29.11.18] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
+        "[Saitama v29.11.19] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
         tostring(status.enabled),
         tostring(status.urlConfigured),
         status.transport,
@@ -1010,15 +1023,15 @@ local function printWebhookStatus()
     ))
 
     if status.lastStatus then
-        print("[Saitama v29.11.18] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
+        print("[Saitama v29.11.19] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
     end
 
     if status.lastError ~= "" then
-        print("[Saitama v29.11.18] WEBHOOK LAST ERROR | " .. status.lastError)
+        print("[Saitama v29.11.19] WEBHOOK LAST ERROR | " .. status.lastError)
     end
 
     if not status.transportAvailable then
-        print("[Saitama v29.11.18] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
+        print("[Saitama v29.11.19] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
     end
 
     return status
@@ -1088,7 +1101,7 @@ local function flushWebhook()
         state.webhookLastError = "Webhook URL is not configured."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.18] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
+            print("[Saitama v29.11.19] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
         end
         return false
     end
@@ -1102,7 +1115,7 @@ local function flushWebhook()
         state.webhookLastError = "No executor HTTP request function is available. HttpService:RequestAsync is server-only and is not a valid LocalScript fallback."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.18] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
+            print("[Saitama v29.11.19] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
         end
         return false
     end
@@ -1118,7 +1131,7 @@ local function flushWebhook()
 
     local payloadSuccess, payload = pcall(function()
         return HttpService:JSONEncode({
-            username = "Saitama Combat v29.11.18",
+            username = "Saitama Combat v29.11.19",
             content = message,
             allowed_mentions = {parse = {}},
         })
@@ -1131,7 +1144,7 @@ local function flushWebhook()
         for index = #batch, 1, -1 do
             table.insert(state.logBuffer, 1, batch[index])
         end
-        print("[Saitama v29.11.18] WEBHOOK ERROR | " .. state.webhookLastError)
+        print("[Saitama v29.11.19] WEBHOOK ERROR | " .. state.webhookLastError)
         return false
     end
 
@@ -1145,7 +1158,7 @@ local function flushWebhook()
             state.webhookRetryAt = 0
             state.webhookLastError = ""
             state.webhookLastStatus = result
-            print("[Saitama v29.11.18] DISCORD DELIVERED | " .. result)
+            print("[Saitama v29.11.19] DISCORD DELIVERED | " .. result)
             return
         end
 
@@ -1165,7 +1178,7 @@ local function flushWebhook()
             end
         end
 
-        print("[Saitama v29.11.18] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
+        print("[Saitama v29.11.19] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
     end)
 
     return true
@@ -1220,7 +1233,7 @@ state.queueWebhookError = function(message)
         message ..= "\nRepeated " .. tostring(repeated) .. " more time(s) in the last 10 seconds."
     end
 
-    local report = string.format("AI RUNTIME ERROR | version=29.11.18 | placeId=%s | time=%s\n%s",
+    local report = string.format("AI RUNTIME ERROR | version=29.11.19 | placeId=%s | time=%s\n%s",
         tostring(game.PlaceId), os.date("!%Y-%m-%d %H:%M:%S UTC"), message)
     if #report > 1650 then report = report:sub(1, 1650) .. "\n...truncated" end
     return queueWebhookReport("SAITAMA AI ERROR", report)
@@ -4596,7 +4609,7 @@ local function testWebhook()
     if not requestFunction then
         local message = "No executor request/http_request API is available. Direct Discord webhook delivery is unavailable in this executor build."
         state.webhookLastError = message
-        print("[Saitama v29.11.18] " .. message)
+        print("[Saitama v29.11.19] " .. message)
         return false, message
     end
 
@@ -5063,6 +5076,7 @@ end
 
 local function sendMouse(down)
     local mouse = localPlayer:GetMouse()
+    if down then state.lastAIMouseAt = os.clock() end
 
     if virtualInputManager then
         local success = pcall(function()
@@ -5958,11 +5972,12 @@ local function sendDash(direction, target, intent)
     local dashAimLeadTime = direction == "Forward" and (dashIntent == "PURSUIT" or dashIntent == "COMBO_CHASE")
         and getDashAimLeadTime(target) or getAttackAimLeadTime(target)
 
-    if dashIntent == "GUARD_FLANK" then
+    local flankDash = dashIntent == "GUARD_FLANK" or dashIntent == "COMBO_FLANK"
+    if flankDash then
         if not cameraLockPausedFor(target) then
             state.faceTarget(target, 0)
         end
-        suspendCameraLock(target, config.guardFlankCameraPause, "guard flank")
+        suspendCameraLock(target, config.guardFlankCameraPause, dashIntent == "COMBO_FLANK" and "combo flank" or "guard flank")
     else
         state.faceTarget(target, dashAimLeadTime)
     end
@@ -6007,7 +6022,7 @@ local function sendDash(direction, target, intent)
     state.dashTarget = target
     state.dashDirection = direction
     state.dashAimLeadTime = dashAimLeadTime
-    state.dashTrackingUntil = dashIntent == "GUARD_FLANK" and 0 or os.clock() + config.dashCameraFocusDuration
+    state.dashTrackingUntil = flankDash and 0 or os.clock() + config.dashCameraFocusDuration
     state.dashReadyAt = os.clock() + config.dashCooldown
     state.dashing = true
 
@@ -6027,8 +6042,8 @@ local function sendDash(direction, target, intent)
         state.dashHitStartDirection = look.Magnitude > 0.05 and look.Unit or Vector3.zero
     end
 
-    if dashIntent == "GUARD_FLANK" then
-        suspendCameraLock(target, config.guardFlankCameraPause, "guard flank")
+    if flankDash then
+        suspendCameraLock(target, config.guardFlankCameraPause, dashIntent == "COMBO_FLANK" and "combo flank" or "guard flank")
     end
 
     task.delay(0.18, function()
@@ -8316,7 +8331,7 @@ local function createFeedbackUI()
     dragHandle.Parent = header
 
     createHudLabel(dragHandle, "Title", UDim2.new(1, -18, 0, 22), UDim2.new(0, 23, 0, 6), "Saitama", palette.text, 16, Enum.Font.GothamBold)
-    createHudLabel(dragHandle, "Version", UDim2.new(1, -18, 0, 13), UDim2.new(0, 24, 0, 30), "COMBAT HUD  /  29.11.18", palette.muted, 8, Enum.Font.RobotoMono)
+    createHudLabel(dragHandle, "Version", UDim2.new(1, -18, 0, 13), UDim2.new(0, 24, 0, 30), "COMBAT HUD  /  29.11.19", palette.muted, 8, Enum.Font.RobotoMono)
 
     local status = Instance.new("TextButton")
     status.Name = "Status"
@@ -8971,7 +8986,7 @@ state.buildGitHubDocuments = function()
     }
 
     local comboFallback = {
-        version = 45,
+        version = 46,
         combos = state.learnedCombos,
         feedback = state.feedbackStats,
         attackStats = state.attackStats,
@@ -9515,11 +9530,15 @@ end
 local function detectRecordedFinisher(actions)
     local m1Count = 0
     local fourthM1
+    local explicitFinisher
     local jumpDownAfterThree = false
     local jumpUpAfterThree = false
     local jumpDownM1Count = nil
 
     for _, action in ipairs(actions) do
+        if action.action == "M1" and action.finisher and action.finisher ~= "NORMAL" then
+            explicitFinisher = explicitFinisher or action.finisher
+        end
         if action.action == "JumpDown" and jumpDownM1Count == nil then
             jumpDownM1Count = m1Count
             if m1Count >= config.downslamM1Count then
@@ -9536,6 +9555,10 @@ local function detectRecordedFinisher(actions)
                 break
             end
         end
+    end
+
+    if explicitFinisher then
+        return explicitFinisher
     end
 
     if not fourthM1 then
@@ -9597,6 +9620,11 @@ local function cleanActions(source)
         if name == "M1" then
             normalized.spaceHeld = action.spaceHeld == true
             normalized.airborne = action.airborne == true
+            local finisher = type(action.finisher) == "string" and action.finisher:upper() or nil
+            if finisher == "NORMAL" or finisher == "DOWNSLAM" or finisher == "UPPERCUT" then
+                normalized.finisher = finisher
+            end
+            normalized.forceFinisher = action.forceFinisher == true
         elseif name == "Skill" then
             local slot = tonumber(action.slot)
             if not slot or slot < 1 or slot > 4 then
@@ -9605,7 +9633,7 @@ local function cleanActions(source)
             normalized.slot = slot
         elseif name == "Dash" then
             local direction = action.direction
-            if direction ~= "Forward" and direction ~= "Back" and direction ~= "Left" and direction ~= "Right" then
+            if direction ~= "Forward" and direction ~= "Back" and direction ~= "Left" and direction ~= "Right" and direction ~= "AdaptiveSide" then
                 direction = "Forward"
             end
             normalized.direction = direction
@@ -9615,6 +9643,16 @@ local function cleanActions(source)
         if maxRange then
             normalized.maxRange = math.clamp(maxRange, 0, 200)
         end
+        local onlyIfRangeAbove = tonumber(action.onlyIfRangeAbove)
+        if onlyIfRangeAbove then
+            normalized.onlyIfRangeAbove = math.clamp(onlyIfRangeAbove, 0, 200)
+        end
+        local avoidTargetState = type(action.avoidTargetState) == "string" and action.avoidTargetState:lower() or nil
+        if avoidTargetState == "standing" or avoidTargetState == "airborne" or avoidTargetState == "downed" then
+            normalized.avoidTargetState = avoidTargetState
+        end
+        normalized.resetM1Chain = action.resetM1Chain == true
+        normalized.fastFollowup = action.fastFollowup == true
         normalized.disabled = action.disabled == true
 
         table.insert(entries, normalized)
@@ -9629,7 +9667,7 @@ local function cleanActions(source)
 
     local actions = {}
     local lastSkill = {}
-    local lastDash = -math.huge
+    local lastDashByDirection = {}
     local lastM1 = -math.huge
     local jumpHeld = false
 
@@ -9650,10 +9688,11 @@ local function cleanActions(source)
                 lastSkill[action.slot] = action.at
             end
         elseif action.action == "Dash" then
-            if action.at - lastDash < config.dashDuplicateWindow then
+            local previous = lastDashByDirection[action.direction] or -math.huge
+            if action.at - previous < config.dashDuplicateWindow then
                 keep = false
             else
-                lastDash = action.at
+                lastDashByDirection[action.direction] = action.at
             end
         elseif action.action == "JumpDown" then
             if jumpHeld then
@@ -9677,6 +9716,12 @@ local function cleanActions(source)
                 direction = action.direction,
                 spaceHeld = action.spaceHeld,
                 airborne = action.airborne,
+                finisher = action.finisher,
+                forceFinisher = action.forceFinisher,
+                resetM1Chain = action.resetM1Chain,
+                fastFollowup = action.fastFollowup,
+                onlyIfRangeAbove = action.onlyIfRangeAbove,
+                avoidTargetState = action.avoidTargetState,
                 maxRange = action.maxRange,
                 disabled = action.disabled,
             })
@@ -10001,7 +10046,7 @@ saveLearnedCombos = function()
 
     local success, contents = pcall(function()
         return HttpService:JSONEncode({
-            version = 45,
+            version = 46,
             combos = state.learnedCombos,
             feedback = state.feedbackStats,
             attackStats = state.attackStats,
@@ -10354,7 +10399,7 @@ end
 local function copyLearnedCombos()
     local success, contents = pcall(function()
         return HttpService:JSONEncode({
-            version = 45,
+            version = 46,
             combos = state.learnedCombos,
             feedback = state.feedbackStats,
             attackStats = state.attackStats,
@@ -10582,6 +10627,10 @@ local function comboLabFingerprint(actions, groundedOnly)
             else
                 part ..= "N"
             end
+            if action.finisher then part ..= "F" .. action.finisher end
+            if action.forceFinisher then part ..= "X" end
+        elseif action.action == "Dash" and action.direction == "AdaptiveSide" then
+            part ..= "A"
         end
 
         part ..= "@" .. tostring(math.floor(action.at * 100 + 0.5))
@@ -10629,7 +10678,7 @@ local function getComboPatternKey(combo)
 
     for _, action in ipairs(combo.actions or {}) do
         if action.action == "M1" then
-            pattern[#pattern + 1] = "M"
+            pattern[#pattern + 1] = "M" .. (action.finisher and (":" .. action.finisher) or "") .. (action.forceFinisher and "!" or "")
         elseif action.action == "Skill" then
             pattern[#pattern + 1] = "S" .. tostring(action.slot or 0)
         elseif action.action == "Dash" then
@@ -10680,19 +10729,23 @@ end
 
 local function getComboFinisher(combo)
     local m1Count = 0
+    local explicitFinisher
 
     for _, action in ipairs(combo and combo.actions or {}) do
         if action.action == "M1" then
             m1Count += 1
-            if m1Count == 4 then
-                if action.airborne then return "DOWNSLAM" end
-                if action.spaceHeld then return "UPPERCUT" end
-                return "NORMAL"
+            if action.finisher and action.finisher ~= "NORMAL" then
+                explicitFinisher = explicitFinisher or action.finisher
+            elseif m1Count == 4 then
+                explicitFinisher = explicitFinisher or (action.airborne and "DOWNSLAM" or action.spaceHeld and "UPPERCUT" or "NORMAL")
             end
+            if m1Count >= 4 or action.resetM1Chain then m1Count = 0 end
+        elseif action.resetM1Chain then
+            m1Count = 0
         end
     end
 
-    return nil
+    return explicitFinisher
 end
 
 local function getParentSkills(combo)
@@ -10714,6 +10767,12 @@ local function copyLabActions(combo)
                 direction = action.direction,
                 spaceHeld = action.spaceHeld == true,
                 airborne = action.airborne == true,
+                finisher = action.finisher,
+                forceFinisher = action.forceFinisher == true,
+                resetM1Chain = action.resetM1Chain == true,
+                fastFollowup = action.fastFollowup == true,
+                onlyIfRangeAbove = action.onlyIfRangeAbove,
+                avoidTargetState = action.avoidTargetState,
                 maxRange = action.maxRange,
                 disabled = action.disabled == true,
             })
@@ -11285,9 +11344,15 @@ local function getComboStateAffinity(combo, snapshot, labMode, isNPC, opponentPr
         local key
         if action.action == "M1" then
             m1Count += 1
-            key = m1Count == 4 and finisherType ~= "NORMAL" and finisherType or "M1"
+            if action.finisher then
+                key = action.finisher ~= "NORMAL" and action.finisher or "M1"
+            else
+                key = m1Count == 4 and finisherType ~= "NORMAL" and finisherType or "M1"
+            end
+            if m1Count >= 4 or action.resetM1Chain then m1Count = 0 end
         elseif action.action == "Skill" then
             key = "SKILL_" .. tostring(action.slot)
+            if action.resetM1Chain then m1Count = 0 end
         end
 
         local metric = key and actionContainer[key]
@@ -12293,7 +12358,7 @@ tryGenerateCombo = function()
 end
 
 local function comboShouldContinue(token, target)
-    if state.destroyed or not state.enabled or state.recording then
+    if state.destroyed or not state.enabled or state.recording or state.hardTraining.recording then
         return false
     end
 
@@ -12623,8 +12688,13 @@ local function executeComboAction(action, target, token, comboName, comboContext
 
     if action.action == "Dash"
         and not config.allowSideDashes
-        and (action.direction == "Left" or action.direction == "Right") then
+        and (action.direction == "Left" or action.direction == "Right" or action.direction == "AdaptiveSide") then
         state.log("SIDE DASH SKIPPED | disabled in combo settings")
+        return true
+    end
+
+    if action.avoidTargetState and state.targetState(target) == action.avoidTargetState then
+        state.log("COMBO ACTION SKIPPED | target is " .. action.avoidTargetState)
         return true
     end
 
@@ -12649,6 +12719,15 @@ local function executeComboAction(action, target, token, comboName, comboContext
     end
 
     if action.action == "M1" then
+        if action.finisher then
+            comboContext.finisherType = action.finisher
+        end
+        if action.forceFinisher then
+            comboContext.m1Count = 3
+            if comboContext.finisherType == "DOWNSLAM" then comboContext.downslamDone = false end
+            if comboContext.finisherType == "UPPERCUT" then comboContext.uppercutDone = false end
+        end
+
         if state.targetBlocking == true and not state.isBehindGuard(target) and not targetIsStunned(target) then
             state.log("COMBO INTERRUPTED | target guarding from the front; switching to rear-angle guard-break decision")
             return false
@@ -12665,25 +12744,28 @@ local function executeComboAction(action, target, token, comboName, comboContext
         end
 
         local isFourthM1 = comboContext.m1Count == 3
+        local currentFinisher = comboContext.finisherType
 
-        if isFourthM1 and comboContext.finisherType == "DOWNSLAM" and not comboContext.downslamArmed then
+        if isFourthM1 and currentFinisher == "DOWNSLAM" and not comboContext.downslamArmed then
             if not prepareDownslam(token, target, comboContext) then
                 comboContext.finisherType = "NORMAL"
+                currentFinisher = "NORMAL"
             end
-        elseif isFourthM1 and comboContext.finisherType == "UPPERCUT" and not comboContext.uppercutArmed then
+        elseif isFourthM1 and currentFinisher == "UPPERCUT" and not comboContext.uppercutArmed then
             comboContext.uppercutArmed = sendKey("Space", true)
 
             if comboContext.uppercutArmed and not waitForLocalFlag("HoldingSpace", true, token, target, 0.14) then
                 sendKey("Space", false)
                 comboContext.uppercutArmed = false
                 comboContext.finisherType = "NORMAL"
+                currentFinisher = "NORMAL"
                 state.log("UPPERCUT SKIPPED | HoldingSpace was not confirmed")
             end
         end
 
         state.faceTarget(target)
         local beforeHealth = state.getHealth(target)
-        local actionKey = isFourthM1 and comboContext.finisherType ~= "NORMAL" and comboContext.finisherType or "M1"
+        local actionKey = isFourthM1 and currentFinisher ~= "NORMAL" and currentFinisher or "M1"
         local attackCheck = beginAttackCheck(target, beforeHealth, "Recorded M1", comboName, config.hitCheckDelay, actionKey, isFourthM1)
 
         if not tapMouse() then
@@ -12698,13 +12780,18 @@ local function executeComboAction(action, target, token, comboName, comboContext
         end
 
         state.lastM1InputAt = os.clock()
-        comboContext.m1Count += 1
+        if action.resetM1Chain or isFourthM1 then
+            comboContext.m1Count = 0
+            comboContext.finisherType = "NORMAL"
+        else
+            comboContext.m1Count += 1
+        end
 
-        if isFourthM1 and comboContext.finisherType == "DOWNSLAM" and comboContext.downslamArmed then
+        if isFourthM1 and currentFinisher == "DOWNSLAM" and comboContext.downslamArmed then
             comboContext.downslamDone = true
             comboContext.downslamArmed = false
             state.log("DOWNSLAM INPUT | fourth M1 after three M1s while airborne")
-        elseif isFourthM1 and comboContext.finisherType == "UPPERCUT" and comboContext.uppercutArmed then
+        elseif isFourthM1 and currentFinisher == "UPPERCUT" and comboContext.uppercutArmed then
             sendKey("Space", false)
             comboContext.uppercutArmed = false
             comboContext.uppercutDone = true
@@ -12755,8 +12842,19 @@ local function executeComboAction(action, target, token, comboName, comboContext
         end
         state.lastAnySkillAt = os.clock()
         state.skillUseCounts[slot] = (state.skillUseCounts[slot] or 0) + 1
-        local tempoScale = state.getObservedTempoScale()
-        task.wait(math.clamp(config.skillFollowupGap / tempoScale, 0.11, 0.24))
+        if action.resetM1Chain then
+            comboContext.m1Count = 0
+            comboContext.finisherType = "NORMAL"
+            comboContext.downslamDone = false
+            comboContext.downslamPending = false
+            comboContext.downslamArmed = false
+            comboContext.uppercutDone = false
+            comboContext.uppercutArmed = false
+        end
+        if not action.fastFollowup then
+            local tempoScale = state.getObservedTempoScale()
+            task.wait(math.clamp(config.skillFollowupGap / tempoScale, 0.11, 0.24))
+        end
 
     elseif action.action == "JumpDown" then
         if comboContext.finisherType == "DOWNSLAM" and comboContext.m1Count >= config.downslamM1Count then
@@ -12799,12 +12897,33 @@ local function executeComboAction(action, target, token, comboName, comboContext
 
         local distance = state.distTo(target)
 
-        if distance < 4 or distance > 40 then
+        if action.onlyIfRangeAbove and distance <= action.onlyIfRangeAbove then
+            state.log("RECORDED DASH SKIPPED | already inside opener range")
+            return true
+        end
+
+        if distance > 40 then
             state.log("RECORDED DASH SKIPPED | unsuitable range")
             return true
         end
 
-        if not sendDash(action.direction or "Forward", target, "COMBO_CHASE") then
+        local direction = action.direction or "Forward"
+        if direction == "AdaptiveSide" then
+            direction = chooseComboChaseDashDirection(target) or chooseDodgeDirection and chooseDodgeDirection(target, true)
+            if direction ~= "Left" and direction ~= "Right" then
+                state.log("RECORDED DASH SKIPPED | no safe side-dash lane")
+                return true
+            end
+        end
+
+        local sideDash = direction == "Left" or direction == "Right"
+        if distance < 4 and not sideDash then
+            state.log("RECORDED DASH SKIPPED | too close for a forward dash")
+            return true
+        end
+
+        local dashIntent = sideDash and "COMBO_FLANK" or "COMBO_CHASE"
+        if not sendDash(direction, target, dashIntent) then
             state.log("RECORDED DASH SKIPPED | cooldown or input unavailable")
         end
     end
@@ -12941,11 +13060,19 @@ local function startRecordedCombo(combo, target, index)
 
     task.spawn(function()
         local startTime = os.clock()
+        local hasActionFinishers = false
+        for _, comboAction in ipairs(combo.actions) do
+            if comboAction.action == "M1" and comboAction.finisher then
+                hasActionFinishers = true
+                break
+            end
+        end
+
         local finisherType = combo.finisherType or classifyM1Finisher(combo.actions)
         if finisherType ~= "DOWNSLAM" and combo.downslamCombo == true then
             finisherType = "DOWNSLAM"
         end
-        finisherType = chooseContextualFinisher(target, finisherType)
+        finisherType = hasActionFinishers and "NORMAL" or chooseContextualFinisher(target, finisherType)
 
         local comboContext = {
             m1Count = 0,
@@ -12996,8 +13123,12 @@ local function startRecordedCombo(combo, target, index)
             )
             local actionKey = action.action
 
-            if action.action == "M1" and comboContext.m1Count == 3 then
-                actionKey = comboContext.finisherType == "NORMAL" and "M1" or comboContext.finisherType
+            if action.action == "M1" then
+                if action.finisher then
+                    actionKey = action.finisher == "NORMAL" and "M1" or action.finisher
+                elseif comboContext.m1Count == 3 then
+                    actionKey = comboContext.finisherType == "NORMAL" and "M1" or comboContext.finisherType
+                end
             elseif action.action == "Skill" then
                 actionKey = "SKILL_" .. tostring(action.slot)
             end
@@ -13030,7 +13161,7 @@ local function startRecordedCombo(combo, target, index)
                 end
             end
 
-            if previousActionWasSkill then
+            if previousActionWasSkill and not action.fastFollowup then
                 local styleDelays = config.skillFollowupDelays[state.getLocalCharacterStyle()]
                 local skillDelay = styleDelays and styleDelays[previousSkillSlot]
                 replayGap = math.max(replayGap, tonumber(skillDelay) or config.skillFollowupGap)
@@ -13662,8 +13793,6 @@ local function releaseAutoBlock(reason)
     state.log("AUTO BLOCK RELEASED | " .. state.lastBlockReason)
     return true
 end
-
-local chooseDodgeDirection
 
 local function autoBlock(target, threatConfidence, threatReason)
     local now = os.clock()
@@ -15927,7 +16056,7 @@ state.tryM1FinisherFollowup = function(target, distance)
 end
 
 state.tryExploitOpponentOpening = function(target, distance, playerMoving)
-    if playerMoving or state.busy or state.dashing or state.recording or state.blockHeld
+    if playerMoving or state.busy or state.dashing or state.recording or state.hardTraining.recording or state.blockHeld
         or os.clock() < state.nextComboAllowedAt or not state.targetAlive(target) then
         return false
     end
@@ -15993,7 +16122,7 @@ state.tryExploitOpponentOpening = function(target, distance, playerMoving)
 end
 
 local function tickAI(target, distance)
-    if not state.enabled or state.destroyed or state.recording then
+    if not state.enabled or state.destroyed or state.recording or state.hardTraining.recording then
         return
     end
 
@@ -16980,6 +17109,209 @@ local function setCameraLock(enabled)
     state.log(state.cameraLock and "CAMERA LOCK ENABLED" or "CAMERA LOCK DISABLED")
 end
 
+local function recordHardTrainingEvent(action, extra)
+    local training = state.hardTraining
+    if not training.recording or #training.events >= config.maxRecordEvents then return end
+
+    local now = os.clock()
+    local character = localPlayer.Character
+    local root = state.getRoot(character)
+    local camera = Workspace.CurrentCamera
+    local event = {
+        at = now - training.startedAt,
+        action = action,
+        position = root and {root.Position.X, root.Position.Y, root.Position.Z} or nil,
+        facing = root and {root.CFrame.LookVector.X, root.CFrame.LookVector.Y, root.CFrame.LookVector.Z} or nil,
+        cameraLook = camera and {camera.CFrame.LookVector.X, camera.CFrame.LookVector.Y, camera.CFrame.LookVector.Z} or nil,
+        cameraLock = state.cameraLock,
+    }
+
+    if extra then
+        for key, value in pairs(extra) do
+            event[key] = value
+        end
+    end
+
+    table.insert(training.events, event)
+end
+
+local function startHardTrainingRecording()
+    local training = state.hardTraining
+    if training.playing then return end
+
+    cancelAutomation()
+    training.events = {}
+    training.startedAt = os.clock()
+    training.startCameraLock = state.cameraLock
+    training.recording = true
+    training.mode = "RECORDING"
+    training.heldMovement = {}
+    state.log("HARD TRAINING | recording started; press T again to finish")
+end
+
+local function stopHardTrainingPlayback()
+    local training = state.hardTraining
+    if not training.playing then return end
+
+    training.playing = false
+    training.token += 1
+    if training.moveConnection then
+        training.moveConnection:Disconnect()
+        training.moveConnection = nil
+    end
+
+    releaseInjected()
+    local humanoid = state.getHumanoid(localPlayer.Character)
+    if humanoid then humanoid:Move(Vector3.zero, false) end
+    for key in pairs(training.heldMovement) do
+        training.heldMovement[key] = nil
+    end
+
+    state.busy = false
+    state.comboTarget = nil
+    state.log("HARD TRAINING | playback stopped")
+end
+
+local function stopHardTrainingRecording()
+    local training = state.hardTraining
+    if not training.recording then return end
+
+    training.recording = false
+    training.startedAt = nil
+    training.mode = #training.events > 0 and "READY" or "EMPTY"
+    state.log(string.format("HARD TRAINING | recording saved in memory; events=%d; press T to replay", #training.events))
+end
+
+local function playHardTraining()
+    local training = state.hardTraining
+    if training.playing or #training.events == 0 then
+        if #training.events == 0 then state.log("HARD TRAINING | no recording available") end
+        return
+    end
+
+    local target = state.target
+    if not state.targetAlive(target) then
+        state.log("HARD TRAINING | no valid target; select a target first")
+        return
+    end
+
+    cancelAutomation()
+    training.playing = true
+    training.mode = "PLAYING"
+    training.token += 1
+    local token = training.token
+    local playbackTarget = target
+    local events = table.clone(training.events)
+    local comboToken = state.comboToken + 1
+    state.comboToken = comboToken
+    state.busy = true
+    state.comboTarget = playbackTarget
+    setCameraLock(training.startCameraLock)
+    state.faceTarget(playbackTarget)
+
+    local comboContext = {
+        m1Count = 0,
+        finisherType = "NORMAL",
+        ultimateOnly = false,
+        downslamPending = false,
+        downslamArmed = false,
+        downslamDone = false,
+        uppercutArmed = false,
+        uppercutDone = false,
+        jumpStartedAt = 0,
+    }
+
+    training.heldMovement = {}
+    training.moveConnection = RunService.Heartbeat:Connect(function()
+        if not training.playing or training.token ~= token or not state.targetAlive(playbackTarget) then return end
+
+        local humanoid = state.getHumanoid(localPlayer.Character)
+        local root = state.getRoot(localPlayer.Character)
+        local targetRoot = state.getRoot(playbackTarget.Character)
+        if not humanoid or not root or not targetRoot then return end
+
+        local forward = Vector3.new(targetRoot.Position.X - root.Position.X, 0, targetRoot.Position.Z - root.Position.Z)
+        if forward.Magnitude < 0.05 then return end
+        forward = forward.Unit
+        local right = Vector3.new(-forward.Z, 0, forward.X)
+        local movement = Vector3.zero
+
+        if training.heldMovement.W then movement += forward end
+        if training.heldMovement.S then movement -= forward end
+        if training.heldMovement.D then movement += right end
+        if training.heldMovement.A then movement -= right end
+
+        if movement.Magnitude > 1 then movement = movement.Unit end
+        humanoid:Move(movement, false)
+        if not state.dashing then state.faceTarget(playbackTarget) end
+    end)
+
+    state.log("HARD TRAINING | adaptive combat replay started against " .. playbackTarget.Name)
+
+    task.spawn(function()
+        local startTime = os.clock()
+        local previousAt = 0
+
+        for _, event in ipairs(events) do
+            if not training.playing or training.token ~= token or not comboShouldContinue(comboToken, playbackTarget) then break end
+
+            local waitUntil = startTime + math.max(0, tonumber(event.at) or previousAt)
+            while os.clock() < waitUntil do
+                if not training.playing or training.token ~= token or not comboShouldContinue(comboToken, playbackTarget) then break end
+                task.wait(math.min(0.025, waitUntil - os.clock()))
+            end
+
+            if not training.playing or training.token ~= token or not comboShouldContinue(comboToken, playbackTarget) then break end
+            previousAt = tonumber(event.at) or previousAt
+
+            local action = event.action
+            if action == "MoveDown" then
+                training.heldMovement[event.key] = true
+            elseif action == "MoveUp" then
+                training.heldMovement[event.key] = nil
+            elseif action == "CameraLock" then
+                setCameraLock(event.enabled == true)
+            elseif action == "JumpDown" or action == "JumpUp" then
+                executeComboAction({action = action}, playbackTarget, comboToken, "Hard Training", comboContext)
+            elseif action == "Skill" then
+                executeComboAction({action = "Skill", slot = event.slot, fastFollowup = true}, playbackTarget, comboToken, "Hard Training", comboContext)
+            elseif action == "M1" then
+                local finisher = event.airborne and "DOWNSLAM" or event.spaceHeld and "UPPERCUT" or nil
+                executeComboAction({action = "M1", finisher = finisher}, playbackTarget, comboToken, "Hard Training", comboContext)
+            elseif action == "Dash" then
+                local direction = event.direction
+                if direction == "Left" or direction == "Right" then direction = "AdaptiveSide" end
+                executeComboAction({action = "Dash", direction = direction or "Forward"}, playbackTarget, comboToken, "Hard Training", comboContext)
+            elseif action == "BlockDown" then
+                sendKey("F", true)
+            elseif action == "BlockUp" then
+                sendKey("F", false)
+            elseif action == "KeyDown" or action == "KeyUp" then
+                sendKey(event.key, action == "KeyDown")
+            end
+        end
+
+        if training.playing and training.token == token then
+            stopHardTrainingPlayback()
+            training.mode = "READY"
+            state.log("HARD TRAINING | replay completed")
+        end
+    end)
+end
+
+local function toggleHardTraining()
+    local training = state.hardTraining
+    if training.recording then
+        stopHardTrainingRecording()
+    elseif training.playing then
+        stopHardTrainingPlayback()
+    elseif training.mode == "EMPTY" then
+        startHardTrainingRecording()
+    else
+        playHardTraining()
+    end
+end
+
 local function isTextBoxFocused()
     return UserInputService:GetFocusedTextBox() ~= nil
 end
@@ -16992,6 +17324,8 @@ local function destroyScript()
     end
 
     state.enabled = false
+    if state.hardTraining.playing then stopHardTrainingPlayback() end
+    state.hardTraining.recording = false
     state.behaviorLearningActive = false
     state.behaviorScanToken += 1
     if state.behaviorAnchorConnection then
@@ -17065,7 +17399,7 @@ local function destroyScript()
 
     if state.cameraBound then
         pcall(function()
-            RunService:UnbindFromRenderStep("SaitamaAIv29_11_18CameraLock")
+            RunService:UnbindFromRenderStep("SaitamaAIv29_11_19CameraLock")
         end)
         state.cameraBound = false
     end
@@ -17131,10 +17465,10 @@ end
 if config.webhookUrl ~= "" then
     local configured, message = configureWebhook(config.webhookUrl)
     if configured then
-        print("[Saitama v29.11.18] " .. message)
+        print("[Saitama v29.11.19] " .. message)
     else
         config.webhookUrl = ""
-        print("[Saitama v29.11.18] SAVED WEBHOOK URL REJECTED | " .. message)
+        print("[Saitama v29.11.19] SAVED WEBHOOK URL REJECTED | " .. message)
     end
 end
 
@@ -17472,6 +17806,200 @@ state.ensureBuiltInCombos = function()
     addCharacterVariations("CYBORG", {1, 2, 3, 4})
     addCharacterVariations("SONIC", {1, 2, 3, 4})
 
+    local function appendM1s(actions, startAt, count, gap)
+        gap = gap or 0.18
+        for index = 1, count do
+            table.insert(actions, {
+                at = startAt + (index - 1) * gap,
+                action = "M1",
+            })
+        end
+        return startAt + count * gap
+    end
+
+    local function appendM1Chain(actions, startAt, finisher, gap)
+        gap = gap or 0.18
+        appendM1s(actions, startAt, 3, gap)
+        table.insert(actions, {
+            at = startAt + gap * 3,
+            action = "M1",
+            finisher = finisher or "NORMAL",
+        })
+        return startAt + gap * 4
+    end
+
+    local function appendSkill(actions, at, slot, options)
+        options = options or {}
+        local maxRange = state.getSkillMaxRange(slot)
+        local action = {
+            at = at,
+            action = "Skill",
+            slot = slot,
+            maxRange = maxRange < math.huge and maxRange or nil,
+            resetM1Chain = options.resetM1Chain == true,
+            fastFollowup = options.fastFollowup == true,
+            avoidTargetState = options.avoidTargetState,
+        }
+        table.insert(actions, action)
+        return at + (options.gap or 0.68)
+    end
+
+    local function appendDash(actions, at, direction, options)
+        options = options or {}
+        table.insert(actions, {
+            at = at,
+            action = "Dash",
+            direction = direction,
+            onlyIfRangeAbove = options.onlyIfRangeAbove,
+        })
+        return at + (options.gap or 0.62)
+    end
+
+    local function appendForcedDownslam(actions, at)
+        table.insert(actions, {
+            at = at,
+            action = "M1",
+            finisher = "DOWNSLAM",
+            forceFinisher = true,
+            fastFollowup = true,
+        })
+        return at + 0.55
+    end
+
+    local function appendForcedUppercut(actions, at)
+        table.insert(actions, {
+            at = at,
+            action = "M1",
+            finisher = "UPPERCUT",
+            forceFinisher = true,
+            fastFollowup = true,
+        })
+        return at + 0.55
+    end
+
+    local function appendShoveTech(actions, at, resetAfter)
+        table.insert(actions, {
+            at = at,
+            action = "Skill",
+            slot = 3,
+            maxRange = state.getSkillMaxRange(3),
+            fastFollowup = true,
+        })
+        table.insert(actions, {
+            at = at + 0.04,
+            action = "M1",
+            fastFollowup = true,
+            resetM1Chain = resetAfter == true,
+        })
+        return at + 0.52
+    end
+
+    local actions = {}
+    local time = appendM1Chain(actions, 0, "DOWNSLAM")
+    time = appendSkill(actions, time + 0.30, 2, {resetM1Chain = true, gap = 0.95})
+    time = appendForcedDownslam(actions, time)
+    time = appendSkill(actions, time + 0.22, 4, {resetM1Chain = true, gap = 0.72})
+    time = appendDash(actions, time, "AdaptiveSide")
+    time = appendShoveTech(actions, time, true)
+    time = appendM1Chain(actions, time + 0.12, "UPPERCUT")
+    appendSkill(actions, time + 0.20, 1, {avoidTargetState = "downed"})
+    addCombo("Reference_THEBESTRIZZLER_DoubleDownslam_ShoveTech", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
+
+    actions = {}
+    time = appendM1s(actions, 0, 3)
+    time = appendSkill(actions, time + 0.30, 2, {resetM1Chain = true, gap = 0.76})
+    time = appendForcedUppercut(actions, time)
+    time = appendSkill(actions, time + 0.24, 4, {resetM1Chain = true, gap = 0.72})
+    time = appendDash(actions, time, "Forward")
+    time = appendM1Chain(actions, time, "UPPERCUT")
+    appendSkill(actions, time + 0.20, 1, {avoidTargetState = "downed"})
+    addCombo("Reference_AverageDefenseAttorney_ConsecutivePunches_Catch", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
+
+    actions = {}
+    time = appendShoveTech(actions, 0, true)
+    time = appendDash(actions, time + 0.10, "Forward")
+    time = appendM1Chain(actions, time, "DOWNSLAM")
+    time = appendSkill(actions, time + 0.26, 2, {gap = 0.92})
+    time = appendForcedDownslam(actions, time)
+    time = appendSkill(actions, time + 0.22, 4, {resetM1Chain = true, gap = 0.72})
+    time = appendM1Chain(actions, time, "UPPERCUT")
+    time = appendDash(actions, time + 0.10, "Forward")
+    time = appendM1Chain(actions, time, "UPPERCUT")
+    appendSkill(actions, time + 0.20, 1, {avoidTargetState = "downed"})
+    addCombo("Reference_GhostKiller0_ShoveDash_DoubleDownslam", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
+
+    actions = {}
+    time = appendM1s(actions, 0, 3)
+    time = appendSkill(actions, time + 0.26, 2, {resetM1Chain = true, gap = 0.90})
+    time = appendForcedDownslam(actions, time)
+    time = appendSkill(actions, time + 0.20, 4, {resetM1Chain = true, gap = 0.72})
+    time = appendDash(actions, time, "AdaptiveSide")
+    time = appendM1s(actions, time + 0.16, 3)
+    time = appendSkill(actions, time + 0.08, 3, {resetM1Chain = true, gap = 0.60})
+    time = appendDash(actions, time, "Forward")
+    time = appendM1Chain(actions, time, "UPPERCUT")
+    appendSkill(actions, time + 0.20, 1, {avoidTargetState = "downed"})
+    addCombo("Reference_TheReturn111_HoneyBadger", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
+
+    actions = {}
+    time = appendM1Chain(actions, 0, "UPPERCUT")
+    time = appendSkill(actions, time + 0.18, 3, {resetM1Chain = true, gap = 0.58})
+    time = appendDash(actions, time, "AdaptiveSide")
+    time = appendM1Chain(actions, time, "DOWNSLAM")
+    time = appendSkill(actions, time + 0.24, 2, {gap = 0.88})
+    time = appendForcedDownslam(actions, time)
+    time = appendSkill(actions, time + 0.22, 4, {resetM1Chain = true, gap = 0.72})
+    time = appendDash(actions, time, "AdaptiveSide")
+    appendSkill(actions, time + 0.18, 1, {avoidTargetState = "downed"})
+    addCombo("Reference_Murikkamikadze_MiniUppercut_DoubleDownslam", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
+
+    actions = {}
+    time = appendM1Chain(actions, 0, "DOWNSLAM")
+    time = appendSkill(actions, time + 0.22, 4, {resetM1Chain = true, gap = 0.72})
+    time = appendDash(actions, time, "Forward")
+    time = appendM1s(actions, time, 3)
+    time = appendSkill(actions, time + 0.24, 2, {resetM1Chain = true, gap = 0.78})
+    time = appendForcedUppercut(actions, time)
+    time = appendShoveTech(actions, time + 0.20, true)
+    time = appendDash(actions, time + 0.08, "Forward")
+    time = appendM1s(actions, time, 3)
+    appendSkill(actions, time + 0.18, 1, {avoidTargetState = "downed"})
+    addCombo("Reference_Nuqueiira_UppercutDash_ShoveTech", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
+
+    actions = {}
+    time = appendM1Chain(actions, 0, "DOWNSLAM")
+    time = appendSkill(actions, time + 0.26, 2, {gap = 0.92})
+    time = appendForcedDownslam(actions, time)
+    time = appendSkill(actions, time + 0.22, 4, {resetM1Chain = true, gap = 0.72})
+    time = appendDash(actions, time, "Forward")
+    time = appendM1Chain(actions, time, "UPPERCUT")
+    time = appendSkill(actions, time + 0.24, 3, {resetM1Chain = true, gap = 0.60})
+    time = appendDash(actions, time, "AdaptiveSide")
+    time = appendDash(actions, time + 0.10, "Forward")
+    time = appendM1Chain(actions, time, "UPPERCUT")
+    appendSkill(actions, time + 0.20, 1, {avoidTargetState = "downed"})
+    addCombo("Reference_Sonic_superstars3292_DoubleDownslam_Uppercatch", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
+
+    actions = {}
+    time = appendM1Chain(actions, 0, "DOWNSLAM")
+    appendSkill(actions, time + 0.22, 3, {fastFollowup = true, gap = 0.80})
+    addCombo("Reference_Idontlikeforcedcaps_Awakening_SeriousPunch", actions, false, false, "NORMAL", "SAITAMA", false, {
+        ultimateOnly = true,
+        ultimateSlot = 3,
+        tacticalRole = "ULTIMATE_PUNISH",
+    })
+
+    actions = {}
+    time = appendDash(actions, 0, "Forward", {onlyIfRangeAbove = 13, gap = 0.58})
+    time = appendM1s(actions, time, 3)
+    time = appendSkill(actions, time + 0.24, 2, {resetM1Chain = true, gap = 0.72})
+    time = appendShoveTech(actions, time, true)
+    time = appendDash(actions, time + 0.08, "AdaptiveSide")
+    time = appendSkill(actions, time, 4, {resetM1Chain = true, gap = 0.72})
+    time = appendM1Chain(actions, time, "UPPERCUT")
+    appendSkill(actions, time + 0.20, 1, {avoidTargetState = "downed"})
+    addCombo("Reference_Idontlikeforcedcaps_RagdollShove_Extension", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
+
     addCombo("Ultimate_Evasive_Downslam_Omni", {
         {at = 0, action = "M1"},
         {at = 0.18, action = "M1"},
@@ -17559,6 +18087,14 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
 
         if isTextBoxFocused() then return end
 
+        if name == "T" then
+            if not state.physicalKeys[name] then
+                state.physicalKeys[name] = true
+                toggleHardTraining()
+            end
+            return
+        end
+
         local injectedRecently = os.clock() - (state.lastAIKeyAt[name] or -math.huge) < 0.22
 
         if movementKeys[name] then
@@ -17577,6 +18113,28 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
 
         if state.physicalKeys[name] then return end
         state.physicalKeys[name] = true
+
+        if state.hardTraining.recording and not injectedRecently then
+            if movementKeys[name] then
+                recordHardTrainingEvent("MoveDown", {key = name})
+            elseif name == "Space" then
+                recordHardTrainingEvent("JumpDown")
+            elseif skillSlots[name] then
+                recordHardTrainingEvent("Skill", {slot = skillSlots[name]})
+            elseif name == "Q" then
+                local direction = state.movementHeld.A and "Left"
+                    or state.movementHeld.D and "Right"
+                    or state.movementHeld.S and "Back"
+                    or "Forward"
+                recordHardTrainingEvent("Dash", {direction = direction})
+            elseif name == "F" then
+                recordHardTrainingEvent("BlockDown")
+            elseif name == "Y" then
+                recordHardTrainingEvent("CameraLock", {enabled = not state.cameraLock})
+            elseif name ~= "O" and name ~= "M" and name ~= "R" and name ~= "L" and name ~= "RightShift" then
+                recordHardTrainingEvent("KeyDown", {key = name})
+            end
+        end
 
         if name == "M" then
             state.enabled = not state.enabled
@@ -17652,7 +18210,23 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
         end
 
     elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-        if isTextBoxFocused() or not state.recording then return end
+        if isTextBoxFocused() then return end
+        if state.hardTraining.recording and not state.injectedMouseDown and not state.mouseClickFallback
+            and os.clock() - (state.lastAIMouseAt or -math.huge) > 0.22 then
+            local humanoid = state.getHumanoid(localPlayer.Character)
+            local root = state.getRoot(localPlayer.Character)
+            local airborne = humanoid ~= nil and (
+                humanoid.FloorMaterial == Enum.Material.Air
+                or humanoid:GetState() == Enum.HumanoidStateType.Jumping
+                or humanoid:GetState() == Enum.HumanoidStateType.Freefall
+                or root ~= nil and root.AssemblyLinearVelocity.Y > 1
+            )
+            recordHardTrainingEvent("M1", {
+                spaceHeld = state.physicalKeys.Space == true,
+                airborne = airborne,
+            })
+        end
+        if not state.recording then return end
 
         local humanoid = state.getHumanoid(localPlayer.Character)
         local root = state.getRoot(localPlayer.Character)
@@ -17682,6 +18256,17 @@ state.inputEndedConn = UserInputService.InputEnded:Connect(function(input)
     end
 
     local name = input.KeyCode.Name
+    if state.hardTraining.recording then
+        if movementKeys[name] then
+            recordHardTrainingEvent("MoveUp", {key = name})
+        elseif name == "Space" then
+            recordHardTrainingEvent("JumpUp")
+        elseif name == "F" then
+            recordHardTrainingEvent("BlockUp")
+        elseif name ~= "O" and name ~= "M" and name ~= "R" and name ~= "L" and name ~= "RightShift" and name ~= "T" and name ~= "Y" and not skillSlots[name] and name ~= "Q" then
+            recordHardTrainingEvent("KeyUp", {key = name})
+        end
+    end
     state.physicalKeys[name] = nil
 
     local injectedRecently = os.clock() - (state.lastAIKeyAt[name] or -math.huge) < 0.22
@@ -17732,7 +18317,7 @@ state.lastCameraUpdate = 0
 
 state.cameraBindSuccess = pcall(function()
     RunService:BindToRenderStep(
-        "SaitamaAIv29_11_18CameraLock",
+        "SaitamaAIv29_11_19CameraLock",
         Enum.RenderPriority.Camera.Value + 1,
         function(deltaTime)
             local now = os.clock()
@@ -17741,7 +18326,7 @@ state.cameraBindSuccess = pcall(function()
             local activeTarget = state.busy and state.comboTarget or state.target
             local cameraLockSuppressed = now < state.cameraLockPauseUntil
                 and (not state.cameraLockPauseTarget or state.cameraLockPauseTarget == activeTarget or state.cameraLockPauseTarget == dashTarget)
-            if cameraLockSuppressed or state.destroyed then return end
+            if cameraLockSuppressed or state.destroyed or state.hardTraining.recording then return end
             local dashTrackingActive = now <= state.dashTrackingUntil and state.targetAlive(dashTarget)
             local runSteeringActive = config.autoRun and state.sprintHeld and state.approaching
                 and (state.navigationMode == "DIRECT" or state.navigationMode == "PATHFINDING" or state.navigationMode == "COMPUTING")
@@ -17808,7 +18393,7 @@ state.conn = RunService.Heartbeat:Connect(function(deltaTime)
 
     if state.destroyed then return end
 
-    if not state.enabled or state.recording then
+    if not state.enabled or state.recording or state.hardTraining.recording then
         return
     end
 
@@ -18163,7 +18748,7 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.11.18",
+    Version = "29.11.19",
     State = state,
 
     Toggle = function()
@@ -18178,6 +18763,17 @@ environment.SaitamaAIv29 = {
     end,
 
     ToggleRecording = toggleRecording,
+    ToggleHardTraining = toggleHardTraining,
+    StartHardTrainingRecording = startHardTrainingRecording,
+    StopHardTrainingRecording = stopHardTrainingRecording,
+    PlayHardTraining = playHardTraining,
+    ClearHardTraining = function()
+        if state.hardTraining.playing then stopHardTrainingPlayback() end
+        state.hardTraining.recording = false
+        state.hardTraining.events = {}
+        state.hardTraining.mode = "EMPTY"
+        state.log("HARD TRAINING | recording cleared")
+    end,
     ToggleBehaviorLearning = toggleBehaviorLearning,
     GetBehaviorProfiles = function() return state.behaviorProfiles end,
     SaveBehaviorProfiles = saveBehaviorProfiles,
@@ -18676,6 +19272,9 @@ environment.SaitamaAIv29 = {
                     description = "Skill " .. tostring(action.slot)
                 elseif action.action == "Dash" then
                     description = (action.direction or "Forward") .. " Dash"
+                elseif action.action == "M1" and action.finisher then
+                    description = "M1 " .. action.finisher
+                    if action.forceFinisher then description ..= " (forced stage)" end
                 end
                 if action.disabled then
                     description ..= " [OFF]"
@@ -18784,6 +19383,7 @@ environment.SaitamaAIv29 = {
     PrintTrackingReport = state.printTrackingReport,
     Destroy = destroyScript,
 }
+environment.SaitamaAIv29_11_19 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_18 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_17 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_16 = environment.SaitamaAIv29
@@ -18837,7 +19437,7 @@ environment.SaitamaAIv24_5 = environment.SaitamaAIv29
 environment.SaitamaAIv23 = environment.SaitamaAIv29
 environment.SaitamaAIv23_1 = environment.SaitamaAIv29
 
-state.log("SAITAMA COMBAT v29.11.18 LOADED | Metal Bat, Blade Master and additional opponent animation profiles")
+state.log("SAITAMA COMBAT v29.11.19 LOADED | Metal Bat, Blade Master and additional opponent animation profiles")
 state.log("PROVIDED RUN ID | " .. tostring(config.providedRunId) .. " | current PlaceId=" .. tostring(game.PlaceId))
 state.log("ADAPTIVE SKILLS: four-slot cooldown planning, range, context, and learned hit rate")
 state.log("M = AI | R = RECORD | Y = CAMERA LOCK | L = COMBO LAB (manual opt-in) | O = DESTROY")
