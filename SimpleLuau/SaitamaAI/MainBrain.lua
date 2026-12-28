@@ -16,7 +16,7 @@ if type(getgenv) == "function" then
     end
 end
 
-for _, name in ipairs({"SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
+for _, name in ipairs({"SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
     local previous = environment[name]
     if type(previous) == "table" and type(previous.Destroy) == "function" then
         pcall(previous.Destroy)
@@ -93,6 +93,7 @@ local config = {
     githubRepository = "Simple-Luau",
     githubBranch = "main",
     githubDataFolder = "SimpleLuau/SaitamaAI/Data",
+    githubPermissionProbe = "SimpleLuau/SaitamaAI/MainBrain.lua",
     githubSyncDebounce = 12,
     githubSyncMinimumInterval = 60,
     legacyFiles = {
@@ -891,7 +892,7 @@ local handleLocalDamageStampChanged
 
 function state.log(message)
     message = tostring(message)
-    print("[Saitama v29.11.6] " .. message)
+    print("[Saitama v29.11.7] " .. message)
 
     local upperMessage = string.upper(message)
     local isError = string.find(upperMessage, "ERROR", 1, true)
@@ -952,7 +953,7 @@ local function printWebhookStatus()
     local status = getWebhookStatus()
 
     print(string.format(
-        "[Saitama v29.11.6] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
+        "[Saitama v29.11.7] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
         tostring(status.enabled),
         tostring(status.urlConfigured),
         status.transport,
@@ -962,15 +963,15 @@ local function printWebhookStatus()
     ))
 
     if status.lastStatus then
-        print("[Saitama v29.11.6] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
+        print("[Saitama v29.11.7] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
     end
 
     if status.lastError ~= "" then
-        print("[Saitama v29.11.6] WEBHOOK LAST ERROR | " .. status.lastError)
+        print("[Saitama v29.11.7] WEBHOOK LAST ERROR | " .. status.lastError)
     end
 
     if not status.transportAvailable then
-        print("[Saitama v29.11.6] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
+        print("[Saitama v29.11.7] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
     end
 
     return status
@@ -1040,7 +1041,7 @@ local function flushWebhook()
         state.webhookLastError = "Webhook URL is not configured."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.6] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
+            print("[Saitama v29.11.7] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
         end
         return false
     end
@@ -1054,7 +1055,7 @@ local function flushWebhook()
         state.webhookLastError = "No executor HTTP request function is available. HttpService:RequestAsync is server-only and is not a valid LocalScript fallback."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.6] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
+            print("[Saitama v29.11.7] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
         end
         return false
     end
@@ -1070,7 +1071,7 @@ local function flushWebhook()
 
     local payloadSuccess, payload = pcall(function()
         return HttpService:JSONEncode({
-            username = "Saitama Combat v29.11.6",
+            username = "Saitama Combat v29.11.7",
             content = message,
             allowed_mentions = {parse = {}},
         })
@@ -1083,7 +1084,7 @@ local function flushWebhook()
         for index = #batch, 1, -1 do
             table.insert(state.logBuffer, 1, batch[index])
         end
-        print("[Saitama v29.11.6] WEBHOOK ERROR | " .. state.webhookLastError)
+        print("[Saitama v29.11.7] WEBHOOK ERROR | " .. state.webhookLastError)
         return false
     end
 
@@ -1097,7 +1098,7 @@ local function flushWebhook()
             state.webhookRetryAt = 0
             state.webhookLastError = ""
             state.webhookLastStatus = result
-            print("[Saitama v29.11.6] DISCORD DELIVERED | " .. result)
+            print("[Saitama v29.11.7] DISCORD DELIVERED | " .. result)
             return
         end
 
@@ -1117,7 +1118,7 @@ local function flushWebhook()
             end
         end
 
-        print("[Saitama v29.11.6] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
+        print("[Saitama v29.11.7] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
     end)
 
     return true
@@ -1172,7 +1173,7 @@ state.queueWebhookError = function(message)
         message ..= "\nRepeated " .. tostring(repeated) .. " more time(s) in the last 10 seconds."
     end
 
-    local report = string.format("AI RUNTIME ERROR | version=29.11.6 | placeId=%s | time=%s\n%s",
+    local report = string.format("AI RUNTIME ERROR | version=29.11.7 | placeId=%s | time=%s\n%s",
         tostring(game.PlaceId), os.date("!%Y-%m-%d %H:%M:%S UTC"), message)
     if #report > 1650 then report = report:sub(1, 1650) .. "\n...truncated" end
     return queueWebhookReport("SAITAMA AI ERROR", report)
@@ -3962,7 +3963,7 @@ local function testWebhook()
     if not requestFunction then
         local message = "No executor request/http_request API is available. Direct Discord webhook delivery is unavailable in this executor build."
         state.webhookLastError = message
-        print("[Saitama v29.11.6] " .. message)
+        print("[Saitama v29.11.7] " .. message)
         return false, message
     end
 
@@ -4158,6 +4159,8 @@ updateFeedbackUI = function()
             state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(105, 76, 65)
         elseif string.find(githubStatus, "FAILED", 1, true)
             or string.find(githubStatus, "INVALID", 1, true)
+            or string.find(githubStatus, "PERMISSION DENIED", 1, true)
+            or string.find(githubStatus, "CONTENTS READ DENIED", 1, true)
             or string.find(githubStatus, "HTTP REQUEST API REQUIRED", 1, true) then
             state.githubSyncButton.Text = "GIT: FAILED"
             state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(125, 58, 58)
@@ -7163,6 +7166,16 @@ state.githubRequest = function(method, path, body)
 
     local statusCode = tonumber(response.StatusCode or response.Status or response.status_code) or 0
     local responseBody = response.Body or response.body or ""
+    local responseHeaders = response.Headers or response.headers or {}
+    local acceptedPermissions
+    if type(responseHeaders) == "table" then
+        for key, value in pairs(responseHeaders) do
+            if tostring(key):lower() == "x-accepted-github-permissions" then
+                acceptedPermissions = tostring(value)
+                break
+            end
+        end
+    end
     local decoded
     if type(responseBody) == "string" and responseBody ~= "" then
         local decodeOk, result = pcall(function() return HttpService:JSONDecode(responseBody) end)
@@ -7171,9 +7184,50 @@ state.githubRequest = function(method, path, body)
 
     if statusCode < 200 or statusCode >= 300 then
         local message = type(decoded) == "table" and tostring(decoded.message or decoded.error or "GitHub request failed") or "GitHub request failed"
+        if acceptedPermissions and acceptedPermissions ~= "" then
+            message ..= " | required GitHub permission: " .. acceptedPermissions
+        end
         return decoded, statusCode, message .. " (HTTP " .. tostring(statusCode) .. ")"
     end
     return decoded, statusCode, nil
+end
+
+state.isGitHubPermissionError = function(message)
+    message = tostring(message or ""):lower()
+    return string.find(message, "resource not accessible by personal access token", 1, true) ~= nil
+        or (string.find(message, "http 403", 1, true) ~= nil and string.find(message, "permission", 1, true) ~= nil)
+end
+
+state.githubPermissionHelp = function(message, operation)
+    local lowerMessage = tostring(message or ""):lower()
+    if string.find(lowerMessage, "contents=read", 1, true) then
+        return "GitHub denied CONTENTS READ. Create a new fine-grained token for ONLY fischisreal/Simple-Luau and set Repository permissions > Contents to Read and write. Then paste the new token and press SAVE TOKEN."
+    end
+    if string.find(lowerMessage, "contents=write", 1, true) then
+        return "GitHub denied CONTENTS WRITE. Create a new fine-grained token for ONLY fischisreal/Simple-Luau and set Repository permissions > Contents to Read and write. Then paste the new token and press SAVE TOKEN."
+    end
+    if operation == "read" then
+        return "The token can see repository metadata but cannot read repository files. Its fine-grained permissions must include Repository contents: Read and write for fischisreal/Simple-Luau. Create a replacement token and press SAVE TOKEN."
+    end
+    if operation == "write" then
+        return "The token can read repository files but GitHub denied the write. Its fine-grained permissions must include Repository contents: Read and write for fischisreal/Simple-Luau. Create a replacement token and press SAVE TOKEN."
+    end
+    return "The token lacks permission to read or write repository contents. Create a fine-grained token for ONLY fischisreal/Simple-Luau with Repository permissions > Contents: Read and write, then replace the saved token using SAVE TOKEN."
+end
+
+state.verifyGitHubContentsRead = function()
+    local probePath = "/repos/" .. config.githubOwner .. "/" .. config.githubRepository .. "/contents/" .. config.githubPermissionProbe .. "?ref=" .. config.githubBranch
+    local result, status, message = state.githubRequest("GET", probePath)
+    if status == 200 and type(result) == "table" then
+        return true, "CONTENTS READ VERIFIED"
+    end
+    if status == 403 or state.isGitHubPermissionError(message) then
+        return false, state.githubPermissionHelp(message, "read")
+    end
+    if status == 404 then
+        return false, "GitHub could not find " .. config.githubPermissionProbe .. " on branch " .. config.githubBranch .. ". Check that MainBrain.lua is uploaded to the configured repository path."
+    end
+    return false, message or "Could not verify GitHub contents access."
 end
 
 state.loadGitHubToken = function()
@@ -7210,14 +7264,22 @@ state.saveGitHubToken = function(token)
         return false, repositoryError or "The token cannot access the configured repository."
     end
 
+    local contentsOk, contentsMessage = state.verifyGitHubContentsRead()
+    if not contentsOk then
+        state.githubToken = previousToken
+        state.githubSyncStatus = string.find(tostring(contentsMessage):lower(), "contents", 1, true) and "CONTENTS READ DENIED" or "CONTENTS CHECK FAILED"
+        if updateFeedbackUI then updateFeedbackUI() end
+        return false, contentsMessage
+    end
+
     local writeOk, writeResult = pcall(writefile, config.githubTokenFile, token)
     if not writeOk or writeResult == false then
         state.githubToken = previousToken
-        return false, "GitHub verified the token, but the executor could not save it."
+        return false, "GitHub verified repository contents read access, but the executor could not save the token."
     end
 
-    state.githubSyncStatus = "REPOSITORY ACCESS VERIFIED"
-    state.log("GITHUB TOKEN VERIFIED | repository=" .. config.githubOwner .. "/" .. config.githubRepository .. " | token saved locally")
+    state.githubSyncStatus = "CONTENTS READ VERIFIED | WRITE CHECK PENDING"
+    state.log("GITHUB TOKEN VERIFIED | repository=" .. config.githubOwner .. "/" .. config.githubRepository .. " | contents read confirmed | write permission will be checked by sync")
     return true, state.githubSyncStatus
 end
 
@@ -7345,7 +7407,7 @@ state.githubPutFile = function(fileName, contents)
     local encodedPath = filePath:gsub(" ", "%%20")
     local existing, getStatus, getError = state.githubRequest("GET", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository .. "/contents/" .. encodedPath .. "?ref=" .. config.githubBranch)
     if getStatus ~= 200 and getStatus ~= 404 then
-        return false, getError or "Could not check the existing GitHub file."
+        return false, getError or "Could not check the existing GitHub file.", "read"
     end
 
     local payload = {
@@ -7357,7 +7419,7 @@ state.githubPutFile = function(fileName, contents)
 
     local result, status, putError = state.githubRequest("PUT", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository .. "/contents/" .. encodedPath, payload)
     if status ~= 200 and status ~= 201 then
-        return false, putError or "GitHub refused the file update."
+        return false, putError or "GitHub refused the file update.", "write"
     end
     return true, type(result) == "table" and result.commit and result.commit.sha or nil
 end
@@ -7390,14 +7452,19 @@ state.syncGitHubData = function()
     local uploaded = 0
     local documentCount = 0
     local failures = {}
+    local permissionDenied = false
     for _ in pairs(documents) do documentCount += 1 end
     for fileName, contents in pairs(documents) do
         if state.destroyed then break end
-        local ok, result = state.githubPutFile(fileName, contents)
+        local ok, result, failureOperation = state.githubPutFile(fileName, contents)
         if ok then
             uploaded += 1
         else
             failures[#failures + 1] = fileName .. ": " .. tostring(result)
+            if state.isGitHubPermissionError(result) then
+                permissionDenied = failureOperation or "read"
+                break
+            end
         end
         task.wait(0.15)
     end
@@ -7413,6 +7480,17 @@ state.syncGitHubData = function()
         if updateFeedbackUI then updateFeedbackUI() end
         if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus .. " | last success " .. state.githubLastSyncText end
         return true, state.githubSyncStatus
+    end
+
+    if permissionDenied then
+        local rawError = table.concat(failures, " | ")
+        local help = state.githubPermissionHelp(rawError, permissionDenied)
+        state.githubSyncStatus = "PERMISSION DENIED"
+        state.githubSyncDirty = true
+        state.log("GITHUB SYNC PERMISSION DENIED | " .. help)
+        if updateFeedbackUI then updateFeedbackUI() end
+        if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus .. " | replace token permissions" end
+        return false, help
     end
 
     state.githubSyncStatus = uploaded > 0 and ("PARTIAL " .. uploaded .. "/" .. documentCount) or ("FAILED 0/" .. documentCount)
@@ -7711,14 +7789,23 @@ state.verifySavedGitHubToken = function()
         if updateFeedbackUI then updateFeedbackUI() end
         return false
     end
-    local repository, repositoryStatus = state.githubRequest("GET", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository)
+    local repository, repositoryStatus, repositoryError = state.githubRequest("GET", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository)
     if repositoryStatus ~= 200 or type(repository) ~= "table" then
-        state.githubToken = nil
         state.githubSyncStatus = "TOKEN INVALID OR REPOSITORY ACCESS FAILED"
         if updateFeedbackUI then updateFeedbackUI() end
+        state.log("GITHUB TOKEN CHECK FAILED | " .. tostring(repositoryError or "Repository metadata access failed"))
         return false
     end
-    state.githubSyncStatus = "REPOSITORY ACCESS VERIFIED"
+
+    local contentsOk, contentsMessage = state.verifyGitHubContentsRead()
+    if not contentsOk then
+        state.githubSyncStatus = string.find(tostring(contentsMessage):lower(), "contents", 1, true) and "CONTENTS READ DENIED" or "CONTENTS CHECK FAILED"
+        if updateFeedbackUI then updateFeedbackUI() end
+        state.log("GITHUB TOKEN CONTENTS CHECK FAILED | " .. tostring(contentsMessage))
+        return false
+    end
+
+    state.githubSyncStatus = "CONTENTS READ VERIFIED | WRITE CHECK PENDING"
     if updateFeedbackUI then updateFeedbackUI() end
     task.delay(3, function()
         if not state.destroyed and state.githubToken then
@@ -13912,7 +13999,7 @@ local function destroyScript()
     releaseInjected()
     stopApproaching()
     environment.SaitamaAIv29 = nil
-    environment.SaitamaAIv29_11_6 = nil
+    environment.SaitamaAIv29_11_7 = nil
     environment.SaitamaAIv29_10_3 = nil
     environment.SaitamaAIv29_9_6 = nil
     environment.SaitamaAIv29_9_5 = nil
@@ -13938,10 +14025,10 @@ end
 if config.webhookUrl ~= "" then
     local configured, message = configureWebhook(config.webhookUrl)
     if configured then
-        print("[Saitama v29.11.6] " .. message)
+        print("[Saitama v29.11.7] " .. message)
     else
         config.webhookUrl = ""
-        print("[Saitama v29.11.6] SAVED WEBHOOK URL REJECTED | " .. message)
+        print("[Saitama v29.11.7] SAVED WEBHOOK URL REJECTED | " .. message)
     end
 end
 
@@ -14927,7 +15014,7 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.11.6",
+    Version = "29.11.7",
     State = state,
 
     Toggle = function()
@@ -15540,7 +15627,7 @@ environment.SaitamaAIv29 = {
     PrintTrackingReport = state.printTrackingReport,
     Destroy = destroyScript,
 }
-environment.SaitamaAIv29_11_6 = environment.SaitamaAIv29
+environment.SaitamaAIv29_11_7 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_5 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_4 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_3 = environment.SaitamaAIv29
@@ -15583,7 +15670,7 @@ environment.SaitamaAIv24_5 = environment.SaitamaAIv29
 environment.SaitamaAIv23 = environment.SaitamaAIv29
 environment.SaitamaAIv23_1 = environment.SaitamaAIv29
 
-state.log("SAITAMA COMBAT v29.11.6 LOADED | MainBrain + AnimationDetection module")
+state.log("SAITAMA COMBAT v29.11.7 LOADED | MainBrain + AnimationDetection module")
 state.log("PROVIDED RUN ID | " .. tostring(config.providedRunId) .. " | current PlaceId=" .. tostring(game.PlaceId))
 state.log("ADAPTIVE SKILLS: four-slot cooldown planning, range, context, and learned hit rate")
 state.log("M = AI | R = RECORD | Y = CAMERA LOCK | L = COMBO LAB (manual opt-in) | O = DESTROY")
