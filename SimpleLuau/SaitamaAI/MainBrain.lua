@@ -775,6 +775,8 @@ local state = {
     behaviorObservers = {},
     behaviorScanToken = 0,
     behaviorButton = nil,
+    observedReplayButton = nil,
+    observedPlayback = {playing = false, token = 0, moveConnection = nil},
     behaviorAnchorConnection = nil,
     behaviorAnchorPosition = Vector3.new(0, 5000, 0),
     lastTacticalSaveAt = 0,
@@ -4838,6 +4840,11 @@ updateFeedbackUI = function()
         state.behaviorButton.BackgroundColor3 = state.behaviorLearningActive and (palette and palette.green or Color3.fromRGB(34, 65, 55)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
     end
 
+    if state.observedReplayButton then
+        state.observedReplayButton.Text = state.observedPlayback.playing and "Stop observed combo" or "Replay learned combo"
+        state.observedReplayButton.BackgroundColor3 = state.observedPlayback.playing and (palette and palette.accentSoft or Color3.fromRGB(66, 42, 31)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
+    end
+
     if state.personalityButton then
         local styleText = config.personalityMode == "AUTO" and ("Auto / " .. config.combatPersonality) or config.combatPersonality
         styleText = string.lower(styleText)
@@ -7922,6 +7929,267 @@ state.getObservedTempoScale = function()
     return tempo
 end
 
+state.sampleObservedBehavior = function(player, observer)
+    if not state.behaviorLearningActive or not observer.root or not observer.root.Parent then return end
+
+    local now = os.clock()
+    if now - observer.lastSampleAt < 0.12 then return end
+
+    local root = observer.root
+    local humanoid = observer.humanoid
+    local character = player.Character
+    if character ~= observer.character or not humanoid then return end
+    local position = root.Position
+    local elapsed = math.max(now - observer.lastSampleAt, 0.01)
+    local velocity = (position - observer.lastSamplePosition) / elapsed
+    local horizontalVelocity = Vector3.new(velocity.X, 0, velocity.Z)
+    local speed = horizontalVelocity.Magnitude
+    local facing = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+    if facing.Magnitude > 0.05 then
+        facing = facing.Unit
+    else
+        facing = Vector3.new(0, 0, -1)
+    end
+
+    for opponent in pairs(observer.watchedOpponents) do
+        local opponentRoot = state.getRoot(opponent.Character)
+        if opponentRoot then
+            local toOpponent = Vector3.new(opponentRoot.Position.X - position.X, 0, opponentRoot.Position.Z - position.Z)
+            if toOpponent.Magnitude > 0.1 and toOpponent.Magnitude <= 65 then
+                local toward = toOpponent.Unit
+                local right = Vector3.new(-toward.Z, 0, toward.X)
+                local forwardAmount = math.clamp(horizontalVelocity:Dot(toward) / 16, -1, 1)
+                local rightAmount = math.clamp(horizontalVelocity:Dot(right) / 16, -1, 1)
+                local bodyRight = Vector3.new(-facing.Z, 0, facing.X)
+                local bodyForwardAmount = math.clamp(horizontalVelocity:Dot(facing) / 16, -1, 1)
+                local bodyRightAmount = math.clamp(horizontalVelocity:Dot(bodyRight) / 16, -1, 1)
+                local inputGuess = "NONE"
+                if bodyForwardAmount > 0.16 then
+                    inputGuess = "W"
+                elseif bodyForwardAmount < -0.16 then
+                    inputGuess = "S"
+                end
+                if bodyRightAmount > 0.16 then
+                    inputGuess = inputGuess == "NONE" and "D" or inputGuess .. "+D"
+                elseif bodyRightAmount < -0.16 then
+                    inputGuess = inputGuess == "NONE" and "A" or inputGuess .. "+A"
+                end
+                local moveDirection = speed > 1 and horizontalVelocity.Unit or Vector3.zero
+                local facingMoveDot = moveDirection.Magnitude > 0 and facing:Dot(moveDirection) or 1
+                local shiftLockEstimate = "UNKNOWN"
+                if speed >= 3 then
+                    if facingMoveDot <= 0.48 then
+                        shiftLockEstimate = "LIKELY_ON"
+                    elseif facingMoveDot >= 0.82 then
+                        shiftLockEstimate = "LIKELY_OFF"
+                    else
+                        shiftLockEstimate = "UNCERTAIN"
+                    end
+                end
+
+                local airborne = humanoid.FloorMaterial == Enum.Material.Air
+                local blocking = character:GetAttribute("Blocking") == true
+                    or character:GetAttribute("IsBlocking") == true
+                    or character:GetAttribute("BlockHeld") == true
+                    or character:GetAttribute("Guarding") == true
+                local lastDashAt = observer.lastDashAt[opponent] or -math.huge
+                local isDashing = character:GetAttribute("Dashing") == true
+                    or character:GetAttribute("IsDashing") == true
+                    or character:GetAttribute("Dash") == true
+                local dash = (isDashing or speed >= 44 and observer.lastObservedSpeed < 32) and not airborne and now - lastDashAt >= 0.55
+                local dashDirection
+                if dash then
+                    observer.lastDashAt[opponent] = now
+                    if math.abs(rightAmount) > math.abs(forwardAmount) then
+                        dashDirection = rightAmount >= 0 and "Right" or "Left"
+                    elseif forwardAmount < -0.25 then
+                        dashDirection = "Back"
+                    else
+                        dashDirection = "Forward"
+                    end
+                end
+
+                local frames = observer.movementFrames[opponent]
+                if not frames then
+                    frames = {}
+                    observer.movementFrames[opponent] = frames
+                end
+
+                table.insert(frames, {
+                    time = now,
+                    forward = forwardAmount,
+                    right = rightAmount,
+                    bodyForward = bodyForwardAmount,
+                    bodyRight = bodyRightAmount,
+                    inputGuess = inputGuess,
+                    speed = speed,
+                    verticalSpeed = velocity.Y,
+                    airborne = airborne,
+                    blocking = blocking,
+                    dash = dash,
+                    dashDirection = dashDirection,
+                    bodyYawOffset = math.atan2(facing:Dot(right), facing:Dot(toward)),
+                    shiftLockEstimate = shiftLockEstimate,
+                })
+                while #frames > 240 do
+                    table.remove(frames, 1)
+                end
+            end
+        end
+    end
+
+    observer.lastSamplePosition = position
+    observer.lastSampleAt = now
+    observer.lastObservedSpeed = speed
+end
+
+state.buildObservedSequenceTimeline = function(observer, opponent, startTime, endTime)
+    local timeline = {}
+    local frames = observer.movementFrames[opponent] or {}
+    local previousAirborne = false
+    local previousBlocking = false
+    local movementSamples = 0
+    local dashCount = 0
+    local jumpCount = 0
+    local shiftLockOnSamples = 0
+    local shiftLockOffSamples = 0
+
+    for _, frame in ipairs(frames) do
+        if frame.time >= startTime and frame.time <= endTime then
+            local at = frame.time - startTime
+            movementSamples += 1
+            if frame.shiftLockEstimate == "LIKELY_ON" then shiftLockOnSamples += 1 end
+            if frame.shiftLockEstimate == "LIKELY_OFF" then shiftLockOffSamples += 1 end
+            table.insert(timeline, {
+                at = at,
+                action = "MOVE",
+                forward = frame.forward,
+                right = frame.right,
+                inputGuess = frame.inputGuess,
+                bodyYawOffset = frame.bodyYawOffset,
+                shiftLockEstimate = frame.shiftLockEstimate,
+            })
+
+            if frame.airborne and not previousAirborne then
+                table.insert(timeline, {at = at, action = "JUMP_DOWN", inputGuess = "Space"})
+                jumpCount += 1
+            elseif not frame.airborne and previousAirborne then
+                table.insert(timeline, {at = at, action = "JUMP_UP", inputGuess = "Space"})
+            end
+            previousAirborne = frame.airborne
+
+            if frame.blocking and not previousBlocking then
+                table.insert(timeline, {at = at, action = "BLOCK_DOWN", inputGuess = "F"})
+            elseif not frame.blocking and previousBlocking then
+                table.insert(timeline, {at = at, action = "BLOCK_UP", inputGuess = "F"})
+            end
+            previousBlocking = frame.blocking
+
+            if frame.dash then
+                table.insert(timeline, {
+                    at = at,
+                    action = "DASH",
+                    direction = frame.dashDirection or "Forward",
+                    inputGuess = "Q plus " .. tostring(frame.dashDirection or "Forward"),
+                    inferred = true,
+                })
+                dashCount += 1
+            end
+        end
+    end
+
+    for _, entry in ipairs(observer.animations) do
+        if entry.time >= startTime and entry.time <= endTime and entry.action then
+            local at = entry.time - startTime
+            local nearObservedDash = false
+            local airborne = false
+            for _, frame in ipairs(frames) do
+                if math.abs(frame.time - entry.time) <= 0.18 then
+                    airborne = frame.airborne == true
+                    if frame.dash then nearObservedDash = true end
+                end
+            end
+
+            if entry.action ~= "DASH" or not nearObservedDash then
+                table.insert(timeline, {
+                    at = at,
+                    action = entry.action,
+                    slot = entry.moveSlot,
+                    moveName = entry.moveName,
+                    style = entry.style,
+                    inputGuess = entry.inputGuess,
+                    airborne = airborne,
+                    direction = entry.action == "DASH" and "AdaptiveSide" or nil,
+                })
+                if entry.action == "DASH" then dashCount += 1 end
+            end
+        end
+    end
+
+    table.sort(timeline, function(a, b)
+        if a.at == b.at then
+            return a.action == "MOVE" and b.action ~= "MOVE"
+        end
+        return a.at < b.at
+    end)
+
+    while #timeline > 320 do
+        table.remove(timeline, #timeline)
+    end
+
+    local shiftLockEstimate = "UNKNOWN"
+    if shiftLockOnSamples + shiftLockOffSamples >= 5 then
+        shiftLockEstimate = shiftLockOnSamples > shiftLockOffSamples and "LIKELY_ON" or "LIKELY_OFF"
+    end
+
+    return timeline, {
+        movementSamples = movementSamples,
+        dashCount = dashCount,
+        jumpCount = jumpCount,
+        shiftLockEstimate = shiftLockEstimate,
+        shiftLockOnSamples = shiftLockOnSamples,
+        shiftLockOffSamples = shiftLockOffSamples,
+        cameraOrientation = "NOT_REPLICATED; BODY_FACING_PROXY_ONLY",
+    }
+end
+
+state.getBestObservedSequence = function()
+    local bestSequence
+    local bestProfile
+    local bestScore = -math.huge
+
+    for _, profile in pairs(state.behaviorProfiles) do
+        if type(profile) == "table" then
+            for _, sequence in ipairs(profile.sequences or {}) do
+                local timeline = sequence.timeline
+                if type(timeline) == "table" and #timeline >= 3 then
+                    local attackCount = 0
+                    local movementCount = 0
+                    for _, event in ipairs(timeline) do
+                        if event.action == "M1" or event.action == "SKILL" then
+                            attackCount += 1
+                        elseif event.action == "MOVE" then
+                            movementCount += 1
+                        end
+                    end
+                    if attackCount > 0 and movementCount > 1 then
+                        local score = (tonumber(sequence.damagePercent) or 0)
+                            + math.min(0.12, attackCount * 0.008)
+                            + math.min(0.04, movementCount * 0.0002)
+                        if score > bestScore then
+                            bestScore = score
+                            bestSequence = sequence
+                            bestProfile = profile
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return bestSequence, bestProfile
+end
+
 local function getSaitamaCharacterValue(character)
     if not character then return false end
 
@@ -7970,7 +8238,12 @@ local function observeSaitamaPlayer(player)
         root = root,
         connections = {},
         animations = {},
+        movementFrames = {},
         lastAnimationAt = 0,
+        lastSampleAt = os.clock(),
+        lastSamplePosition = root.Position,
+        lastObservedSpeed = 0,
+        lastDashAt = {},
         lastDamageStamp = tonumber(character:GetAttribute("LastDamageDone")),
         lastDamageSignalAt = 0,
         lastDamageConfirmed = false,
@@ -8005,10 +8278,24 @@ local function observeSaitamaPlayer(player)
             local numericAnimationId = string.match(animationId, "%d+")
             if numericAnimationId and state.ignoredAnimationIds[numericAnimationId] then return end
             local animationInfo = numericAnimationId and state.knownAnimationTimings[numericAnimationId]
+            local replayAction
+            local inputGuess
+            if animationInfo and animationInfo.kind == "M1" then
+                replayAction = "M1"
+                inputGuess = "MouseButton1"
+            elseif animationInfo and (animationInfo.kind == "ABILITY" or animationInfo.kind == "BARRAGE" or animationInfo.kind == "COUNTER") and animationInfo.moveSlot and animationInfo.phase ~= "FOLLOWUP" then
+                replayAction = "SKILL"
+                inputGuess = ( {"One", "Two", "Three", "Four"} )[animationInfo.moveSlot]
+            elseif animationInfo and animationInfo.kind == "DODGE" then
+                replayAction = "DASH"
+                inputGuess = "Q plus direction"
+            end
             observer.lastAnimationAt = now
             table.insert(observer.animations, {
                 id = animationId,
                 time = now,
+                action = replayAction,
+                inputGuess = inputGuess,
                 kind = animationInfo and animationInfo.kind or "UNKNOWN",
                 style = animationInfo and animationInfo.style or nil,
                 moveName = animationInfo and animationInfo.moveName or nil,
@@ -8022,6 +8309,10 @@ local function observeSaitamaPlayer(player)
         end))
     end
 
+    table.insert(observer.connections, RunService.Heartbeat:Connect(function()
+        state.sampleObservedBehavior(player, observer)
+    end))
+
     local function watchOpponent(opponent)
         if opponent == player or opponent == localPlayer or observer.watchedOpponents[opponent] then return end
         observer.watchedOpponents[opponent] = true
@@ -8032,6 +8323,7 @@ local function observeSaitamaPlayer(player)
             if not opponentHumanoid then return end
 
             observer.opponentProgress[opponent] = nil
+            observer.movementFrames[opponent] = {}
             local lastHealth = opponentHumanoid.Health
             table.insert(observer.connections, opponentHumanoid.HealthChanged:Connect(function(newHealth)
                 if not state.behaviorLearningActive then
@@ -8087,7 +8379,13 @@ local function observeSaitamaPlayer(player)
                     averageAnimationGap = 0.18,
                     averageSequenceLength = 0,
                     animationIntervals = 0,
+                    movementSamples = 0,
+                    observedDashes = 0,
+                    observedJumps = 0,
+                    shiftLockLikelyOnSamples = 0,
+                    shiftLockLikelyOffSamples = 0,
                 }
+                local timeline, movementSummary = state.buildObservedSequenceTimeline(observer, opponent, progress.startedAt, now)
                 local sequence = {}
                 local moveDetails = {}
                 local previousAnimationTime
@@ -8136,8 +8434,14 @@ local function observeSaitamaPlayer(player)
                     profile.animationIntervals = samples + gapCount
                 end
 
+                profile.sequences = type(profile.sequences) == "table" and profile.sequences or {}
                 profile.qualifiedFights = (tonumber(profile.qualifiedFights) or 0) + 1
                 profile.totalQualifiedDamagePercent = (tonumber(profile.totalQualifiedDamagePercent) or 0) + damagePercent
+                profile.movementSamples = (tonumber(profile.movementSamples) or 0) + movementSummary.movementSamples
+                profile.observedDashes = (tonumber(profile.observedDashes) or 0) + movementSummary.dashCount
+                profile.observedJumps = (tonumber(profile.observedJumps) or 0) + movementSummary.jumpCount
+                profile.shiftLockLikelyOnSamples = (tonumber(profile.shiftLockLikelyOnSamples) or 0) + movementSummary.shiftLockOnSamples
+                profile.shiftLockLikelyOffSamples = (tonumber(profile.shiftLockLikelyOffSamples) or 0) + movementSummary.shiftLockOffSamples
                 local oldLength = tonumber(profile.averageSequenceLength) or 0
                 profile.averageSequenceLength = oldLength + (#sequence - oldLength) / profile.qualifiedFights
                 table.insert(profile.sequences, {
@@ -8145,6 +8449,8 @@ local function observeSaitamaPlayer(player)
                     damagePercent = damagePercent,
                     animations = sequence,
                     moveDetails = moveDetails,
+                    timeline = timeline,
+                    movementSummary = movementSummary,
                     recordedAt = os.time(),
                 })
                 while #profile.sequences > 30 do
@@ -8157,7 +8463,7 @@ local function observeSaitamaPlayer(player)
                     state.lastObservedTempoScanAt = 0
                     state.getObservedTempoScale()
                     state.behaviorLearningStatus = string.format("SAVED %s %.0f%%", player.Name, damagePercent * 100)
-                    state.log(string.format("SAITAMA BEHAVIOR QUALIFIED | %s | damage=%.1f%% | opponent=%s | animations=%d", player.Name, damagePercent * 100, opponent.Name, #sequence))
+                    state.log(string.format("SAITAMA BEHAVIOR QUALIFIED | %s | damage=%.1f%% | opponent=%s | animations=%d | movement=%d | dashes=%d", player.Name, damagePercent * 100, opponent.Name, #sequence, movementSummary.movementSamples, movementSummary.dashCount))
                 end
 
                 task.delay(0.08, recordQualifiedDamage)
@@ -8614,15 +8920,24 @@ local function createFeedbackUI()
     state.behaviorButton = makePageButton(trainingPage, "Player data  /  Off", rightColumn, 18, columnWidth, function()
         toggleBehaviorLearning()
     end)
+    state.observedReplayButton = makePageButton(trainingPage, "Replay learned combo", 0, 61, columnWidth, function()
+        if state.observedPlayback.playing then
+            state.stopObservedBehaviorPlayback()
+        else
+            state.playObservedBehaviorCombo()
+        end
+        state.lastUIUpdate = 0
+        updateFeedbackUI()
+    end)
 
-    local leaderboardLabel = createHudLabel(trainingPage, "BestCombos", UDim2.new(1, 0, 0, 27), UDim2.new(0, 0, 0, 67), "No tested combos yet", palette.accent, 9, Enum.Font.GothamMedium, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
+    local leaderboardLabel = createHudLabel(trainingPage, "BestCombos", UDim2.new(1, 0, 0, 27), UDim2.new(0, 0, 0, 104), "No tested combos yet", palette.accent, 9, Enum.Font.GothamMedium, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
     leaderboardLabel.TextWrapped = true
     state.leaderboardLabel = leaderboardLabel
 
-    local debugLabel = createHudLabel(trainingPage, "TrainingInfo", UDim2.new(1, 0, 0, 82), UDim2.new(0, 0, 0, 102), "No training data yet", palette.text, 8, Enum.Font.RobotoMono, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
+    local debugLabel = createHudLabel(trainingPage, "TrainingInfo", UDim2.new(1, 0, 0, 70), UDim2.new(0, 0, 0, 137), "No training data yet", palette.text, 8, Enum.Font.RobotoMono, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
     debugLabel.TextWrapped = true
     state.debugLabel = debugLabel
-    createHudLabel(trainingPage, "TrainingNote", UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 0, 178), "NPC Lab results are not PvP results", palette.muted, 8, Enum.Font.Gotham)
+    createHudLabel(trainingPage, "TrainingNote", UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 0, 210), "Remote camera/shiftlock is inferred from body facing", palette.muted, 8, Enum.Font.Gotham)
 
     local settingsPage = makePage("SETTINGS")
     createHudLabel(settingsPage, "SettingsSection", UDim2.new(1, 0, 0, 13), UDim2.new(0, 0, 0, 0), "Connections and controls", palette.muted, 8, Enum.Font.GothamMedium)
@@ -8947,6 +9262,8 @@ state.buildGitHubDocuments = function()
                         damagePercent = sequence.damagePercent,
                         animations = sequence.animations,
                         moveDetails = sequence.moveDetails,
+                        timeline = sequence.timeline,
+                        movementSummary = sequence.movementSummary,
                         recordedAt = sequence.recordedAt,
                     })
                 end
@@ -17299,6 +17616,179 @@ state.hardTraining.play = function()
     end)
 end
 
+state.stopObservedBehaviorPlayback = function()
+    local playback = state.observedPlayback
+    if not playback.playing then return end
+
+    playback.playing = false
+    playback.token += 1
+    state.comboToken += 1
+    if playback.moveConnection then
+        playback.moveConnection:Disconnect()
+        playback.moveConnection = nil
+    end
+
+    sendKey("Space", false)
+    sendKey("F", false)
+    releaseInjected()
+    local humanoid = state.getHumanoid(localPlayer.Character)
+    if humanoid then humanoid:Move(Vector3.zero, false) end
+    state.busy = false
+    state.comboTarget = nil
+    state.log("OBSERVED COMBO REPLAY STOPPED")
+end
+
+state.playObservedBehaviorCombo = function()
+    local playback = state.observedPlayback
+    if playback.playing then
+        state.stopObservedBehaviorPlayback()
+        return
+    end
+
+    if not state.enabled then
+        state.log("OBSERVED COMBO REPLAY SKIPPED | enable the AI first")
+        return
+    end
+
+    if state.recording or state.hardTraining.recording or state.hardTraining.playing then
+        state.log("OBSERVED COMBO REPLAY SKIPPED | another recording or replay is active")
+        return
+    end
+
+    local target = state.target
+    if not state.targetAlive(target) then
+        state.log("OBSERVED COMBO REPLAY SKIPPED | select a target first")
+        return
+    end
+
+    local sequence, profile = state.getBestObservedSequence()
+    if not sequence then
+        state.log("OBSERVED COMBO REPLAY SKIPPED | no qualified movement-and-attack sequence has been learned")
+        return
+    end
+
+    cancelAutomation()
+    playback.playing = true
+    playback.token += 1
+    local playbackToken = playback.token
+    local events = table.clone(sequence.timeline)
+    local comboToken = state.comboToken + 1
+    state.comboToken = comboToken
+    state.busy = true
+    state.comboTarget = target
+    state.faceTarget(target)
+
+    local movement = {forward = 0, right = 0, bodyYawOffset = 0}
+    local comboContext = {
+        m1Count = 0,
+        finisherType = "NORMAL",
+        ultimateOnly = false,
+        downslamPending = false,
+        downslamArmed = false,
+        downslamDone = false,
+        uppercutArmed = false,
+        uppercutDone = false,
+        jumpStartedAt = 0,
+    }
+
+    playback.moveConnection = RunService.Heartbeat:Connect(function()
+        if not playback.playing or playback.token ~= playbackToken or not state.enabled or not state.targetAlive(target) then return end
+
+        local humanoid = state.getHumanoid(localPlayer.Character)
+        local root = state.getRoot(localPlayer.Character)
+        local targetRoot = state.getRoot(target.Character)
+        if not humanoid or not root or not targetRoot then return end
+
+        local toward = Vector3.new(targetRoot.Position.X - root.Position.X, 0, targetRoot.Position.Z - root.Position.Z)
+        if toward.Magnitude < 0.05 then return end
+        toward = toward.Unit
+        local right = Vector3.new(-toward.Z, 0, toward.X)
+        local direction = toward * movement.forward + right * movement.right
+        if direction.Magnitude > 1 then direction = direction.Unit end
+        humanoid:Move(direction, false)
+        if not state.dashing then
+            local yaw = tonumber(movement.bodyYawOffset) or 0
+            local facing = toward * math.cos(yaw) + right * math.sin(yaw)
+            root.CFrame = CFrame.lookAt(root.Position, root.Position + facing)
+        end
+    end)
+
+    state.log(string.format("OBSERVED COMBO REPLAY STARTED | source=%s | damage=%.0f%% | actions=%d", tostring(profile.playerName or "Saitama player"), (tonumber(sequence.damagePercent) or 0) * 100, #events))
+
+    task.spawn(function()
+        local startTime = os.clock()
+        for _, event in ipairs(events) do
+            if event.action == "MOVE" then
+                local waitUntil = startTime + math.max(0, tonumber(event.at) or 0)
+                while os.clock() < waitUntil do
+                    if not playback.playing or playback.token ~= playbackToken or not comboShouldContinue(comboToken, target) then return end
+                    task.wait(math.min(0.025, waitUntil - os.clock()))
+                end
+                if not playback.playing or playback.token ~= playbackToken or not comboShouldContinue(comboToken, target) then return end
+                movement.forward = math.clamp(tonumber(event.forward) or 0, -1, 1)
+                movement.right = math.clamp(tonumber(event.right) or 0, -1, 1)
+                movement.bodyYawOffset = tonumber(event.bodyYawOffset) or 0
+            end
+        end
+        movement.forward = 0
+        movement.right = 0
+        movement.bodyYawOffset = 0
+    end)
+
+    task.spawn(function()
+        local startTime = os.clock()
+        local duration = 0
+        for _, event in ipairs(events) do
+            duration = math.max(duration, tonumber(event.at) or 0)
+        end
+
+        for _, event in ipairs(events) do
+            if event.action ~= "MOVE" then
+                local waitUntil = startTime + math.max(0, tonumber(event.at) or 0)
+                while os.clock() < waitUntil do
+                    if not playback.playing or playback.token ~= playbackToken or not comboShouldContinue(comboToken, target) then break end
+                    task.wait(math.min(0.025, waitUntil - os.clock()))
+                end
+
+                if not playback.playing or playback.token ~= playbackToken or not comboShouldContinue(comboToken, target) then break end
+
+                if event.action == "M1" then
+                    local finisher = event.airborne and "DOWNSLAM" or nil
+                    executeComboAction({action = "M1", finisher = finisher}, target, comboToken, "Observed Combo", comboContext)
+                elseif event.action == "SKILL" and tonumber(event.slot) and event.slot >= 1 and event.slot <= 4 then
+                    executeComboAction({action = "Skill", slot = event.slot, fastFollowup = true}, target, comboToken, "Observed Combo", comboContext)
+                elseif event.action == "DASH" then
+                    local direction = event.direction or "Forward"
+                    if direction == "Left" or direction == "Right" or direction == "AdaptiveSide" then
+                        direction = "AdaptiveSide"
+                    elseif direction ~= "Back" then
+                        direction = "Forward"
+                    end
+                    executeComboAction({action = "Dash", direction = direction}, target, comboToken, "Observed Combo", comboContext)
+                elseif event.action == "JUMP_DOWN" then
+                    sendKey("Space", true)
+                elseif event.action == "JUMP_UP" then
+                    sendKey("Space", false)
+                elseif event.action == "BLOCK_DOWN" then
+                    sendKey("F", true)
+                elseif event.action == "BLOCK_UP" then
+                    sendKey("F", false)
+                end
+            end
+        end
+
+        while playback.playing and playback.token == playbackToken and os.clock() < startTime + duration do
+            if not comboShouldContinue(comboToken, target) then break end
+            task.wait(0.025)
+        end
+
+        if playback.playing and playback.token == playbackToken then
+            state.stopObservedBehaviorPlayback()
+            state.log("OBSERVED COMBO REPLAY COMPLETED")
+        end
+    end)
+end
+
 state.hardTraining.toggle = function()
     local training = state.hardTraining
     if training.recording then
@@ -17324,6 +17814,7 @@ state.destroyScript = function()
     end
 
     state.enabled = false
+    if state.observedPlayback.playing then state.stopObservedBehaviorPlayback() end
     if state.hardTraining.playing then state.hardTraining.stopPlayback() end
     state.hardTraining.recording = false
     state.behaviorLearningActive = false
@@ -18767,6 +19258,8 @@ environment.SaitamaAIv29 = {
     StartHardTrainingRecording = state.hardTraining.startRecording,
     StopHardTrainingRecording = state.hardTraining.stopRecording,
     PlayHardTraining = state.hardTraining.play,
+    PlayObservedCombo = state.playObservedBehaviorCombo,
+    StopObservedCombo = state.stopObservedBehaviorPlayback,
     ClearHardTraining = function()
         if state.hardTraining.playing then state.hardTraining.stopPlayback() end
         state.hardTraining.recording = false
