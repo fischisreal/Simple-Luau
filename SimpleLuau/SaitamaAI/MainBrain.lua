@@ -16,7 +16,7 @@ if type(getgenv) == "function" then
     end
 end
 
-for _, name in ipairs({"SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
+for _, name in ipairs({"SaitamaAIv29_11_8", "SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
     local previous = environment[name]
     if type(previous) == "table" and type(previous.Destroy) == "function" then
         pcall(previous.Destroy)
@@ -203,7 +203,7 @@ local config = {
     dodgeSideRange = 6,
     dodgeMinClearance = 2.5,
     teamThreatRange = 26,
-    teamScanInterval = 0.12,
+    teamScanInterval = 0.20,
     teamDodgePressure = 1.15,
     teamDodgeMinimumCount = 2,
     dodgePredictionTime = 0.28,
@@ -234,7 +234,7 @@ local config = {
     adaptiveStateScoreWeight = 0.22,
     m1ReadyTimeout = 0.9,
     m1ReadyPollInterval = 0.01,
-    visibilityCacheTime = 0.08,
+    visibilityCacheTime = 0.12,
     victimStateCacheTime = 0.24,
 
     maxSearch = 1200,
@@ -245,7 +245,7 @@ local config = {
     chaseStopDistance = 4.2,
     pursuitLeadTime = 0.22,
     maxPursuitLead = 5.5,
-    directMoveInterval = 0.15,
+    directMoveInterval = 0.18,
     directMoveRefreshInterval = 0.38,
     directMoveGoalThreshold = 1.15,
     combatFootworkInterval = 0.16,
@@ -344,7 +344,7 @@ local config = {
     skillHitCheckDelay = 0.95,
     statusInterval = 3,
     threatScanInterval = 0.06,
-    targetSelectionInterval = 0.10,
+    targetSelectionInterval = 0.18,
     movementInterval = 0.14,
     basicAttackDelay = 0.18,
     basicComboEndDelay = 0.08,
@@ -372,8 +372,8 @@ local config = {
     counterWindow = 0.9,
     defenseEvaluationWindow = 0.55,
 
-    pathRecomputeInterval = 0.42,
-    pathTargetMoveThreshold = 3.0,
+    pathRecomputeInterval = 0.70,
+    pathTargetMoveThreshold = 4.5,
     pathWaypointReachDistance = 2.8,
     pathAgentRadius = 1.6,
     pathAgentHeight = 5,
@@ -383,9 +383,9 @@ local config = {
     pathJumpCooldown = 1.20,
     pathJumpRetryCooldown = 1.85,
     directObstacleJumpDistance = 4,
-    stuckCheckInterval = 1.0,
+    stuckCheckInterval = 1.25,
     stuckDistanceThreshold = 0.35,
-    noPathRetry = 0.45,
+    noPathRetry = 0.75,
 }
 
 local keyCodes = {
@@ -771,6 +771,10 @@ local state = {
     lastHitResult = "none",
     lastCombatScan = 0,
     lastScannedTarget = nil,
+    combatSignalCache = setmetatable({}, {__mode = "k"}),
+    counterSignalCache = setmetatable({}, {__mode = "k"}),
+    lastOpponentProfileUpdateAt = 0,
+    lastPerfWarningAt = 0,
     threatConfidence = 0,
     threatReason = "no threat cue",
     combatMode = "IDLE",
@@ -892,11 +896,11 @@ local handleLocalDamageStampChanged
 
 function state.log(message)
     message = tostring(message)
-    print("[Saitama v29.11.7] " .. message)
+    print("[Saitama v29.11.9] " .. message)
 
     local upperMessage = string.upper(message)
-    local isError = string.find(upperMessage, "ERROR", 1, true)
-        or string.find(upperMessage, "FAILED", 1, true)
+    local isError = upperMessage:match("%f[%w]ERROR%f[%W]") ~= nil
+        or upperMessage:match("%f[%w]FAILED%f[%W]") ~= nil
 
     if config.webhookEnabled and isError then
         if state.queueWebhookError then state.queueWebhookError(message) end
@@ -953,7 +957,7 @@ local function printWebhookStatus()
     local status = getWebhookStatus()
 
     print(string.format(
-        "[Saitama v29.11.7] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
+        "[Saitama v29.11.9] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
         tostring(status.enabled),
         tostring(status.urlConfigured),
         status.transport,
@@ -963,15 +967,15 @@ local function printWebhookStatus()
     ))
 
     if status.lastStatus then
-        print("[Saitama v29.11.7] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
+        print("[Saitama v29.11.9] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
     end
 
     if status.lastError ~= "" then
-        print("[Saitama v29.11.7] WEBHOOK LAST ERROR | " .. status.lastError)
+        print("[Saitama v29.11.9] WEBHOOK LAST ERROR | " .. status.lastError)
     end
 
     if not status.transportAvailable then
-        print("[Saitama v29.11.7] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
+        print("[Saitama v29.11.9] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
     end
 
     return status
@@ -1041,7 +1045,7 @@ local function flushWebhook()
         state.webhookLastError = "Webhook URL is not configured."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.7] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
+            print("[Saitama v29.11.9] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
         end
         return false
     end
@@ -1055,7 +1059,7 @@ local function flushWebhook()
         state.webhookLastError = "No executor HTTP request function is available. HttpService:RequestAsync is server-only and is not a valid LocalScript fallback."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.7] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
+            print("[Saitama v29.11.9] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
         end
         return false
     end
@@ -1071,7 +1075,7 @@ local function flushWebhook()
 
     local payloadSuccess, payload = pcall(function()
         return HttpService:JSONEncode({
-            username = "Saitama Combat v29.11.7",
+            username = "Saitama Combat v29.11.9",
             content = message,
             allowed_mentions = {parse = {}},
         })
@@ -1084,7 +1088,7 @@ local function flushWebhook()
         for index = #batch, 1, -1 do
             table.insert(state.logBuffer, 1, batch[index])
         end
-        print("[Saitama v29.11.7] WEBHOOK ERROR | " .. state.webhookLastError)
+        print("[Saitama v29.11.9] WEBHOOK ERROR | " .. state.webhookLastError)
         return false
     end
 
@@ -1098,7 +1102,7 @@ local function flushWebhook()
             state.webhookRetryAt = 0
             state.webhookLastError = ""
             state.webhookLastStatus = result
-            print("[Saitama v29.11.7] DISCORD DELIVERED | " .. result)
+            print("[Saitama v29.11.9] DISCORD DELIVERED | " .. result)
             return
         end
 
@@ -1118,7 +1122,7 @@ local function flushWebhook()
             end
         end
 
-        print("[Saitama v29.11.7] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
+        print("[Saitama v29.11.9] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
     end)
 
     return true
@@ -1173,7 +1177,7 @@ state.queueWebhookError = function(message)
         message ..= "\nRepeated " .. tostring(repeated) .. " more time(s) in the last 10 seconds."
     end
 
-    local report = string.format("AI RUNTIME ERROR | version=29.11.7 | placeId=%s | time=%s\n%s",
+    local report = string.format("AI RUNTIME ERROR | version=29.11.9 | placeId=%s | time=%s\n%s",
         tostring(game.PlaceId), os.date("!%Y-%m-%d %H:%M:%S UTC"), message)
     if #report > 1650 then report = report:sub(1, 1650) .. "\n...truncated" end
     return queueWebhookReport("SAITAMA AI ERROR", report)
@@ -1359,7 +1363,7 @@ function state.isLocalRagdolled()
     if not character then return false, "no character" end
 
     local now = os.clock()
-    if state.localRagdollCacheCharacter == character and now - state.localRagdollCacheAt <= 0.08 then
+    if state.localRagdollCacheCharacter == character and now - state.localRagdollCacheAt <= 0.12 then
         return state.localRagdollCacheValue, state.localRagdollCacheReason
     end
 
@@ -2023,7 +2027,7 @@ function state.targetState(target)
 
     state.targetStateCacheTarget = target
     state.targetStateCacheCharacter = character
-    state.targetStateCacheUntil = now + 0.08
+    state.targetStateCacheUntil = now + 0.13
     state.targetStateCacheValue = result
     return result
 end
@@ -2337,7 +2341,7 @@ function state.hasLineOfSight(target)
     local direction = targetHead.Position - myHead.Position
     local result
 
-    for _ = 1, 12 do
+    for _ = 1, 5 do
         raycastParams.FilterDescendantsInstances = exclusions
         result = Workspace:Raycast(myHead.Position, direction, raycastParams)
         if not result then break end
@@ -2645,6 +2649,28 @@ state.targetIsCountering = function(target)
     return false, "no counter signal"
 end
 
+state._targetIsCounteringUncached = state.targetIsCountering
+state.targetIsCountering = function(target)
+    local character = target and target.Character
+    if not character then
+        return state._targetIsCounteringUncached(target)
+    end
+
+    local now = os.clock()
+    local cached = state.counterSignalCache[character]
+    if cached and now - cached.at <= 0.10 then
+        return cached.active, cached.reason
+    end
+
+    local active, reason = state._targetIsCounteringUncached(target)
+    state.counterSignalCache[character] = {
+        at = now,
+        active = active == true,
+        reason = reason,
+    }
+    return active, reason
+end
+
 state.getCounterType = function(reason, target)
     local normalized = tostring(reason or ""):lower():gsub("[^%w]", "")
     local characterStyle = state.getTargetCharacterStyle(target)
@@ -2823,6 +2849,14 @@ local function scanCombatSignals(target)
     local character = target and target.Character
     if not character then return nil, nil, nil end
 
+    local now = os.clock()
+    local primaryTarget = target == state.target or target == state.comboTarget
+    local cacheDuration = primaryTarget and 0.055 or 0.14
+    local cached = state.combatSignalCache[character]
+    if cached and now - cached.at <= cacheDuration then
+        return cached.blocking, cached.attacking, cached.attackInfo, cached.dodging
+    end
+
     local blocking, blockingFound, attacking, attackingFound = inspectCombatAttributes(character)
     local animationBlocking, animationAttacking, animationInfo, animationDodging = inspectAnimationSignals(character)
 
@@ -2837,6 +2871,14 @@ local function scanCombatSignals(target)
     elseif attacking == true then
         attackInfo = getAttributeAttackInfo(character, attackingFound, attacking)
     end
+
+    state.combatSignalCache[character] = {
+        at = now,
+        blocking = blocking,
+        attacking = attacking,
+        attackInfo = attackInfo,
+        dodging = animationDodging == true,
+    }
 
     return blocking, attacking, attackInfo, animationDodging == true
 end
@@ -3963,7 +4005,7 @@ local function testWebhook()
     if not requestFunction then
         local message = "No executor request/http_request API is available. Direct Discord webhook delivery is unavailable in this executor build."
         state.webhookLastError = message
-        print("[Saitama v29.11.7] " .. message)
+        print("[Saitama v29.11.9] " .. message)
         return false, message
     end
 
@@ -5653,14 +5695,31 @@ scheduleFeedbackSave = function()
     if state.feedbackSaveScheduled or not saveLearnedCombos then return end
 
     state.feedbackSaveScheduled = true
+    local scheduledAt = os.clock()
 
-    task.delay(1.5, function()
+    local function saveWhenSafe()
+        if state.destroyed then
+            state.feedbackSaveScheduled = false
+            return
+        end
+
+        local now = os.clock()
+        local recentCombat = state.busy or state.dashing
+            or now - (tonumber(state.lastComboEnd) or 0) < 2.5
+            or now - (tonumber(state.lastLocalDamageAt) or 0) < 2.5
+
+        if recentCombat and now - scheduledAt < 45 then
+            task.delay(2, saveWhenSafe)
+            return
+        end
+
         state.feedbackSaveScheduled = false
-
-        if not state.destroyed and saveLearnedCombos then
+        if saveLearnedCombos then
             saveLearnedCombos()
         end
-    end)
+    end
+
+    task.delay(6, saveWhenSafe)
 end
 
 local function recordVictimStateMetrics(metric, attempt, hit, damage)
@@ -9492,7 +9551,7 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             state.comboSelectionCache = {
                 target = target,
                 character = target.Character,
-                expiresAt = now + 0.045,
+                expiresAt = now + 0.10,
                 requireSkill = requireSkill == true,
                 dashHitOnly = dashHitOnly == true,
                 guardBreakOnly = guardBreakOnly == true,
@@ -13165,7 +13224,10 @@ local function tickAI(target, distance)
         state.lastTargetAttacking = state.targetAttacking == true
     end
 
-    state.updateOpponentProfile(target)
+    if now - state.lastOpponentProfileUpdateAt >= 0.12 then
+        state.lastOpponentProfileUpdateAt = now
+        state.updateOpponentProfile(target)
+    end
     local observedUltimateCharge = state.getUltimateCharge()
     if observedUltimateCharge ~= nil then
         local previousUltimateCharge = tonumber(state.lastUltimateObservedCharge)
@@ -13178,12 +13240,6 @@ local function tickAI(target, distance)
         end
         state.lastUltimateObservedCharge = observedUltimateCharge
     end
-    if now - state.lastTacticalSaveAt >= 30 then
-        state.lastTacticalSaveAt = now
-        if saveLearnedCombos then saveLearnedCombos() end
-        saveDamageThreatAnimations()
-    end
-
     local victimStunned = targetIsStunned(target)
     if victimStunned then
         state.targetBlocking = false
@@ -13999,6 +14055,7 @@ local function destroyScript()
     releaseInjected()
     stopApproaching()
     environment.SaitamaAIv29 = nil
+    environment.SaitamaAIv29_11_8 = nil
     environment.SaitamaAIv29_11_7 = nil
     environment.SaitamaAIv29_10_3 = nil
     environment.SaitamaAIv29_9_6 = nil
@@ -14025,10 +14082,10 @@ end
 if config.webhookUrl ~= "" then
     local configured, message = configureWebhook(config.webhookUrl)
     if configured then
-        print("[Saitama v29.11.7] " .. message)
+        print("[Saitama v29.11.9] " .. message)
     else
         config.webhookUrl = ""
-        print("[Saitama v29.11.7] SAVED WEBHOOK URL REJECTED | " .. message)
+        print("[Saitama v29.11.9] SAVED WEBHOOK URL REJECTED | " .. message)
     end
 end
 
@@ -14393,7 +14450,7 @@ state.ensureBuiltInCombos = function()
 end
 
 state.ensureBuiltInCombos()
-saveLearnedCombos()
+scheduleFeedbackSave()
 
 ;(function()
     if not state.comboLab.enabled then return end
@@ -14688,13 +14745,6 @@ state.conn = RunService.Heartbeat:Connect(function(deltaTime)
 
     if state.destroyed then return end
 
-    if now - state.lastNPCTrainingSave >= config.npcTrainingSaveInterval then
-        state.lastNPCTrainingSave = now
-        if saveLearnedCombos and #state.learnedCombos > 0 then
-            saveLearnedCombos()
-        end
-    end
-
     if not state.enabled or state.recording then
         return
     end
@@ -14716,7 +14766,10 @@ state.conn = RunService.Heartbeat:Connect(function(deltaTime)
     end
     state.aiAccumulator %= config.aiUpdateInterval
 
+    local decisionStartedAt = os.clock()
+    local threatScanStartedAt = decisionStartedAt
     scanNearbyThreats()
+    local threatScanDuration = os.clock() - threatScanStartedAt
 
     local target
     local distance
@@ -14771,6 +14824,7 @@ state.conn = RunService.Heartbeat:Connect(function(deltaTime)
         state.updateTargetTracking(target, config.aiUpdateInterval)
     end
 
+    local tickStartedAt = os.clock()
     local success, errorMessage = xpcall(function()
         tickAI(target, distance or math.huge)
     end, function(err)
@@ -14779,6 +14833,21 @@ state.conn = RunService.Heartbeat:Connect(function(deltaTime)
         end
         return tostring(err)
     end)
+
+    local tickDuration = os.clock() - tickStartedAt
+    local decisionDuration = os.clock() - decisionStartedAt
+    if decisionDuration >= 0.025 and os.clock() - state.lastPerfWarningAt >= 3 then
+        state.lastPerfWarningAt = os.clock()
+        state.log(string.format(
+            "PERFORMANCE SPIKE | total=%.1fms | tickAI=%.1fms | threatScan=%.1fms | players=%d | combos=%d | nav=%s",
+            decisionDuration * 1000,
+            tickDuration * 1000,
+            threatScanDuration * 1000,
+            #Players:GetPlayers(),
+            #state.learnedCombos,
+            tostring(state.navigationMode)
+        ))
+    end
 
     if not success then
         state.log("AI ERROR:\n" .. tostring(errorMessage))
@@ -15014,7 +15083,7 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.11.7",
+    Version = "29.11.9",
     State = state,
 
     Toggle = function()
@@ -15627,6 +15696,7 @@ environment.SaitamaAIv29 = {
     PrintTrackingReport = state.printTrackingReport,
     Destroy = destroyScript,
 }
+environment.SaitamaAIv29_11_8 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_7 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_5 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_4 = environment.SaitamaAIv29
@@ -15670,7 +15740,7 @@ environment.SaitamaAIv24_5 = environment.SaitamaAIv29
 environment.SaitamaAIv23 = environment.SaitamaAIv29
 environment.SaitamaAIv23_1 = environment.SaitamaAIv29
 
-state.log("SAITAMA COMBAT v29.11.7 LOADED | MainBrain + AnimationDetection module")
+state.log("SAITAMA COMBAT v29.11.9 LOADED | MainBrain + AnimationDetection module")
 state.log("PROVIDED RUN ID | " .. tostring(config.providedRunId) .. " | current PlaceId=" .. tostring(game.PlaceId))
 state.log("ADAPTIVE SKILLS: four-slot cooldown planning, range, context, and learned hit rate")
 state.log("M = AI | R = RECORD | Y = CAMERA LOCK | L = COMBO LAB (manual opt-in) | O = DESTROY")
@@ -15690,7 +15760,7 @@ state.log("BLOCKING: requires a fresh confirmed attack cue; approach prediction 
 state.log("DAMAGE RULE: incoming damage costs the active combo 5 points and zero reward")
 state.log("LOSS ANALYSIS: fatal-hit attribution, known move IDs, attacker state, AI decision snapshot, and recent damage timeline")
 state.log("LOSS REPORT: getgenv().SaitamaAIv29.PrintLossReport() | includes fatal hit + last 5 damage events")
-state.log("DISCORD: HUD settings or ConfigureWebhook(url) | AI runtime errors + GitHub sync failures + loss reports")
+state.log("DISCORD CONFIG: use HUD settings or ConfigureWebhook(url) | reports AI errors + GitHub sync failures + loss reports")
 state.webhookTransport = select(2, getRequestFunction())
 state.log("WEBHOOK TRANSPORT: " .. state.webhookTransport .. " | available=" .. tostring(state.webhookTransport ~= "NONE"))
 state.log("SIDE DASHES: predictive attacker lanes + wall clearance + learned direction success")
