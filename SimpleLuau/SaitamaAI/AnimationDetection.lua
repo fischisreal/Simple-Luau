@@ -1,5 +1,5 @@
 local AnimationDetection = {
-    Version = "29.11.1",
+    Version = "29.11.5",
 }
 
 local ignoredAnimationIds = {
@@ -148,6 +148,10 @@ function Detector:GetInfo(animationId)
 end
 
 function Detector:Inspect(character, getHumanoid, nameMatches, attackAnimationProfiles, defaultImpactFraction)
+    if not character or type(getHumanoid) ~= "function" or type(nameMatches) ~= "function" then
+        return false, false, nil, false
+    end
+
     local humanoid = getHumanoid(character)
     if not humanoid then return false, false, nil, false end
 
@@ -158,7 +162,16 @@ function Detector:Inspect(character, getHumanoid, nameMatches, attackAnimationPr
         return animator:GetPlayingAnimationTracks()
     end)
 
-    if not success then return false, false, nil, false end
+    if not success or type(tracks) ~= "table" then return false, false, nil, false end
+
+    local trackHistory = self.trackHistory
+    if type(trackHistory) ~= "table" then
+        trackHistory = setmetatable({}, {__mode = "k"})
+        self.trackHistory = trackHistory
+    end
+
+    local profileTable = type(attackAnimationProfiles) == "table" and attackAnimationProfiles or {}
+    defaultImpactFraction = tonumber(defaultImpactFraction) or 0.48
 
     local blocking = false
     local dodging = false
@@ -254,7 +267,7 @@ function Detector:Inspect(character, getHumanoid, nameMatches, attackAnimationPr
 
                 local normalizedTime = length > 0 and math.clamp(timePosition / length, 0, 1) or 0
                 local identifier = animationId ~= "" and animationId or string.lower(animationName)
-                local timingProfile = attackAnimationProfiles[identifier]
+                local timingProfile = profileTable[identifier]
                 local impactFraction = math.clamp(
                     tonumber(timingProfile and timingProfile.impactFraction) or defaultImpactFraction,
                     0.20,
