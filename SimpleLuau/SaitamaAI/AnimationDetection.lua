@@ -1,5 +1,5 @@
 local AnimationDetection = {
-    Version = "29.11.5",
+    Version = "29.11.6",
 }
 
 local ignoredAnimationIds = {
@@ -41,6 +41,14 @@ local knownAnimationTimings = {
         ["13296577783"] = {kind = "M1", start = 0, finish = 0.3, style = "CYBORG", chainIndex = 2},
         ["13295936866"] = {kind = "M1", start = 0, finish = 0.3, style = "CYBORG", chainIndex = 3},
         ["13295919399"] = {kind = "M1", start = 0, finish = 0.3, style = "CYBORG", chainIndex = 4},
+        ["14004222985"] = {kind = "M1", start = 0, finish = 0.3, style = "METAL_BAT", chainIndex = 1},
+        ["13997092940"] = {kind = "M1", start = 0, finish = 0.3, style = "METAL_BAT", chainIndex = 2},
+        ["14001963401"] = {kind = "M1", start = 0, finish = 0.3, style = "METAL_BAT", chainIndex = 3},
+        ["14136436157"] = {kind = "M1", start = 0, finish = 0.3, style = "METAL_BAT", chainIndex = 4},
+        ["15240216931"] = {kind = "M1", start = 0, finish = 0.3, style = "BLADE_MASTER", chainIndex = 1},
+        ["15240176873"] = {kind = "M1", start = 0, finish = 0.3, style = "BLADE_MASTER", chainIndex = 2},
+        ["15162694192"] = {kind = "M1", start = 0, finish = 0.3, style = "BLADE_MASTER", chainIndex = 3},
+        ["15259161390"] = {kind = "M1", start = 0, finish = 0.3, style = "BLADE_MASTER", chainIndex = 4},
         ["13370310513"] = {kind = "M1", start = 0, finish = 0.3, style = "SONIC", chainIndex = 1},
         ["13390230973"] = {kind = "M1", start = 0, finish = 0.3, style = "SONIC", chainIndex = 2},
         ["13378751717"] = {kind = "M1", start = 0, finish = 0.3, style = "SONIC", chainIndex = 3},
@@ -71,6 +79,27 @@ local knownAnimationTimings = {
         ["12618292188"] = {kind = "ABILITY", style = "CYBORG", moveSlot = 3, moveName = "Cyborg Move 3", phase = "FOLLOWUP"},
         ["12684390285"] = {kind = "ABILITY", style = "CYBORG", moveSlot = 4, moveName = "Cyborg Move 4", phase = "START"},
         ["12684185971"] = {kind = "ABILITY", style = "CYBORG", moveSlot = 4, moveName = "Cyborg Move 4", phase = "FOLLOWUP"},
+        ["14357841394"] = {kind = "ABILITY", style = "METAL_BAT", moveSlot = 1, moveName = "Homerun", phase = "START", response = "BLOCK_THEN_PURSUIT"},
+        ["14357943487"] = {kind = "ABILITY", style = "METAL_BAT", moveSlot = 1, moveName = "Homerun", phase = "FOLLOWUP", response = "BLOCK_THEN_PURSUIT"},
+        ["14046756619"] = {kind = "ABILITY", style = "METAL_BAT", moveSlot = 1, moveName = "Homerun", phase = "FOLLOWUP", response = "BLOCK_THEN_PURSUIT"},
+        ["14048349132"] = {kind = "ABILITY", style = "METAL_BAT", moveSlot = 1, moveName = "Homerun", phase = "FOLLOWUP", response = "BLOCK_THEN_PURSUIT"},
+        ["14299135500"] = {kind = "ABILITY", style = "METAL_BAT", moveSlot = 2, moveName = "Beatdown / Grand Slam", phase = "START", response = "BLOCK_CLOSE_PUNISH"},
+        ["14967219354"] = {kind = "ABILITY", style = "METAL_BAT", moveSlot = 2, moveName = "Beatdown / Grand Slam", phase = "FOLLOWUP", response = "BLOCK_CLOSE_PUNISH"},
+        ["14351441234"] = {kind = "ABILITY", style = "METAL_BAT", moveSlot = 4, moveName = "Foul Ball", phase = "START", response = "SIDE_DASH_THEN_PURSUIT"},
+        ["15290930205"] = {kind = "ABILITY", style = "BLADE_MASTER", moveSlot = 1, moveName = "Blade Master Move 1", phase = "START", response = "BLOCK_DELAYED_PURSUIT", responseDelay = 1.35},
+        ["125939352094096"] = {kind = "ABILITY", style = "BLADE_MASTER", moveSlot = 1, moveName = "Blade Master Move 1 Variant", phase = "START", response = "SIDE_DASH_THEN_PURSUIT"},
+        ["15145462680"] = {kind = "ABILITY", style = "BLADE_MASTER", moveSlot = 2, moveName = "Blade Master Move 2", phase = "START", response = "SIDE_DASH_THEN_PURSUIT"},
+        ["15295895753"] = {kind = "ABILITY", style = "BLADE_MASTER", moveSlot = 3, moveName = "Blade Master Move 3", phase = "START", response = "BLOCK_OR_SIDE_DASH_DELAYED_PURSUIT", responseDelay = 0.85},
+        ["15295336270"] = {kind = "ABILITY", style = "BLADE_MASTER", moveSlot = 3, moveName = "Blade Master Move 3 Variant", phase = "FOLLOWUP", response = "SIDE_DASH_THEN_PURSUIT"},
+        ["15311685628"] = {kind = "COUNTER", style = "BLADE_MASTER", moveSlot = 4, moveName = "Blade Master Counter", phase = "START"},
+        ["101588604872680"] = {kind = "ABILITY", style = "UNASSIGNED", moveSlot = 1, moveName = "Unassigned Move 1", phase = "START", response = "SIDE_DASH_LAND_PURSUIT"},
+        ["102989537449083"] = {kind = "ABILITY", style = "UNASSIGNED", moveSlot = 1, moveName = "Unassigned Move 1", phase = "FOLLOWUP", response = "SIDE_DASH_LAND_PURSUIT"},
+        ["72533960079559"] = {kind = "ABILITY", style = "UNASSIGNED", moveSlot = 1, moveName = "Unassigned Move 1", phase = "FOLLOWUP", response = "SIDE_DASH_LAND_PURSUIT"},
+        ["105442749844047"] = {kind = "ABILITY", style = "UNASSIGNED", moveSlot = 2, moveName = "Unassigned Move 2", phase = "START", response = "BLOCK_PUNISH"},
+        ["131820095363270"] = {kind = "ABILITY", style = "UNASSIGNED", moveSlot = 2, moveName = "Unassigned Move 2", phase = "FOLLOWUP", response = "BLOCK_PUNISH"},
+        ["109617620932970"] = {kind = "ABILITY", style = "UNASSIGNED", moveSlot = 3, moveName = "Unassigned Move 3", phase = "START", response = "BLOCK_PUNISH"},
+        ["135289891173395"] = {kind = "ABILITY", style = "UNASSIGNED", moveSlot = 3, moveName = "Unassigned Move 3 Variant", phase = "START", response = "SIDE_DASH_THEN_PURSUIT"},
+        ["125955606488863"] = {kind = "ABILITY", style = "UNASSIGNED", moveSlot = 4, moveName = "Unassigned Move 4", phase = "START", response = "BLOCK_PUNISH"},
     }
 
 local blockBypassSlots = {
@@ -78,6 +107,7 @@ local blockBypassSlots = {
         HUNTER = {[1] = true, [3] = true},
         CYBORG = {[2] = true, [3] = true},
         SONIC = {[4] = true},
+        UNASSIGNED = {[1] = true},
     }
 
 local knownMoveSequences = {
@@ -115,6 +145,32 @@ local knownMoveSequences = {
                 [2] = {name = "Sonic Move 2", animations = {"13294790250", "14516273501", "7807831448"}},
                 [3] = {name = "Sonic Move 3", animations = {"13376962659", "14516273501", "13365849295", "7807831448", "14516273501"}},
                 [4] = {name = "Sonic Move 4", animations = {"13501296372", "7807831448", "14516273501", "13377153603"}},
+            },
+        },
+        METAL_BAT = {
+            m1 = {"14004222985", "13997092940", "14001963401", "14136436157"},
+            moves = {
+                [1] = {name = "Homerun", animations = {"14357841394", "14357943487", "14046756619", "14048349132"}, response = "BLOCK_THEN_PURSUIT"},
+                [2] = {name = "Beatdown / Grand Slam", animations = {"14299135500", "14967219354"}, response = "BLOCK_CLOSE_PUNISH"},
+                [4] = {name = "Foul Ball", animations = {"14351441234"}, response = "SIDE_DASH_THEN_PURSUIT"},
+            },
+        },
+        BLADE_MASTER = {
+            m1 = {"15240216931", "15240176873", "15162694192", "15259161390"},
+            moves = {
+                [1] = {name = "Blade Master Move 1", animations = {"15290930205"}, response = "BLOCK_DELAYED_PURSUIT", responseDelay = 1.35},
+                [2] = {name = "Blade Master Move 2", animations = {"15145462680"}, response = "SIDE_DASH_THEN_PURSUIT"},
+                [3] = {name = "Blade Master Move 3", animations = {"15295895753"}, response = "BLOCK_OR_SIDE_DASH_DELAYED_PURSUIT", responseDelay = 0.85},
+                [4] = {name = "Blade Master Counter", animations = {"15311685628"}, role = "COUNTER"},
+            },
+        },
+        UNASSIGNED = {
+            m1 = {"13532562418", "13532600125", "13532604085", "13294471966"},
+            moves = {
+                [1] = {name = "Unassigned Move 1", animations = {"101588604872680", "102989537449083", "72533960079559"}, response = "SIDE_DASH_LAND_PURSUIT"},
+                [2] = {name = "Unassigned Move 2", animations = {"105442749844047", "131820095363270"}, response = "BLOCK_PUNISH"},
+                [3] = {name = "Unassigned Move 3", animations = {"109617620932970"}, response = "BLOCK_PUNISH"},
+                [4] = {name = "Unassigned Move 4", animations = {"125955606488863"}, response = "BLOCK_PUNISH"},
             },
         },
     }
@@ -290,6 +346,8 @@ function Detector:Inspect(character, getHumanoid, nameMatches, attackAnimationPr
                     animationMoveSlot = knownTiming and knownTiming.moveSlot or nil,
                     animationMovePhase = knownTiming and knownTiming.phase or nil,
                     animationChainIndex = knownTiming and knownTiming.chainIndex or nil,
+                    animationResponse = knownTiming and knownTiming.response or nil,
+                    animationResponseDelay = knownTiming and knownTiming.responseDelay or nil,
                     timingStart = knownTiming and knownTiming.start or nil,
                     timingEnd = knownTiming and knownTiming.finish or nil,
                     confidence = confidence,
