@@ -14535,13 +14535,15 @@ state.getWallComboSurface = function(target)
 end
 
 state.tryPositionForTrashCan = function(target, distance)
+    local now = os.clock()
     if not config.trashCanEnabled or state.busy or state.dashing or manualMovementActive()
-        or not state.targetAlive(target) or distance > config.trashCanSetupRange
-        or state.targetBlocking == true or state.targetAttacking == true then
+        or not state.targetAlive(target) or distance < config.wallComboMinRange or distance > math.min(config.trashCanSetupRange, config.wallComboMaxRange)
+        or state.targetBlocking == true or state.targetAttacking == true
+        or now < state.wallComboReadyAt or now < state.dashReadyAt or now < state.nextComboAllowedAt then
+        state.trashCanSetupStartedAt = 0
         return false
     end
 
-    local now = os.clock()
     if state.trashCanSetupTarget ~= target then
         state.trashCanSetupTarget = target
         state.trashCanSetupStartedAt = 0
@@ -14550,7 +14552,7 @@ state.tryPositionForTrashCan = function(target, distance)
     if now < state.trashCanSetupFailedUntil then return false end
 
     local trashCan = state.getNearbyTrashCan(target)
-    if not trashCan then
+    if not trashCan or trashCan.distance > config.wallComboSurfaceDistance then
         state.trashCanSetupStartedAt = 0
         return false
     end
@@ -14559,6 +14561,10 @@ state.tryPositionForTrashCan = function(target, distance)
     local targetRoot = state.getRoot(target.Character)
     local humanoid = state.getHumanoid(localPlayer.Character)
     if not myRoot or not targetRoot or not humanoid then return false end
+    if humanoid.Health <= humanoid.MaxHealth * config.criticalHealthPercent then
+        state.trashCanSetupStartedAt = 0
+        return false
+    end
 
     local toTrashCan = Vector3.new(trashCan.position.X - targetRoot.Position.X, 0, trashCan.position.Z - targetRoot.Position.Z)
     if toTrashCan.Magnitude < 0.1 then return false end
@@ -19121,6 +19127,14 @@ state.ensureBuiltInCombos = function()
     time = appendM1s(actions, time, 3)
     appendSkill(actions, time + 0.18, 1, {avoidTargetState = "downed"})
     addCombo("Reference_Nuqueiira_UppercutDash_ShoveTech", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
+
+    actions = {}
+    time = appendM1s(actions, 0, 3)
+    time = appendShoveTech(actions, time + 0.10, true)
+    time = appendDash(actions, time + 0.08, "AdaptiveSide")
+    time = appendSkill(actions, time + 0.08, 2, {resetM1Chain = true, gap = 0.68})
+    appendForcedDownslam(actions, time)
+    addCombo("Reference_Bloxodes_DoubleShoveDownslam", actions, false, false, "NORMAL", "SAITAMA", false, {tacticalRole = "PUNISH"})
 
     actions = {}
     time = appendM1Chain(actions, 0, "DOWNSLAM")
