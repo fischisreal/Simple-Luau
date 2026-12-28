@@ -88,7 +88,7 @@ local config = {
     saveFile = "SaitamaAIv29_LossAnalysis_learned_combos.json",
     behaviorSaveFile = "SaitamaAIv29_SaitamaBehaviorProfiles.json",
     behaviorLearningMinimumDamagePercent = 0.13,
-    behaviorAutoUseMinimumDamagePercent = 0.30,
+    behaviorAutoUseMinimumDamagePercent = 0.13,
     damageThreatSaveFile = "DamageThreatAnimations.json",
     githubTokenFile = "SaitamaAI_GitHubToken.txt",
     githubOwner = "fischisreal",
@@ -96,9 +96,12 @@ local config = {
     githubBranch = "main",
     githubDataFolder = "SimpleLuau/SaitamaAI/Data",
     githubPermissionProbe = "SimpleLuau/SaitamaAI/MainBrain.lua",
-    githubSyncDebounce = 12,
-    githubSyncMinimumInterval = 45,
-    githubSyncIdleRetry = 10,
+    githubSyncDebounce = 3,
+    githubSyncMinimumInterval = 30,
+    githubSyncIdleRetry = 3,
+    githubCombatQuietPeriod = 8,
+    githubSyncRetryDelay = 30,
+    githubSyncStateFile = "SaitamaAI_GitHubSyncState.json",
     legacyFiles = {
         "SaitamaAIv27_AdaptiveLab_learned_combos.json",
         "SaitamaAIv26_ComboLab_learned_combos.json",
@@ -170,9 +173,9 @@ local config = {
     sprintTapDuration = 0.075,
     sprintTapGap = 0.085,
     autoRunStopDistance = 7.2,
-    aggressionLevel = 0.86,
-    personalityMode = "AUTO",
-    combatPersonality = "ADAPTIVE",
+    aggressionLevel = 0.72,
+    personalityMode = "COMPETITIVE",
+    combatPersonality = "COMPETITIVE",
     baitingEnabled = true,
     baitInterval = 4.5,
     baitMinimumAttackFrequency = 0.78,
@@ -470,9 +473,15 @@ local state = {
     githubBuildingDocuments = false,
     githubSyncScheduled = false,
     githubSyncDirty = false,
+    githubSyncGeneration = 0,
+    githubSyncManualRequested = false,
+    githubSyncRetryAt = 0,
+    githubSyncDetail = "No queued changes",
     githubLastSyncAt = 0,
     githubUploadedContents = {},
-    githubSyncStatus = "NOT SYNCED",
+    githubContentFingerprints = {},
+    githubFingerprintLoaded = false,
+    githubSyncStatus = "Saved",
     githubLastSyncText = "Never",
     githubStatusLabel = nil,
     webhookButton = nil,
@@ -895,6 +904,7 @@ local state = {
     localDamageCounter = 0,
     lastLocalDamageAt = 0,
     lastLocalDamageAmount = 0,
+    lastCombatActivityAt = 0,
     recentDamageUntil = 0,
     lastDodgeDirection = "Back",
     lastUIUpdate = 0,
@@ -4858,30 +4868,19 @@ updateFeedbackUI = function()
     end
 
     if state.githubSyncButton then
-        local githubStatus = tostring(state.githubSyncStatus or "NOT SYNCED")
-        if string.sub(githubStatus, 1, 6) == "SYNCED" then
-            state.githubSyncButton.Text = "GitHub  ·  synced"
+        local githubStatus = tostring(state.githubSyncStatus or "Saved")
+        if githubStatus == "Saved" then
+            state.githubSyncButton.Text = "GitHub  ·  Saved"
             state.githubSyncButton.BackgroundColor3 = palette and palette.green or Color3.fromRGB(34, 65, 55)
-        elseif string.sub(githubStatus, 1, 7) == "PARTIAL" then
-            state.githubSyncButton.Text = "GitHub  ·  partial"
-            state.githubSyncButton.BackgroundColor3 = palette and palette.amber or Color3.fromRGB(75, 53, 35)
-        elseif githubStatus == "SYNCING" then
-            state.githubSyncButton.Text = "GitHub  ·  syncing"
+        elseif githubStatus == "Saving" then
+            state.githubSyncButton.Text = "GitHub  ·  Saving"
             state.githubSyncButton.BackgroundColor3 = palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44)
-        elseif githubStatus == "TOKEN REQUIRED" or githubStatus == "NOT SYNCED"
-            or githubStatus == "REPOSITORY ACCESS VERIFIED" or githubStatus == "TOKEN SAVED LOCALLY" then
-            state.githubSyncButton.Text = "GitHub  ·  not synced"
-            state.githubSyncButton.BackgroundColor3 = palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44)
-        elseif string.find(githubStatus, "FAILED", 1, true)
-            or string.find(githubStatus, "INVALID", 1, true)
-            or string.find(githubStatus, "PERMISSION DENIED", 1, true)
-            or string.find(githubStatus, "CONTENTS READ DENIED", 1, true)
-            or string.find(githubStatus, "HTTP REQUEST API REQUIRED", 1, true) then
-            state.githubSyncButton.Text = "GitHub  ·  failed"
+        elseif githubStatus == "Failed" then
+            state.githubSyncButton.Text = "GitHub  ·  Failed"
             state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(82, 48, 48)
         else
-            state.githubSyncButton.Text = "GITHUB   /   NOT SYNCED"
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(72, 57, 48)
+            state.githubSyncButton.Text = "GitHub  ·  Pending"
+            state.githubSyncButton.BackgroundColor3 = palette and palette.amber or Color3.fromRGB(75, 53, 35)
         end
     end
 
@@ -4942,6 +4941,12 @@ updateFeedbackUI = function()
         local threat = math.floor((state.threatConfidence or 0) * 100 + 0.5)
         local playerComboAttempts = 0
         local playerComboHits = 0
+        local observedSequenceCount = 0
+        for _, profile in pairs(state.behaviorProfiles) do
+            if type(profile) == "table" then
+                observedSequenceCount += #(profile.sequences or {})
+            end
+        end
         local playerActionAttempts = 0
         local playerActionHits = 0
         local playerActionDamage = 0
@@ -4957,31 +4962,36 @@ updateFeedbackUI = function()
 
         local playerComboRate = playerComboHits / math.max(playerComboAttempts, 1) * 100
         local attackHitRate = playerActionHits / math.max(playerActionAttempts, 1) * 100
-        local damageTaken = state.lastLocalDamageAmount or 0
+        local damageTaken = tonumber(state.lossLearning.totalDamage) or 0
+        local punishCount = tonumber(state.defenseStats.COUNTER and state.defenseStats.COUNTER.successes) or 0
         local tracking = state.getTargetTracking(state.target)
         local targetProfile = state.target and state.opponentProfiles[state.getTargetProfileKey(state.target)]
         local movementRead = targetProfile and tostring(targetProfile.predictedMovementState or "UNKNOWN") or "UNKNOWN"
         local movementConfidence = tonumber(targetProfile and targetProfile.movementPredictionConfidence) or 0
-        local movementSamples = tonumber(targetProfile and targetProfile.movementSamples) or 0
         local prediction, predictionConfidence = state.getPredictedOpponentAttack(state.target)
-        local predictionText = prediction and string.format("Read %.0f%%", predictionConfidence * 100) or "No read yet"
+        local predictionText = prediction and string.format("READ %.0f%%", predictionConfidence * 100) or "NO READ"
+        local decisionText = tostring(state.lastDecision or "waiting"):upper()
+        if #decisionText > 32 then decisionText = string.sub(decisionText, 1, 29) .. "..." end
+        local targetStateText = state.target and state.getOpponentCombatState(state.target, state.distTo(state.target)) or "NO TARGET"
 
         state.debugLabel.Text = string.format(
-            "PVP COMBO ATTEMPTS  %d  /  HIT  %.1f%%\nLAB RUNS (NPC)  %d  /  GENERATED  %d\nPVP ACTION HIT  %.1f%%  /  DAMAGE  %.0f\nSTYLE  %s  /  STRATEGY  %s\nMOVE  %s > %s  %.0f%% / %d\nNEXT READ  %s  /  LAST LOSS  %s",
+            "COMBOS %d / %.0f%%  |  OBS %d  |  PUNISHES %d\nACTIONS %.0f%%  |  DEALT %.0f  |  TAKEN %.0f\nSTYLE %s  |  STRATEGY %s\nTARGET %s  |  MOVE %s > %s  %.0f%%\nNEXT %s  |  %s  |  SAVE %s",
             playerComboAttempts,
             playerComboRate,
-            state.comboLab.attempts,
-            state.comboLab.generatedCount,
+            observedSequenceCount,
+            punishCount,
             attackHitRate,
             playerActionDamage,
-            state.getLocalCharacterStyle() or "UNKNOWN",
+            damageTaken,
+            config.combatPersonality,
             state.opponentStrategy,
+            targetStateText,
             tracking and tracking.movement or "UNKNOWN",
             movementRead,
             movementConfidence * 100,
-            movementSamples,
+            decisionText,
             predictionText,
-            state.lossLearning.lastCause or "NONE"
+            tostring(state.githubSyncStatus or "Saved")
         )
         if state.metricThreatValue then state.metricThreatValue.Text = string.format("%d%%", threat) end
         if state.metricPlayerValue then state.metricPlayerValue.Text = string.format("%.0f%%", playerComboRate) end
@@ -6117,6 +6127,7 @@ local function sendDash(direction, target, intent)
     state.dashTrackingUntil = flankDash and 0 or os.clock() + config.dashCameraFocusDuration
     state.dashReadyAt = os.clock() + config.dashCooldown
     state.dashing = true
+    state.noteCombatActivity()
 
     if direction == "Forward" and (dashIntent == "PURSUIT" or dashIntent == "COMBO_CHASE") and not state.busy then
         local root = state.getRoot(localPlayer.Character)
@@ -8285,7 +8296,7 @@ state.getBestObservedSequence = function(target, excludedKey, minimumDamagePerce
         if type(profile) == "table" then
             for sequenceIndex, sequence in ipairs(profile.sequences or {}) do
                 local timeline = sequence.timeline
-                if type(timeline) == "table" and #timeline >= 3 then
+                if type(timeline) == "table" and #timeline >= 2 then
                     local firstAttackAt
                     for _, event in ipairs(timeline) do
                         if event.action == "M1" or event.action == "SKILL" then
@@ -8296,12 +8307,11 @@ state.getBestObservedSequence = function(target, excludedKey, minimumDamagePerce
 
                     if firstAttackAt then
                         local windowStart = math.max(0, firstAttackAt - 0.35)
-                        local windowEnd = windowStart + 4.5
+                        local windowEnd = windowStart + 6.0
                         local selectedEvents = {}
                         local attackCount = 0
                         local movementCount = 0
                         local styleCompatible = true
-                        local skillsReady = true
 
                         for _, event in ipairs(timeline) do
                             local eventAt = tonumber(event.at)
@@ -8322,10 +8332,12 @@ state.getBestObservedSequence = function(target, excludedKey, minimumDamagePerce
 
                                 if event.action == "SKILL" then
                                     local slot = tonumber(event.slot)
-                                    if not slot or slot < 1 or slot > 4
-                                        or not state.isCharacterSkillAllowed(slot, false)
-                                        or now + copiedEvent.at + 0.15 < (tonumber(state.cooldowns[slot]) or 0) then
-                                        skillsReady = false
+                                    if not slot or slot < 1 or slot > 4 or not state.isCharacterSkillAllowed(slot, false) then
+                                        copiedEvent.action = "M1"
+                                        copiedEvent.slot = nil
+                                        copiedEvent.cooldownFallback = true
+                                    elseif now + copiedEvent.at + 0.15 < (tonumber(state.cooldowns[slot]) or 0) then
+                                        copiedEvent.cooldownFallback = true
                                     end
                                 end
                             end
@@ -8348,8 +8360,8 @@ state.getBestObservedSequence = function(target, excludedKey, minimumDamagePerce
                         local confidence = performanceAttempts / (performanceAttempts + 3)
                         local sequenceRetired = (tonumber(sequence.retiredUntil) or 0) > os.time()
 
-                        if sequenceKey ~= excludedKey and not sequenceRetired and attackCount >= 2 and movementCount > 1
-                            and #selectedEvents >= 4 and styleCompatible and skillsReady
+                        if sequenceKey ~= excludedKey and not sequenceRetired and attackCount >= 2
+                            and #selectedEvents >= 2 and styleCompatible
                             and (not minimumDamagePercent or sequenceDamagePercent >= minimumDamagePercent) then
                             local score = sequenceDamagePercent
                                 + math.min(0.20, attackCount * 0.02)
@@ -8498,6 +8510,7 @@ local function observeSaitamaPlayer(player)
                 inputGuess = "Q plus direction"
             end
             observer.lastAnimationAt = now
+            if replayAction then state.noteCombatActivity() end
             table.insert(observer.animations, {
                 id = animationId,
                 time = now,
@@ -8541,6 +8554,7 @@ local function observeSaitamaPlayer(player)
                 local previousHealth = lastHealth
                 lastHealth = newHealth
                 if newHealth >= previousHealth or previousHealth <= 0 then return end
+                state.noteCombatActivity()
 
                 local function recordQualifiedDamage()
                     if not state.behaviorLearningActive then return end
@@ -9080,7 +9094,7 @@ local function createFeedbackUI()
         updateFeedbackUI()
     end)
 
-    local personalities = {"AUTO", "ADAPTIVE", "AGGRESSIVE", "TACTICAL", "PUNISHER"}
+    local personalities = {"COMPETITIVE", "AUTO", "ADAPTIVE", "AGGRESSIVE", "TACTICAL", "PUNISHER"}
     state.personalityButton = makePageButton(combatPage, "Style  /  Auto", 0, 61, columnWidth, function()
         local currentIndex = table.find(personalities, config.personalityMode) or 1
         config.personalityMode = personalities[currentIndex % #personalities + 1]
@@ -9393,7 +9407,8 @@ state.loadGitHubToken = function()
     token = token:gsub("^%s+", ""):gsub("%s+$", "")
     if token == "" then return false end
     state.githubToken = token
-    state.githubSyncStatus = "TOKEN SAVED LOCALLY"
+    state.githubSyncStatus = "Pending"
+    state.githubSyncDetail = "GitHub token loaded; pending local changes will sync when idle"
     return true
 end
 
@@ -9423,7 +9438,8 @@ state.saveGitHubToken = function(token)
     local contentsOk, contentsMessage = state.verifyGitHubContentsRead()
     if not contentsOk then
         state.githubToken = previousToken
-        state.githubSyncStatus = string.find(tostring(contentsMessage):lower(), "contents", 1, true) and "CONTENTS READ DENIED" or "CONTENTS CHECK FAILED"
+        state.githubSyncStatus = "Failed"
+        state.githubSyncDetail = tostring(contentsMessage)
         if updateFeedbackUI then updateFeedbackUI() end
         return false, contentsMessage
     end
@@ -9434,8 +9450,9 @@ state.saveGitHubToken = function(token)
         return false, "GitHub verified repository contents read access, but the executor could not save the token."
     end
 
-    state.githubSyncStatus = "CONTENTS READ VERIFIED | WRITE CHECK PENDING"
-    state.log("GITHUB TOKEN VERIFIED | repository=" .. config.githubOwner .. "/" .. config.githubRepository .. " | contents read confirmed | write permission will be checked by sync")
+    state.githubSyncStatus = "Pending"
+    state.githubSyncDetail = "Token verified; waiting for a queued save"
+    state.log("GITHUB TOKEN VERIFIED | repository=" .. config.githubOwner .. "/" .. config.githubRepository .. " | contents read confirmed")
     return true, state.githubSyncStatus
 end
 
@@ -9521,7 +9538,7 @@ state.buildGitHubDocuments = function()
     }
 
     local comboFallback = {
-        version = 46,
+        version = 47,
         combos = state.learnedCombos,
         feedback = state.feedbackStats,
         attackStats = state.attackStats,
@@ -9577,132 +9594,292 @@ state.buildGitHubDocuments = function()
     }
 end
 
-state.githubPutFile = function(fileName, contents)
-    if state.githubUploadedContents[fileName] == contents then
-        return true, "unchanged"
+state.noteCombatActivity = function()
+    state.lastCombatActivityAt = os.clock()
+end
+
+state.isCombatActive = function()
+    local now = os.clock()
+    if state.busy or state.dashing or state.approaching or state.blockHeld
+        or state.trashCanActionBusy or state.recording
+        or state.hardTraining.recording or state.hardTraining.playing
+        or state.observedPlayback.playing then
+        return true
     end
 
-    local filePath = config.githubDataFolder .. "/" .. fileName
-    local encodedPath = filePath:gsub(" ", "%%20")
-    local existing, getStatus, getError = state.githubRequest("GET", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository .. "/contents/" .. encodedPath .. "?ref=" .. config.githubBranch)
-    if getStatus ~= 200 and getStatus ~= 404 then
-        return false, getError or "Could not check the existing GitHub file.", "read"
-    end
+    local quietPeriod = config.githubCombatQuietPeriod
+    local lastActivityAt = math.max(
+        tonumber(state.lastCombatActivityAt) or 0,
+        tonumber(state.lastLocalDamageAt) or 0,
+        tonumber(state.lastComboEnd) or 0
+    )
+    if now - lastActivityAt < quietPeriod then return true end
 
-    if getStatus == 200 and type(existing) == "table" and type(existing.content) == "string" then
-        local decodeOk, remoteContents = pcall(state.base64Decode, existing.content)
-        if decodeOk and remoteContents == contents then
-            state.githubUploadedContents[fileName] = contents
-            return true, "unchanged"
+    local attackInfo = state.targetAttackInfo
+    if type(attackInfo) == "table"
+        and now - (tonumber(attackInfo.lastSeen) or 0) <= 1.1 then
+        return true
+    end
+    if state.targetDodging and now <= (tonumber(state.targetDodgeUntil) or 0) then
+        return true
+    end
+    return false
+end
+
+state.refreshGitHubStatus = function()
+    if updateFeedbackUI then updateFeedbackUI() end
+    if state.githubStatusLabel then
+        local detail = tostring(state.githubSyncDetail or "")
+        state.githubStatusLabel.Text = tostring(state.githubSyncStatus or "Saved")
+            .. (detail ~= "" and " | " .. detail or "")
+            .. " | last success " .. tostring(state.githubLastSyncText or "Never")
+    end
+end
+
+state.hashGitHubContent = function(contents)
+    local hash = 2166136261
+    for index = 1, #contents do
+        hash = (hash * 257 + string.byte(contents, index)) % 4294967291
+    end
+    return string.format("%.0f:%d", hash, #contents)
+end
+
+state.loadGitHubFingerprints = function()
+    if state.githubFingerprintLoaded then return end
+    state.githubFingerprintLoaded = true
+    if type(readfile) ~= "function" then return end
+    local ok, contents = pcall(readfile, config.githubSyncStateFile)
+    if not ok or type(contents) ~= "string" or contents == "" then return end
+    local decoded, data = pcall(function() return HttpService:JSONDecode(contents) end)
+    if decoded and type(data) == "table" and type(data.fingerprints) == "table" then
+        state.githubContentFingerprints = data.fingerprints
+    end
+end
+
+state.commitGitHubDocuments = function(documents)
+    local changed = {}
+    local fingerprints = {}
+    for fileName, contents in pairs(documents) do
+        local fingerprint = state.hashGitHubContent(contents)
+        fingerprints[fileName] = fingerprint
+        if state.githubContentFingerprints[fileName] ~= fingerprint then
+            table.insert(changed, {
+                path = config.githubDataFolder .. "/" .. fileName,
+                fileName = fileName,
+                content = contents,
+                fingerprint = fingerprint,
+            })
         end
     end
 
-    local payload = {
-        message = "SaitamaAI learning sync: " .. fileName .. " (" .. os.date("!%Y-%m-%d %H:%M:%S") .. " UTC)",
-        content = state.base64Encode(contents),
-        branch = config.githubBranch,
-    }
-    if type(existing) == "table" and type(existing.sha) == "string" then payload.sha = existing.sha end
-
-    local result, status, putError = state.githubRequest("PUT", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository .. "/contents/" .. encodedPath, payload)
-    if status ~= 200 and status ~= 201 then
-        return false, putError or "GitHub refused the file update.", "write"
+    if #changed == 0 then
+        return true, 0, "No learning data changes to upload."
     end
-    state.githubUploadedContents[fileName] = contents
-    return true, type(result) == "table" and result.commit and result.commit.sha or nil
+
+    if state.isCombatActive() then
+        return false, "Combat resumed before the GitHub batch started.", "combat"
+    end
+
+    local repositoryPath = "/repos/" .. config.githubOwner .. "/" .. config.githubRepository
+    local reference, referenceStatus, referenceError = state.githubRequest(
+        "GET",
+        repositoryPath .. "/git/ref/heads/" .. config.githubBranch
+    )
+    if referenceStatus ~= 200 or type(reference) ~= "table" or type(reference.object) ~= "table"
+        or type(reference.object.sha) ~= "string" then
+        return false, referenceError or "Could not read the GitHub branch reference.", "read"
+    end
+
+    if state.isCombatActive() then
+        return false, "Combat resumed; the remaining GitHub batch was paused.", "combat"
+    end
+
+    local parentSha = reference.object.sha
+    local parentCommit, commitStatus, commitError = state.githubRequest(
+        "GET",
+        repositoryPath .. "/git/commits/" .. parentSha
+    )
+    if commitStatus ~= 200 or type(parentCommit) ~= "table" or type(parentCommit.tree) ~= "table"
+        or type(parentCommit.tree.sha) ~= "string" then
+        return false, commitError or "Could not read the current GitHub tree.", "read"
+    end
+
+    if state.isCombatActive() then
+        return false, "Combat resumed; the remaining GitHub batch was paused.", "combat"
+    end
+
+    local treeEntries = {}
+    for _, entry in ipairs(changed) do
+        table.insert(treeEntries, {
+            path = entry.path,
+            mode = "100644",
+            type = "blob",
+            content = entry.content,
+        })
+    end
+
+    local treeResult, treeStatus, treeError = state.githubRequest("POST", repositoryPath .. "/git/trees", {
+        base_tree = parentCommit.tree.sha,
+        tree = treeEntries,
+    })
+    if treeStatus ~= 201 or type(treeResult) ~= "table" or type(treeResult.sha) ~= "string" then
+        return false, treeError or "GitHub could not create the batched learning tree.", "write"
+    end
+
+    if state.isCombatActive() then
+        return false, "Combat resumed; the remaining GitHub batch was paused.", "combat"
+    end
+
+    local commitResult, createCommitStatus, createCommitError = state.githubRequest("POST", repositoryPath .. "/git/commits", {
+        message = "SaitamaAI learning sync (" .. tostring(#changed) .. " files)",
+        tree = treeResult.sha,
+        parents = {parentSha},
+    })
+    if createCommitStatus ~= 201 or type(commitResult) ~= "table" or type(commitResult.sha) ~= "string" then
+        return false, createCommitError or "GitHub could not create the learning commit.", "write"
+    end
+
+    if state.isCombatActive() then
+        return false, "Combat resumed; the GitHub branch was not updated.", "combat"
+    end
+
+    local _, updateStatus, updateError = state.githubRequest(
+        "PATCH",
+        repositoryPath .. "/git/refs/heads/" .. config.githubBranch,
+        {
+            sha = commitResult.sha,
+            force = false,
+        }
+    )
+    if updateStatus ~= 200 then
+        return false, updateError or "GitHub could not update the learning branch.", "write"
+    end
+
+    for _, entry in ipairs(changed) do
+        state.githubUploadedContents[entry.fileName] = entry.content
+    end
+    state.githubContentFingerprints = fingerprints
+
+    if type(writefile) == "function" then
+        pcall(writefile, config.githubSyncStateFile, HttpService:JSONEncode({
+            version = 1,
+            fingerprints = fingerprints,
+            commit = commitResult.sha,
+            savedAt = os.time(),
+        }))
+    end
+
+    return true, #changed, commitResult.sha
 end
 
-state.syncGitHubData = function()
-    if state.githubSyncBusy then return false, "A GitHub sync is already running." end
+state.syncGitHubData = function(manual)
+    if state.githubSyncBusy then return false, "A GitHub save is already running." end
+
+    if state.isCombatActive() then
+        state.githubSyncDirty = true
+        state.githubSyncManualRequested = state.githubSyncManualRequested or manual == true
+        state.githubSyncStatus = "Pending"
+        state.githubSyncDetail = "Queued locally; waiting for combat to end"
+        state.refreshGitHubStatus()
+        state.scheduleGitHubSync(manual)
+        return false, "Pending: save queued until combat ends."
+    end
+
     if type(state.githubToken) ~= "string" or state.githubToken == "" then
-        state.githubSyncStatus = "TOKEN REQUIRED"
-        if updateFeedbackUI then updateFeedbackUI() end
-        if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus end
-        return false, "Configure a GitHub token first."
+        state.githubSyncDirty = true
+        state.githubSyncStatus = "Pending"
+        state.githubSyncDetail = "Local files kept; configure a GitHub token"
+        state.refreshGitHubStatus()
+        return false, "Pending: local save kept; configure a GitHub token."
     end
 
     state.githubSyncBusy = true
     state.githubSyncDirty = false
-    state.githubSyncStatus = "SYNCING"
-    if updateFeedbackUI then updateFeedbackUI() end
-    if state.githubStatusLabel then state.githubStatusLabel.Text = "SYNCING LEARNING DATA..." end
+    state.githubSyncStatus = "Saving"
+    state.githubSyncDetail = "Preparing one batched GitHub commit"
+    local generation = state.githubSyncGeneration
+    state.refreshGitHubStatus()
 
-    local success, documents = pcall(state.buildGitHubDocuments)
-    if not success or type(documents) ~= "table" then
+    local buildOk, documents = pcall(state.buildGitHubDocuments)
+    if not buildOk or type(documents) ~= "table" then
         state.githubSyncBusy = false
-        state.githubSyncStatus = "BUILD FAILED"
-        if updateFeedbackUI then updateFeedbackUI() end
-        if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus end
-        state.log("GITHUB SYNC ERROR | could not prepare learning files: " .. tostring(documents))
-        return false, "Could not prepare learning files: " .. tostring(documents)
-    end
-
-    local uploaded = 0
-    local unchanged = 0
-    local documentCount = 0
-    local failures = {}
-    local permissionDenied = false
-    for _ in pairs(documents) do documentCount += 1 end
-    for fileName, contents in pairs(documents) do
-        if state.destroyed then break end
-        local ok, result, failureOperation = state.githubPutFile(fileName, contents)
-        if ok then
-            if result == "unchanged" then
-                unchanged += 1
-            else
-                uploaded += 1
-            end
-        else
-            failures[#failures + 1] = fileName .. ": " .. tostring(result)
-            if state.isGitHubPermissionError(result) then
-                permissionDenied = failureOperation or "read"
-                break
-            end
-        end
-        task.wait(0.15)
-    end
-
-    state.githubSyncBusy = false
-    state.githubLastSyncAt = os.clock()
-    state.githubSyncDirty = state.githubSyncDirty or #failures > 0
-    if #failures == 0 then
-        state.githubLastSyncText = os.date("%H:%M:%S")
-        state.githubSyncStatus = "SYNCED " .. uploaded .. " uploaded, " .. unchanged .. " unchanged"
-        state.log("GITHUB LEARNING SYNC COMPLETE | " .. uploaded .. " uploaded, " .. unchanged .. " unchanged | " .. config.githubDataFolder)
-        if state.githubSyncDirty then state.scheduleGitHubSync() end
-        if updateFeedbackUI then updateFeedbackUI() end
-        if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus .. " | last success " .. state.githubLastSyncText end
-        return true, state.githubSyncStatus
-    end
-
-    if permissionDenied then
-        local rawError = table.concat(failures, " | ")
-        local help = state.githubPermissionHelp(rawError, permissionDenied)
-        state.githubSyncStatus = "PERMISSION DENIED"
         state.githubSyncDirty = true
-        state.log("GITHUB SYNC PERMISSION DENIED | " .. help)
-        if updateFeedbackUI then updateFeedbackUI() end
-        if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus .. " | replace token permissions" end
-        return false, help
+        state.githubSyncStatus = "Failed"
+        state.githubSyncDetail = "Could not prepare local learning files: " .. tostring(documents)
+        state.githubSyncRetryAt = os.clock() + config.githubSyncRetryDelay
+        state.log("GITHUB SAVE FAILED | " .. state.githubSyncDetail)
+        state.refreshGitHubStatus()
+        state.scheduleGitHubSync()
+        return false, state.githubSyncDetail
     end
 
-    state.githubSyncStatus = uploaded > 0 and ("PARTIAL " .. uploaded .. "/" .. documentCount) or ("FAILED 0/" .. documentCount)
-    state.log("GITHUB SYNC ERROR | " .. table.concat(failures, " | "))
-    if updateFeedbackUI then updateFeedbackUI() end
-    if state.githubStatusLabel then state.githubStatusLabel.Text = state.githubSyncStatus .. " | previous success " .. state.githubLastSyncText end
-    if state.githubSyncDirty and not state.destroyed then state.scheduleGitHubSync() end
-    return false, table.concat(failures, "\n")
-end
+    state.loadGitHubFingerprints()
+    local callOk, committed, uploadedOrError, failureOperation = pcall(state.commitGitHubDocuments, documents)
+    state.githubSyncBusy = false
 
-state.scheduleGitHubSync = function()
-    if state.destroyed or state.githubBuildingDocuments then return end
-    if not state.githubToken then
-        state.githubSyncStatus = "LOCAL ONLY | GITHUB TOKEN REQUIRED"
-        if updateFeedbackUI then updateFeedbackUI() end
-        return
+    if not callOk then
+        uploadedOrError = tostring(committed)
+        committed = false
+        failureOperation = "write"
+    end
+
+    if committed then
+        state.githubLastSyncAt = os.clock()
+        state.githubLastSyncText = os.date("%H:%M:%S")
+        state.githubSyncRetryAt = 0
+        if state.githubSyncGeneration == generation then
+            state.githubSyncDirty = false
+            state.githubSyncManualRequested = false
+            state.githubSyncStatus = "Saved"
+            state.githubSyncDetail = type(uploadedOrError) == "number" and uploadedOrError > 0
+                and (uploadedOrError .. " files committed in one batch")
+                or "Already up to date"
+        else
+            state.githubSyncDirty = true
+            state.githubSyncStatus = "Pending"
+            state.githubSyncDetail = "New learning changes queued for the next batch"
+        end
+        state.log("GITHUB LEARNING SAVE COMPLETE | " .. tostring(state.githubSyncDetail))
+        state.refreshGitHubStatus()
+        if state.githubSyncDirty then state.scheduleGitHubSync() end
+        return true, state.githubSyncDetail
+    end
+
+    if failureOperation == "combat" then
+        state.githubSyncDirty = true
+        state.githubSyncStatus = "Pending"
+        state.githubSyncDetail = tostring(uploadedOrError or "Combat resumed; save paused")
+        state.githubSyncRetryAt = os.clock() + config.githubSyncIdleRetry
+        state.refreshGitHubStatus()
+        state.scheduleGitHubSync()
+        return false, state.githubSyncDetail
     end
 
     state.githubSyncDirty = true
+    state.githubSyncStatus = "Failed"
+    state.githubSyncDetail = tostring(uploadedOrError or "GitHub request failed")
+    state.githubSyncRetryAt = os.clock() + config.githubSyncRetryDelay
+    state.log("GITHUB SAVE FAILED | " .. state.githubSyncDetail)
+    state.refreshGitHubStatus()
+    state.scheduleGitHubSync()
+    return false, state.githubSyncDetail
+end
+
+state.scheduleGitHubSync = function(manual)
+    if state.destroyed or state.githubBuildingDocuments then return end
+
+    state.githubSyncDirty = true
+    state.githubSyncGeneration += 1
+    if manual then state.githubSyncManualRequested = true end
+    if state.githubSyncStatus ~= "Failed" then
+        state.githubSyncStatus = "Pending"
+        state.githubSyncDetail = state.isCombatActive()
+            and "Queued locally; waiting for combat to end"
+            or "Queued locally; waiting to save"
+    end
+    state.refreshGitHubStatus()
+
+    if not state.githubToken then return end
     if state.githubSyncBusy or state.githubSyncScheduled then return end
     state.githubSyncScheduled = true
 
@@ -9712,22 +9889,49 @@ state.scheduleGitHubSync = function()
             return
         end
 
-        if state.busy or state.dashing or state.recording or state.hardTraining.recording or state.hardTraining.playing then
+        if state.githubSyncRetryAt > os.clock() then
+            task.delay(state.githubSyncRetryAt - os.clock(), runWhenIdle)
+            return
+        end
+
+        if state.isCombatActive() then
+            state.githubSyncStatus = "Pending"
+            state.githubSyncDetail = "Queued locally; waiting for combat to end"
+            state.refreshGitHubStatus()
             task.delay(config.githubSyncIdleRetry, runWhenIdle)
             return
         end
 
         local elapsed = os.clock() - state.githubLastSyncAt
-        if elapsed < config.githubSyncMinimumInterval then
+        local isManual = state.githubSyncManualRequested
+        if not isManual and elapsed < config.githubSyncMinimumInterval then
             task.delay(config.githubSyncMinimumInterval - elapsed, runWhenIdle)
             return
         end
 
         state.githubSyncScheduled = false
-        task.spawn(state.syncGitHubData)
+        task.spawn(function()
+            state.syncGitHubData(isManual)
+        end)
     end
 
     task.delay(config.githubSyncDebounce, runWhenIdle)
+end
+
+state.requestGitHubSave = function()
+    if type(saveDamageThreatAnimations) == "function" then pcall(saveDamageThreatAnimations) end
+    if type(saveBehaviorProfiles) == "function" then pcall(saveBehaviorProfiles) end
+    if type(saveLearnedCombos) == "function" then pcall(saveLearnedCombos) end
+
+    state.githubSyncManualRequested = true
+    state.scheduleGitHubSync(true)
+    if state.isCombatActive() then
+        state.githubSyncDetail = "Manual save queued; upload starts after combat"
+        state.githubSyncStatus = "Pending"
+        state.refreshGitHubStatus()
+        return false, "Pending: manual save queued until combat ends."
+    end
+    return true, "Save queued."
 end
 
 local function styleSettingsPanel(panel)
@@ -9838,7 +10042,7 @@ state.openGitHubSettings = function()
     status.Size = UDim2.new(1, -24, 0, 25)
     status.Position = UDim2.new(0, 12, 0, 137)
     status.BackgroundTransparency = 1
-    status.Text = state.githubSyncStatus .. " | last success " .. tostring(state.githubLastSyncText or "Never")
+    status.Text = tostring(state.githubSyncStatus or "Saved") .. " | " .. tostring(state.githubSyncDetail or "") .. " | last success " .. tostring(state.githubLastSyncText or "Never")
     state.githubStatusLabel = status
     status.TextColor3 = Color3.fromRGB(176, 190, 210)
     status.TextSize = 9
@@ -9863,7 +10067,7 @@ state.openGitHubSettings = function()
     syncButton.Size = UDim2.new(0, 112, 0, 32)
     syncButton.Position = UDim2.new(0, 132, 1, -44)
     syncButton.BackgroundColor3 = Color3.fromRGB(48, 64, 84)
-    syncButton.Text = "SYNC NOW"
+    syncButton.Text = "SAVE NOW"
     syncButton.TextColor3 = Color3.new(1, 1, 1)
     syncButton.TextSize = 10
     syncButton.Font = Enum.Font.GothamMedium
@@ -9904,11 +10108,8 @@ state.openGitHubSettings = function()
     end))
 
     table.insert(state.guiConnections, syncButton.Activated:Connect(function()
-        status.Text = "SYNCING LEARNING DATA..."
-        task.spawn(function()
-            local ok, message = state.syncGitHubData()
-            status.Text = tostring(message)
-        end)
+        local ok, message = state.requestGitHubSave()
+        status.Text = tostring(state.githubSyncStatus or "Pending") .. " | " .. tostring(state.githubSyncDetail or message)
     end))
 
     table.insert(state.guiConnections, closeButton.Activated:Connect(function()
@@ -10036,18 +10237,21 @@ end
 
 state.verifySavedGitHubToken = function()
     if not state.loadGitHubToken() then
-        state.githubSyncStatus = "TOKEN REQUIRED"
+        state.githubSyncStatus = "Pending"
+        state.githubSyncDetail = "GitHub token required; local learning remains saved"
         if updateFeedbackUI then updateFeedbackUI() end
         return false
     end
     if not getRequestFunction() then
-        state.githubSyncStatus = "EXECUTOR HTTP REQUEST API REQUIRED"
+        state.githubSyncStatus = "Failed"
+        state.githubSyncDetail = "Executor HTTP request API is unavailable"
         if updateFeedbackUI then updateFeedbackUI() end
         return false
     end
     local repository, repositoryStatus, repositoryError = state.githubRequest("GET", "/repos/" .. config.githubOwner .. "/" .. config.githubRepository)
     if repositoryStatus ~= 200 or type(repository) ~= "table" then
-        state.githubSyncStatus = "TOKEN INVALID OR REPOSITORY ACCESS FAILED"
+        state.githubSyncStatus = "Failed"
+        state.githubSyncDetail = tostring(repositoryError or "GitHub repository access failed")
         if updateFeedbackUI then updateFeedbackUI() end
         state.log("GITHUB TOKEN CHECK FAILED | " .. tostring(repositoryError or "Repository metadata access failed"))
         return false
@@ -10055,13 +10259,15 @@ state.verifySavedGitHubToken = function()
 
     local contentsOk, contentsMessage = state.verifyGitHubContentsRead()
     if not contentsOk then
-        state.githubSyncStatus = string.find(tostring(contentsMessage):lower(), "contents", 1, true) and "CONTENTS READ DENIED" or "CONTENTS CHECK FAILED"
+        state.githubSyncStatus = "Failed"
+        state.githubSyncDetail = tostring(contentsMessage)
         if updateFeedbackUI then updateFeedbackUI() end
         state.log("GITHUB TOKEN CONTENTS CHECK FAILED | " .. tostring(contentsMessage))
         return false
     end
 
-    state.githubSyncStatus = "CONTENTS READ VERIFIED | WRITE CHECK PENDING"
+    state.githubSyncStatus = "Pending"
+    state.githubSyncDetail = "GitHub token verified; waiting for changes to save"
     if updateFeedbackUI then updateFeedbackUI() end
     task.spawn(function()
         if state.destroyed or not state.githubToken then return end
@@ -10596,7 +10802,7 @@ saveLearnedCombos = function()
 
     local success, contents = pcall(function()
         return HttpService:JSONEncode({
-            version = 46,
+            version = 47,
             combos = state.learnedCombos,
             feedback = state.feedbackStats,
             attackStats = state.attackStats,
@@ -10709,22 +10915,27 @@ local function loadLearnedCombos()
                 if tonumber(data.rules.groundedComboRange) then
                     config.groundedComboRange = math.clamp(tonumber(data.rules.groundedComboRange), 3, 20)
                 end
-                if type(data.rules.combatPersonality) == "string" then
-                    local personality = data.rules.combatPersonality:upper()
-                    if personality == "ADAPTIVE" or personality == "AGGRESSIVE" or personality == "TACTICAL" or personality == "PUNISHER" then
-                        config.combatPersonality = personality
+                if (tonumber(data.version) or 0) >= 47 then
+                    if type(data.rules.combatPersonality) == "string" then
+                        local personality = data.rules.combatPersonality:upper()
+                        if personality == "COMPETITIVE" or personality == "ADAPTIVE" or personality == "AGGRESSIVE" or personality == "TACTICAL" or personality == "PUNISHER" then
+                            config.combatPersonality = personality
+                        end
                     end
-                end
-                if type(data.rules.personalityMode) == "string" then
-                    local mode = data.rules.personalityMode:upper()
-                    if mode == "AUTO" or mode == "ADAPTIVE" or mode == "AGGRESSIVE" or mode == "TACTICAL" or mode == "PUNISHER" then
-                        config.personalityMode = mode
+                    if type(data.rules.personalityMode) == "string" then
+                        local mode = data.rules.personalityMode:upper()
+                        if mode == "COMPETITIVE" or mode == "AUTO" or mode == "ADAPTIVE" or mode == "AGGRESSIVE" or mode == "TACTICAL" or mode == "PUNISHER" then
+                            config.personalityMode = mode
+                        end
+                    elseif config.combatPersonality ~= "ADAPTIVE" then
+                        config.personalityMode = config.combatPersonality
                     end
-                elseif config.combatPersonality ~= "ADAPTIVE" then
-                    config.personalityMode = config.combatPersonality
-                end
-                if tonumber(data.rules.aggressionLevel) then
-                    config.aggressionLevel = math.clamp(tonumber(data.rules.aggressionLevel), 0.3, 1)
+                    if config.personalityMode == "COMPETITIVE" then
+                        config.combatPersonality = "COMPETITIVE"
+                        config.aggressionLevel = 0.72
+                    elseif tonumber(data.rules.aggressionLevel) then
+                        config.aggressionLevel = math.clamp(tonumber(data.rules.aggressionLevel), 0.3, 1)
+                    end
                 end
             end
 
@@ -11132,7 +11343,7 @@ end
 local function copyLearnedCombos()
     local success, contents = pcall(function()
         return HttpService:JSONEncode({
-            version = 46,
+            version = 47,
             combos = state.learnedCombos,
             feedback = state.feedbackStats,
             attackStats = state.attackStats,
@@ -13707,6 +13918,7 @@ local function startRecordedCombo(combo, target, index)
 
     state.busy = true
     state.comboTarget = target
+    state.noteCombatActivity()
     state.comboToken += 1
 
     local token = state.comboToken
@@ -14234,6 +14446,7 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo, wallCom
     end
     state.busy = true
     state.comboTarget = target
+    state.noteCombatActivity()
     state.comboToken += 1
 
     local token = state.comboToken
@@ -17469,6 +17682,8 @@ local function tickAI(target, distance)
         state.lastTargetAttacking = state.targetAttacking == true
     end
 
+    if state.targetAttacking or state.targetDodging then state.noteCombatActivity() end
+
     if now - state.lastOpponentProfileUpdateAt >= 0.12 then
         state.lastOpponentProfileUpdateAt = now
         state.updateOpponentProfile(target)
@@ -18189,6 +18404,11 @@ local function tickAI(target, distance)
             return
         end
 
+        if state.tryStartAutoObservedCombo(target, distance) then
+            updateFeedbackUI()
+            return
+        end
+
         local skillCombo, skillComboIndex = getNextCombo(target, distance, true)
         local firstAction = skillCombo and skillCombo.actions[1]
         local canStartSkillCombo = skillCombo and (distance <= config.attackRange + 1
@@ -18196,13 +18416,8 @@ local function tickAI(target, distance)
 
         if canStartSkillCombo then
             state.combatMode = "ATTACKING"
-            state.lastDecision = "using learned combo with ready abilities: " .. skillCombo.name
+            state.lastDecision = "using learned character combo with ready abilities: " .. skillCombo.name
             startRecordedCombo(skillCombo, target, skillComboIndex)
-            updateFeedbackUI()
-            return
-        end
-
-        if state.tryStartAutoObservedCombo(target, distance) then
             updateFeedbackUI()
             return
         end
@@ -18771,6 +18986,7 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
     state.comboToken = comboToken
     state.busy = true
     state.comboTarget = target
+    state.noteCombatActivity()
     state.faceTarget(target)
 
     local movement = {forward = 0, right = 0, bodyYawOffset = 0}
@@ -18864,9 +19080,56 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
 
                 if event.action == "M1" then
                     local finisher = event.airborne and "DOWNSLAM" or nil
+                    local healthBefore = state.getHealth(target)
+                    local confirmedAt = state.lastConfirmedDamageAt
                     executeComboAction({action = "M1", finisher = finisher}, target, comboToken, "Observed Combo", comboContext)
-                elseif event.action == "SKILL" and tonumber(event.slot) and event.slot >= 1 and event.slot <= 4 then
-                    executeComboAction({action = "Skill", slot = event.slot, fastFollowup = true}, target, comboToken, "Observed Combo", comboContext)
+                    local confirmUntil = os.clock() + 0.30
+                    local confirmed = false
+                    while os.clock() < confirmUntil and playback.playing and playback.token == playbackToken
+                        and comboShouldContinue(comboToken, target) do
+                        local healthNow = state.getHealth(target)
+                        if (healthBefore and healthNow and healthNow < healthBefore - 0.1)
+                            or (state.lastConfirmedDamageCharacter == target.Character and state.lastConfirmedDamageAt > confirmedAt) then
+                            confirmed = true
+                            break
+                        end
+                        task.wait(0.025)
+                    end
+                    if not confirmed and state.targetAlive(target) then
+                        local currentDistance = state.distTo(target)
+                        if state.targetBlocking == true or (state.targetDodging == true and os.clock() <= state.targetDodgeUntil)
+                            or currentDistance > config.attackRange + 2.5 then
+                            completed = false
+                            break
+                        end
+                    end
+                elseif event.action == "SKILL" and tonumber(event.slot)
+                    and tonumber(event.slot) >= 1 and tonumber(event.slot) <= 4 then
+                    local slot = tonumber(event.slot)
+                    if event.cooldownFallback or not state.isCharacterSkillAllowed(slot, false)
+                        or os.clock() < (tonumber(state.cooldowns[slot]) or 0) then
+                        if state.distTo(target) <= config.attackRange + 1.5 then
+                            local healthBefore = state.getHealth(target)
+                            local confirmedAt = state.lastConfirmedDamageAt
+                            executeComboAction({action = "M1"}, target, comboToken, "Observed Combo", comboContext)
+                            local confirmUntil = os.clock() + 0.28
+                            while os.clock() < confirmUntil and playback.playing and playback.token == playbackToken
+                                and comboShouldContinue(comboToken, target) do
+                                local healthNow = state.getHealth(target)
+                                if (healthBefore and healthNow and healthNow < healthBefore - 0.1)
+                                    or (state.lastConfirmedDamageCharacter == target.Character and state.lastConfirmedDamageAt > confirmedAt) then
+                                    break
+                                end
+                                task.wait(0.025)
+                            end
+                        else
+                            completed = false
+                            break
+                        end
+                    else
+                        executeComboAction({action = "Skill", slot = slot, fastFollowup = true}, target, comboToken, "Observed Combo", comboContext)
+                        task.wait(0.06)
+                    end
                 elseif event.action == "DASH" then
                     local direction = event.direction or "Forward"
                     if direction == "Left" or direction == "Right" or direction == "AdaptiveSide" then
@@ -18916,10 +19179,9 @@ state.tryStartAutoObservedCombo = function(target, distance)
     if distance > config.attackRange + 2.5 or not state.hasLineOfSight(target) or now < state.nextComboAllowedAt then return false end
 
     playback.nextAutoScanAt = now + 1.25
-    local minimumDamagePercent = config.behaviorAutoUseMinimumDamagePercent
-    local sequence, profile, sequenceKey = state.getBestObservedSequence(target, playback.lastAutoSequenceKey, minimumDamagePercent)
+    local sequence, profile, sequenceKey = state.getBestObservedSequence(target, playback.lastAutoSequenceKey, nil)
     if not sequence and playback.lastAutoSequenceKey then
-        sequence, profile, sequenceKey = state.getBestObservedSequence(target, nil, minimumDamagePercent)
+        sequence, profile, sequenceKey = state.getBestObservedSequence(target, nil, nil)
     end
     if not sequence then return false end
 
@@ -19739,6 +20001,9 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
         end
 
         local injectedRecently = os.clock() - (state.lastAIKeyAt[name] or -math.huge) < 0.22
+        if not injectedRecently and (skillSlots[name] or name == "Q" or name == "F" or name == "Space") then
+            state.noteCombatActivity()
+        end
 
         if movementKeys[name] then
             state.movementHeld[name] = true
@@ -19854,6 +20119,10 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
 
     elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
         if state.isTextBoxFocused() then return end
+        if not state.injectedMouseDown and not state.mouseClickFallback
+            and os.clock() - (state.lastAIMouseAt or -math.huge) > 0.22 then
+            state.noteCombatActivity()
+        end
         if state.hardTraining.recording and not state.injectedMouseDown and not state.mouseClickFallback
             and os.clock() - (state.lastAIMouseAt or -math.huge) > 0.22 then
             local humanoid = state.getHumanoid(localPlayer.Character)
@@ -20459,7 +20728,7 @@ environment.SaitamaAIv29 = {
     end,
     SetPersonality = function(personality)
         personality = tostring(personality or ""):upper()
-        if personality ~= "ADAPTIVE" and personality ~= "AGGRESSIVE" and personality ~= "TACTICAL" and personality ~= "PUNISHER" then
+        if personality ~= "COMPETITIVE" and personality ~= "ADAPTIVE" and personality ~= "AGGRESSIVE" and personality ~= "TACTICAL" and personality ~= "PUNISHER" then
             return config.combatPersonality
         end
         config.personalityMode = personality
@@ -20472,7 +20741,7 @@ environment.SaitamaAIv29 = {
     end,
     SetPersonalityMode = function(mode)
         mode = tostring(mode or "AUTO"):upper()
-        if mode ~= "AUTO" and mode ~= "ADAPTIVE" and mode ~= "AGGRESSIVE" and mode ~= "TACTICAL" and mode ~= "PUNISHER" then
+        if mode ~= "COMPETITIVE" and mode ~= "AUTO" and mode ~= "ADAPTIVE" and mode ~= "AGGRESSIVE" and mode ~= "TACTICAL" and mode ~= "PUNISHER" then
             return config.personalityMode
         end
         config.personalityMode = mode
@@ -21136,7 +21405,7 @@ state.log("COMBAT BRAIN REPORT: getgenv().SaitamaAIv29.PrintCombatBrainReport()"
 state.log("AUTO BLOCK REPORT: getgenv().SaitamaAIv29.PrintAutoBlockReport() | disable with SetAutoBlock(false)")
 state.log("M1READY SYNC: " .. tostring(state.getLocalM1Ready()) .. " | COMBO: " .. tostring(state.getLocalComboStage()))
 state.log("LOW HEALTH THRESHOLD: " .. tostring(config.lowHealthPercent))
-state.log(string.format("OBSERVED COMBOS: learn at %.0f%% damage; auto-use at %.0f%% damage", config.behaviorLearningMinimumDamagePercent * 100, config.behaviorAutoUseMinimumDamagePercent * 100))
+state.log(string.format("OBSERVED COMBOS: collect at %.0f%% damage; select by combo performance and opponent fit", config.behaviorLearningMinimumDamagePercent * 100))
 state.log("LOADED COMBOS: " .. #state.learnedCombos)
 state.log("BASIC M1 FINISHER: " .. config.basicFinisher)
 state.log("DECISION LOOP: " .. tostring(config.aiUpdateInterval) .. "s | TRACKING LOOP: " .. tostring(config.trackingInterval) .. "s")
