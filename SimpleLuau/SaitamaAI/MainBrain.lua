@@ -16,7 +16,7 @@ if type(getgenv) == "function" then
     end
 end
 
-for _, name in ipairs({"SaitamaAIv29_11_13", "SaitamaAIv29_11_12", "SaitamaAIv29_11_11", "SaitamaAIv29_11_10", "SaitamaAIv29_11_9", "SaitamaAIv29_11_8", "SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
+for _, name in ipairs({"SaitamaAIv29_11_14", "SaitamaAIv29_11_13", "SaitamaAIv29_11_12", "SaitamaAIv29_11_11", "SaitamaAIv29_11_10", "SaitamaAIv29_11_9", "SaitamaAIv29_11_8", "SaitamaAIv29_11_7", "SaitamaAIv29_11_6", "SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
     local previous = environment[name]
     if type(previous) == "table" and type(previous.Destroy) == "function" then
         pcall(previous.Destroy)
@@ -364,8 +364,12 @@ local config = {
     comboMaxActionGap = 0.24,
     comboMinM1Gap = 0.16,
     lowHealthPercent = 0.25,
-    explorationChance = 0.04,
-    explorationUcb = 0.38,
+    explorationChance = 0.18,
+    explorationUcb = 0.62,
+    comboChoiceVariation = 0.82,
+    comboChoiceWindow = 0.42,
+    comboRepeatWindow = 38,
+    comboRepeatPenalty = 0.36,
     contextPrior = 2,
     adaptiveTimingStep = 0.025,
     adaptiveTimingMin = 0.70,
@@ -653,6 +657,9 @@ local state = {
     comboAttemptsTotal = 0,
     lastComboEvolution = 0,
     attackStats = {},
+    playerAttackStats = {},
+    npcAttackStats = {},
+    labAttackStats = {},
     comboStats = {},
     defenseStats = {
         BLOCK = {attempts = 0, successes = 0, failures = 0},
@@ -751,6 +758,14 @@ local state = {
     combatState = "IDLE",
     personalityButton = nil,
     aggressionButton = nil,
+    autoBlockButton = nil,
+    autoRunButton = nil,
+    decisionLabel = nil,
+    statsLabel = nil,
+    currentUiPage = "COMBAT",
+    uiPages = {},
+    uiTabButtons = {},
+    uiTabIndicators = {},
     personalitySwitchAt = 0,
     personalitySwitchReason = "initial adaptive mode",
     observedBehaviorTempo = 1,
@@ -800,14 +815,6 @@ local state = {
     lastDodgeDirection = "Back",
     lastUIUpdate = 0,
     lastLeaderboardUpdate = -math.huge,
-    lastTrainingTotalsUpdate = 0,
-    combatTrainingTotals = {
-        comboAttempts = 0,
-        comboHits = 0,
-        attackAttempts = 0,
-        attackHits = 0,
-        damageDealt = 0,
-    },
     comboStateWeights = {
         physical = 0.32,
         guard = 0.20,
@@ -869,8 +876,13 @@ local state = {
     },
     footworkTargetId = nil,
     footworkDirection = 1,
+    footworkAngle = 0.46,
+    footworkRadius = 2,
     footworkSwitchAt = 0,
     footworkMode = "NONE",
+    footworkPattern = "ORBIT",
+    footworkObservedMovement = "UNKNOWN",
+    footworkObservedAttack = false,
 
     gui = nil,
     guiPanel = nil,
@@ -881,6 +893,7 @@ local state = {
     debugLabel = nil,
     leaderboardLabel = nil,
     statusLabel = nil,
+    statusIndicator = nil,
     sideDashButton = nil,
     labButton = nil,
     guiConnections = {},
@@ -911,7 +924,7 @@ local handleLocalDamageStampChanged
 
 function state.log(message)
     message = tostring(message)
-    print("[Saitama v29.11.13] " .. message)
+    print("[Saitama v29.11.16] " .. message)
 
     local upperMessage = string.upper(message)
     local isError = upperMessage:match("%f[%w]ERROR%f[%W]") ~= nil
@@ -972,7 +985,7 @@ local function printWebhookStatus()
     local status = getWebhookStatus()
 
     print(string.format(
-        "[Saitama v29.11.13] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
+        "[Saitama v29.11.16] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
         tostring(status.enabled),
         tostring(status.urlConfigured),
         status.transport,
@@ -982,15 +995,15 @@ local function printWebhookStatus()
     ))
 
     if status.lastStatus then
-        print("[Saitama v29.11.13] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
+        print("[Saitama v29.11.16] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
     end
 
     if status.lastError ~= "" then
-        print("[Saitama v29.11.13] WEBHOOK LAST ERROR | " .. status.lastError)
+        print("[Saitama v29.11.16] WEBHOOK LAST ERROR | " .. status.lastError)
     end
 
     if not status.transportAvailable then
-        print("[Saitama v29.11.13] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
+        print("[Saitama v29.11.16] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
     end
 
     return status
@@ -1060,7 +1073,7 @@ local function flushWebhook()
         state.webhookLastError = "Webhook URL is not configured."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.13] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
+            print("[Saitama v29.11.16] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
         end
         return false
     end
@@ -1074,7 +1087,7 @@ local function flushWebhook()
         state.webhookLastError = "No executor HTTP request function is available. HttpService:RequestAsync is server-only and is not a valid LocalScript fallback."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.13] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
+            print("[Saitama v29.11.16] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
         end
         return false
     end
@@ -1090,7 +1103,7 @@ local function flushWebhook()
 
     local payloadSuccess, payload = pcall(function()
         return HttpService:JSONEncode({
-            username = "Saitama Combat v29.11.13",
+            username = "Saitama Combat v29.11.16",
             content = message,
             allowed_mentions = {parse = {}},
         })
@@ -1103,7 +1116,7 @@ local function flushWebhook()
         for index = #batch, 1, -1 do
             table.insert(state.logBuffer, 1, batch[index])
         end
-        print("[Saitama v29.11.13] WEBHOOK ERROR | " .. state.webhookLastError)
+        print("[Saitama v29.11.16] WEBHOOK ERROR | " .. state.webhookLastError)
         return false
     end
 
@@ -1117,7 +1130,7 @@ local function flushWebhook()
             state.webhookRetryAt = 0
             state.webhookLastError = ""
             state.webhookLastStatus = result
-            print("[Saitama v29.11.13] DISCORD DELIVERED | " .. result)
+            print("[Saitama v29.11.16] DISCORD DELIVERED | " .. result)
             return
         end
 
@@ -1137,7 +1150,7 @@ local function flushWebhook()
             end
         end
 
-        print("[Saitama v29.11.13] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
+        print("[Saitama v29.11.16] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
     end)
 
     return true
@@ -1192,7 +1205,7 @@ state.queueWebhookError = function(message)
         message ..= "\nRepeated " .. tostring(repeated) .. " more time(s) in the last 10 seconds."
     end
 
-    local report = string.format("AI RUNTIME ERROR | version=29.11.10 | placeId=%s | time=%s\n%s",
+    local report = string.format("AI RUNTIME ERROR | version=29.11.15 | placeId=%s | time=%s\n%s",
         tostring(game.PlaceId), os.date("!%Y-%m-%d %H:%M:%S UTC"), message)
     if #report > 1650 then report = report:sub(1, 1650) .. "\n...truncated" end
     return queueWebhookReport("SAITAMA AI ERROR", report)
@@ -1490,7 +1503,20 @@ function state.getTargetProfileKey(target)
     if state.isNPCTarget(target) then
         return "NPC:" .. string.lower(tostring(target.Name or "unknown"))
     end
-    return "PLAYER:" .. tostring(target.UserId)
+
+    local userId = tostring(target.UserId or 0)
+    local hash = 0
+    for index = 1, #userId do
+        hash = (hash * 131 + string.byte(userId, index)) % 2147483647
+    end
+
+    local profileKey = "PLAYER_HASH:" .. string.format("%08x", hash)
+    local legacyKey = "PLAYER:" .. userId
+    if state.opponentProfiles[legacyKey] and not state.opponentProfiles[profileKey] then
+        state.opponentProfiles[profileKey] = state.opponentProfiles[legacyKey]
+        state.opponentProfiles[legacyKey] = nil
+    end
+    return profileKey
 end
 
 function state.targetAlive(target)
@@ -1674,7 +1700,11 @@ end
 
 function state.updateOpponentProfile(target)
     local tracking = state.getTargetTracking(target)
-    if not tracking then return end
+    if not tracking then
+        local targetRoot = target and state.getRoot(target.Character)
+        if not targetRoot then return end
+        tracking = {movement = "STATIONARY"}
+    end
 
     local key = state.getTargetProfileKey(target)
     if not key then return end
@@ -1706,11 +1736,39 @@ function state.updateOpponentProfile(target)
             lastAttackSignature = nil,
             repeatAttackCount = 0,
             repeatAttackRate = 0,
+            comboOutcomes = {},
+            recentCombos = {},
+            recentComboResults = {},
+            recentM1Lengths = {},
+            m1LengthStats = {},
+            recentDodgeDirections = {},
+            recentSkillSlots = {},
+            actionStats = {},
+            defenseStats = {},
+            dodgeDirectionStats = {
+                Left = {attempts = 0, successes = 0, failures = 0},
+                Right = {attempts = 0, successes = 0, failures = 0},
+                Back = {attempts = 0, successes = 0, failures = 0},
+            },
             blockLeadTime = config.blockLeadDefault,
             lastSeen = os.clock(),
         }
         state.opponentProfiles[key] = profile
     end
+    profile.comboOutcomes = type(profile.comboOutcomes) == "table" and profile.comboOutcomes or {}
+    profile.recentCombos = type(profile.recentCombos) == "table" and profile.recentCombos or {}
+    profile.recentComboResults = type(profile.recentComboResults) == "table" and profile.recentComboResults or {}
+    profile.recentM1Lengths = type(profile.recentM1Lengths) == "table" and profile.recentM1Lengths or {}
+    profile.m1LengthStats = type(profile.m1LengthStats) == "table" and profile.m1LengthStats or {}
+    profile.recentDodgeDirections = type(profile.recentDodgeDirections) == "table" and profile.recentDodgeDirections or {}
+    profile.recentSkillSlots = type(profile.recentSkillSlots) == "table" and profile.recentSkillSlots or {}
+    profile.actionStats = type(profile.actionStats) == "table" and profile.actionStats or {}
+    profile.defenseStats = type(profile.defenseStats) == "table" and profile.defenseStats or {}
+    profile.dodgeDirectionStats = type(profile.dodgeDirectionStats) == "table" and profile.dodgeDirectionStats or {
+        Left = {attempts = 0, successes = 0, failures = 0},
+        Right = {attempts = 0, successes = 0, failures = 0},
+        Back = {attempts = 0, successes = 0, failures = 0},
+    }
 
     local alpha = config.trackingProfileAlpha
     local function update(name, value)
@@ -1802,6 +1860,10 @@ function state.recordOpponentAttack(target, attackInfo, distance)
     signatureStats.lastSeen = now
 
     local animationKind = tostring(attackInfo and attackInfo.animationKind or "UNKNOWN")
+    signatureStats.animationKind = animationKind
+    signatureStats.animationId = tostring(attackInfo and attackInfo.animationId or "")
+    signatureStats.moveName = tostring(attackInfo and attackInfo.animationMoveName or attackInfo and attackInfo.animationName or "Unknown move")
+    signatureStats.style = tostring(attackInfo and attackInfo.animationStyle or "UNKNOWN")
     profile.attackKinds = type(profile.attackKinds) == "table" and profile.attackKinds or {}
     profile.attackKinds[animationKind] = (tonumber(profile.attackKinds[animationKind]) or 0) + 1
 
@@ -1861,6 +1923,43 @@ function state.recordOpponentAttack(target, attackInfo, distance)
     end
 end
 
+function state.getPredictedOpponentAttack(target)
+    local profile = state.opponentProfiles[state.getTargetProfileKey(target)]
+    local previousSignature = profile and profile.lastAttackSignature
+    local transitions = profile and profile.attackTransitions
+    local lastAttackAt = tonumber(profile and profile.lastAttackAt) or 0
+    local now = os.clock()
+    if not previousSignature or type(transitions) ~= "table" or now < lastAttackAt or now - lastAttackAt > 2.2 then
+        return nil, 0, nil, 0
+    end
+
+    local prefix = previousSignature .. "->"
+    local total = 0
+    local bestCount = 0
+    local bestSignature
+
+    for transitionKey, transition in pairs(transitions) do
+        if type(transitionKey) == "string" and type(transition) == "table"
+            and string.sub(transitionKey, 1, #prefix) == prefix then
+            local age = now - (tonumber(transition.lastSeen) or now)
+            local count = math.max(0, tonumber(transition.count) or 0) * math.exp(-math.max(age, 0) / 90)
+            total += count
+            if count > bestCount then
+                bestCount = count
+                bestSignature = string.sub(transitionKey, #prefix + 1)
+            end
+        end
+    end
+
+    if total < 2.5 or not bestSignature then
+        return nil, 0, nil, total
+    end
+
+    local confidence = bestCount / total
+    local signatureInfo = profile.attackSignatures and profile.attackSignatures[bestSignature]
+    return bestSignature, confidence, signatureInfo, total
+end
+
 function state.chooseOpponentStrategy(target, distance)
     local profile = state.opponentProfiles[state.getTargetProfileKey(target)]
     if not profile then
@@ -1874,6 +1973,21 @@ function state.chooseOpponentStrategy(target, distance)
     local strafing = tonumber(profile.strafing) or 0
     local attackFrequency = tonumber(profile.attackFrequency) or 0
     local preferredRange = tonumber(profile.preferredAttackRange) or distance
+    local predictedSignature, predictedConfidence, predictedInfo, transitionSamples = state.getPredictedOpponentAttack(target)
+    local predictedKind = string.upper(tostring(predictedInfo and predictedInfo.animationKind or "UNKNOWN"))
+    local dominantAttackShare = 0
+    local attackCount = tonumber(profile.attackCount) or 0
+
+    for _, signature in pairs(profile.attackSignatures or {}) do
+        dominantAttackShare = math.max(dominantAttackShare, (tonumber(signature.count) or 0) / math.max(attackCount, 1))
+    end
+
+    local attackSequence = profile.attackSequence or {}
+    local repeatedSequence = #attackSequence >= 4
+        and attackSequence[#attackSequence].signature == attackSequence[#attackSequence - 1].signature
+        and attackSequence[#attackSequence - 1].signature == attackSequence[#attackSequence - 2].signature
+    local predictableAttack = attackCount >= 4
+        and (dominantAttackShare >= 0.44 or repeatedSequence or (tonumber(profile.repeatAttackRate) or 0) >= 0.3)
 
     if blocking and distance <= config.skillDefaultMaxRanges[4] then
         return "GUARD_BREAK", "opponent frequently blocks"
@@ -1881,6 +1995,14 @@ function state.chooseOpponentStrategy(target, distance)
 
     if attacking and distance <= config.blockRange then
         return "DEFEND_AND_COUNTER", "incoming attack pattern detected"
+    end
+
+    if predictedSignature and transitionSamples >= 3 and predictedConfidence >= 0.64 then
+        if predictedKind == "M1" then
+            return "PREDICT_M1_CHAIN", string.format("next attack is %.0f%% likely from the learned sequence", predictedConfidence * 100)
+        elseif predictedKind ~= "UNKNOWN" then
+            return "PREDICT_SPECIAL", string.format("next move is %.0f%% likely from the learned sequence", predictedConfidence * 100)
+        end
     end
 
     if dodging and distance > 5 then
@@ -1895,8 +2017,8 @@ function state.chooseOpponentStrategy(target, distance)
         return "LEAD_STRAFER", "opponent frequently changes lateral direction"
     end
 
-    if (tonumber(profile.repeatAttackRate) or 0) >= 0.34 and attackFrequency >= 0.38 then
-        return "PUNISH_PATTERN", "opponent repeats a recognizable attack pattern"
+    if predictableAttack and attackFrequency >= 0.24 then
+        return "PUNISH_PATTERN", "opponent repeats a dominant attack or sequence"
     end
 
     if attackFrequency >= 0.48 and distance <= config.blockRange + 2 then
@@ -4062,7 +4184,7 @@ local function testWebhook()
     if not requestFunction then
         local message = "No executor request/http_request API is available. Direct Discord webhook delivery is unavailable in this executor build."
         state.webhookLastError = message
-        print("[Saitama v29.11.13] " .. message)
+        print("[Saitama v29.11.16] " .. message)
         return false, message
     end
 
@@ -4143,13 +4265,8 @@ local function evaluateThreat(target, distance)
         local sampledAt = tonumber(attackInfo.sampledAt) or now
         timeToImpact = math.max(0, timeToImpact - math.max(0, now - sampledAt))
         local opponentProfile = state.opponentProfiles[state.getTargetProfileKey(target)]
-        local globalLead = tonumber(state.defenseTiming.leadTime) or config.blockLeadDefault
-        local personalLead = tonumber(opponentProfile and opponentProfile.blockLeadTime) or globalLead
-        local learnedLead = math.clamp(
-            globalLead * 0.62 + personalLead * 0.38,
-            config.blockLeadMin,
-            config.blockLeadMax
-        )
+        local personalLead = tonumber(opponentProfile and opponentProfile.blockLeadTime) or config.blockLeadDefault
+        local learnedLead = math.clamp(personalLead, config.blockLeadMin, config.blockLeadMax)
 
         if timeToImpact > learnedLead + config.blockTimingSlack then
             return 0, string.format("attack is too early to block (%.2fs to impact)", timeToImpact)
@@ -4195,104 +4312,112 @@ local function getLabAttackTotals()
     return attempts, hits, damage
 end
 
-local function getCombatTrainingTotals()
-    local comboAttempts = 0
-    local comboHits = 0
-    local comboDamage = 0
-    local attackAttempts = 0
-    local attackHits = 0
-    local attackDamage = 0
-
-    for _, stats in pairs(state.comboStats) do
-        comboAttempts += tonumber(stats.attempts) or 0
-        comboHits += tonumber(stats.hits) or 0
-        comboDamage += tonumber(stats.damage) or 0
-    end
-
-    for _, stats in pairs(state.attackStats) do
-        attackAttempts += tonumber(stats.attempts) or 0
-        attackHits += tonumber(stats.hits) or 0
-        attackDamage += tonumber(stats.damage) or 0
-    end
-
-    return comboAttempts, comboHits, attackAttempts, attackHits, math.max(comboDamage, attackDamage)
-end
-
 updateFeedbackUI = function()
     local now = os.clock()
     if now - state.lastUIUpdate < config.uiUpdateInterval then return end
     state.lastUIUpdate = now
 
+    local palette = state.uiPalette
     if state.feedbackLabel then
         local action = state.lastFeedbackLabel or "No recent action"
         local blockState = state.blockLabel and tostring(state.blockLabel) or "GUARD READY"
-        state.feedbackLabel.Text = action .. "   ·   " .. blockState
+        state.feedbackLabel.Text = action .. "   /   " .. blockState
+    end
+
+    if state.decisionLabel then
+        state.decisionLabel.Text = state.lastDecision or "Waiting for a combat decision"
     end
 
     if state.statusLabel then
         state.statusLabel.Text = state.enabled and "ACTIVE" or "PAUSED"
-        state.statusLabel.BackgroundColor3 = state.enabled and Color3.fromRGB(48, 82, 60) or Color3.fromRGB(91, 67, 45)
-        state.statusLabel.TextColor3 = state.enabled and Color3.fromRGB(192, 230, 199) or Color3.fromRGB(239, 205, 158)
+        state.statusLabel.BackgroundColor3 = state.enabled and (palette and palette.green or Color3.fromRGB(34, 65, 55)) or (palette and palette.amber or Color3.fromRGB(75, 53, 35))
+        state.statusLabel.TextColor3 = state.enabled and (palette and palette.greenText or Color3.fromRGB(199, 235, 217)) or (palette and palette.accent or Color3.fromRGB(235, 143, 88))
+        if state.statusIndicator then
+            state.statusIndicator.BackgroundColor3 = state.enabled and (palette and palette.greenText or Color3.fromRGB(199, 235, 217)) or (palette and palette.accent or Color3.fromRGB(235, 143, 88))
+        end
     end
 
     if state.targetLabel then
         local targetName = state.target and state.target.Name or "No target"
         local distanceText = state.target and string.format("%.1f studs", state.distTo(state.target)) or "--"
-        state.targetLabel.Text = targetName .. "   ·   " .. distanceText .. "   ·   " .. tostring(state.combatMode or "IDLE")
+        local combatMode = string.lower(tostring(state.combatMode or "idle"))
+        combatMode = string.upper(string.sub(combatMode, 1, 1)) .. string.sub(combatMode, 2)
+        state.targetLabel.Text = targetName .. "   /   " .. distanceText .. "   /   " .. combatMode
+    end
+
+    if state.targetHealthBar then
+        local targetHumanoid = state.target and state.getHumanoid(state.target.Character)
+        local healthRatio = targetHumanoid and targetHumanoid.MaxHealth > 0
+            and math.clamp(targetHumanoid.Health / targetHumanoid.MaxHealth, 0, 1) or 0
+        state.targetHealthBar.Size = UDim2.new(healthRatio, 0, 1, 0)
+        state.targetHealthBar.BackgroundColor3 = healthRatio <= 0.25 and (palette and palette.accent or Color3.fromRGB(190, 105, 82))
+            or (palette and palette.greenText or Color3.fromRGB(190, 218, 192))
     end
 
     if state.sideDashButton then
-        state.sideDashButton.Text = config.allowSideDashes and "Side dash  ·  On" or "Side dash  ·  Off"
-        state.sideDashButton.BackgroundColor3 = config.allowSideDashes and Color3.fromRGB(43, 65, 54) or Color3.fromRGB(42, 47, 54)
+        state.sideDashButton.Text = "Side dash  ·  " .. (config.allowSideDashes and "ON" or "OFF")
+        state.sideDashButton.BackgroundColor3 = config.allowSideDashes and (palette and palette.accentSoft or Color3.fromRGB(66, 42, 31)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
+    end
+
+    if state.autoBlockButton then
+        state.autoBlockButton.Text = "Auto block  ·  " .. (config.autoBlock and "ON" or "OFF")
+        state.autoBlockButton.BackgroundColor3 = config.autoBlock and (palette and palette.green or Color3.fromRGB(34, 65, 55)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
+    end
+
+    if state.autoRunButton then
+        state.autoRunButton.Text = "Auto run  ·  " .. (config.autoRun and "ON" or "OFF")
+        state.autoRunButton.BackgroundColor3 = config.autoRun and (palette and palette.green or Color3.fromRGB(34, 65, 55)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
     end
 
     if state.labButton then
-        state.labButton.Text = state.comboLab.enabled and "Combo Lab  ·  On" or "Combo Lab  ·  Off"
-        state.labButton.BackgroundColor3 = state.comboLab.enabled and Color3.fromRGB(67, 58, 42) or Color3.fromRGB(42, 47, 54)
+        state.labButton.Text = "Combo Lab  ·  " .. (state.comboLab.enabled and "ON" or "OFF")
+        state.labButton.BackgroundColor3 = state.comboLab.enabled and (palette and palette.accentSoft or Color3.fromRGB(66, 42, 31)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
     end
 
     if state.githubSyncButton then
         local githubStatus = tostring(state.githubSyncStatus or "NOT SYNCED")
         if string.sub(githubStatus, 1, 6) == "SYNCED" then
-            state.githubSyncButton.Text = "GitHub  ·  Synced"
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(43, 65, 54)
+            state.githubSyncButton.Text = "GitHub  ·  synced"
+            state.githubSyncButton.BackgroundColor3 = palette and palette.green or Color3.fromRGB(34, 65, 55)
         elseif string.sub(githubStatus, 1, 7) == "PARTIAL" then
-            state.githubSyncButton.Text = "GitHub  ·  Partial"
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(78, 64, 42)
+            state.githubSyncButton.Text = "GitHub  ·  partial"
+            state.githubSyncButton.BackgroundColor3 = palette and palette.amber or Color3.fromRGB(75, 53, 35)
         elseif githubStatus == "SYNCING" then
-            state.githubSyncButton.Text = "GitHub  ·  Syncing"
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(43, 58, 79)
+            state.githubSyncButton.Text = "GitHub  ·  syncing"
+            state.githubSyncButton.BackgroundColor3 = palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44)
         elseif githubStatus == "TOKEN REQUIRED" or githubStatus == "NOT SYNCED"
             or githubStatus == "REPOSITORY ACCESS VERIFIED" or githubStatus == "TOKEN SAVED LOCALLY" then
-            state.githubSyncButton.Text = "GitHub  ·  Not synced"
-            state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(72, 57, 48)
+            state.githubSyncButton.Text = "GitHub  ·  not synced"
+            state.githubSyncButton.BackgroundColor3 = palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44)
         elseif string.find(githubStatus, "FAILED", 1, true)
             or string.find(githubStatus, "INVALID", 1, true)
             or string.find(githubStatus, "PERMISSION DENIED", 1, true)
             or string.find(githubStatus, "CONTENTS READ DENIED", 1, true)
             or string.find(githubStatus, "HTTP REQUEST API REQUIRED", 1, true) then
-            state.githubSyncButton.Text = "GitHub  ·  Failed"
+            state.githubSyncButton.Text = "GitHub  ·  failed"
             state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(82, 48, 48)
         else
-            state.githubSyncButton.Text = "GitHub  ·  Not synced"
+            state.githubSyncButton.Text = "GITHUB   /   NOT SYNCED"
             state.githubSyncButton.BackgroundColor3 = Color3.fromRGB(72, 57, 48)
         end
     end
 
     if state.webhookButton then
-        state.webhookButton.Text = config.webhookEnabled and "Discord  ·  On" or "Discord  ·  Off"
-        state.webhookButton.BackgroundColor3 = config.webhookEnabled and Color3.fromRGB(49, 59, 83) or Color3.fromRGB(42, 47, 54)
+        state.webhookButton.Text = config.webhookEnabled and "Discord  ·  ON" or "Discord  ·  OFF"
+        state.webhookButton.BackgroundColor3 = config.webhookEnabled and (palette and palette.green or Color3.fromRGB(34, 65, 55)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
     end
 
     if state.behaviorButton then
-        local learningText = state.behaviorLearningActive and state.behaviorLearningStatus or "Off"
-        state.behaviorButton.Text = "Learning  ·  " .. tostring(learningText)
-        state.behaviorButton.BackgroundColor3 = state.behaviorLearningActive and Color3.fromRGB(43, 65, 54) or Color3.fromRGB(42, 47, 54)
+        local learningText = state.behaviorLearningActive and state.behaviorLearningStatus or "OFF"
+        state.behaviorButton.Text = "Player data  ·  " .. string.upper(tostring(learningText))
+        state.behaviorButton.BackgroundColor3 = state.behaviorLearningActive and (palette and palette.green or Color3.fromRGB(34, 65, 55)) or (palette and palette.surfaceRaised or Color3.fromRGB(31, 37, 44))
     end
 
     if state.personalityButton then
         local styleText = config.personalityMode == "AUTO" and ("Auto / " .. config.combatPersonality) or config.combatPersonality
-        state.personalityButton.Text = "Style  ·  " .. styleText
+        styleText = string.lower(styleText)
+        styleText = string.upper(string.sub(styleText, 1, 1)) .. string.sub(styleText, 2)
+        state.personalityButton.Text = "Style  ·  " .. string.upper(styleText)
     end
 
     if state.aggressionButton then
@@ -4317,63 +4442,68 @@ updateFeedbackUI = function()
             local entry = ranked[index]
             table.insert(entries, string.format("%s  %d%%", entry.name, math.floor(entry.reward * 100 + 0.5)))
         end
-        state.leaderboardLabel.Text = #entries > 0 and ("Best lab combo  ·  " .. table.concat(entries, "   /   ")) or "No tested combos yet"
+        state.leaderboardLabel.Text = #entries > 0 and ("Top Lab route  ·  " .. table.concat(entries, "   /   ")) or "No tested combos yet"
     end
 
     if state.debugLabel then
         local threat = math.floor((state.threatConfidence or 0) * 100 + 0.5)
-        if now - state.lastTrainingTotalsUpdate >= 0.5 then
-            state.lastTrainingTotalsUpdate = now
-            local comboAttempts, comboHits, attackAttempts, attackHits, damageDealt = getCombatTrainingTotals()
-            state.combatTrainingTotals = {
-                comboAttempts = comboAttempts,
-                comboHits = comboHits,
-                attackAttempts = attackAttempts,
-                attackHits = attackHits,
-                damageDealt = damageDealt,
-            }
+        local playerComboAttempts = 0
+        local playerComboHits = 0
+        local playerActionAttempts = 0
+        local playerActionHits = 0
+        local playerActionDamage = 0
+        for _, combo in ipairs(state.learnedCombos) do
+            playerComboAttempts += tonumber(combo.playerAttempts) or 0
+            playerComboHits += tonumber(combo.playerHits) or 0
         end
-        local totals = state.combatTrainingTotals
-        local comboAttempts = totals.comboAttempts
-        local comboHits = totals.comboHits
-        local attackAttempts = totals.attackAttempts
-        local attackHits = totals.attackHits
-        local damageDealt = totals.damageDealt
-        local comboSuccessRate = comboHits / math.max(comboAttempts, 1) * 100
-        local attackHitRate = attackHits / math.max(attackAttempts, 1) * 100
+        for _, metric in pairs(state.playerAttackStats) do
+            playerActionAttempts += tonumber(metric.attempts) or 0
+            playerActionHits += tonumber(metric.hits) or 0
+            playerActionDamage += tonumber(metric.damage) or 0
+        end
+
+        local playerComboRate = playerComboHits / math.max(playerComboAttempts, 1) * 100
+        local attackHitRate = playerActionHits / math.max(playerActionAttempts, 1) * 100
         local damageTaken = state.lastLocalDamageAmount or 0
         local tracking = state.getTargetTracking(state.target)
-        local trackingText = tracking and string.format("%s %.0f%%", tracking.movement, tracking.confidence * 100) or "Track --"
-        local targetSpeed = tracking and tracking.horizontalSpeed or 0
-        local ownRoot = state.getRoot(localPlayer.Character)
-        local ownVelocity = ownRoot and ownRoot.AssemblyLinearVelocity or Vector3.zero
-        local ownSpeed = Vector3.new(ownVelocity.X, 0, ownVelocity.Z).Magnitude
+        local targetProfile = state.target and state.opponentProfiles[state.getTargetProfileKey(state.target)]
+        local opponentPattern = targetProfile and (tonumber(targetProfile.repeatAttackRate) or 0) or 0
+        local prediction, predictionConfidence = state.getPredictedOpponentAttack(state.target)
+        local predictionText = prediction and string.format("Read %.0f%%", predictionConfidence * 100) or "No read yet"
+
         state.debugLabel.Text = string.format(
-            "%s  ·  threat %d%%  ·  sprint %s  ·  side %s\n%s  ·  target %.1f / self %.1f speed\n%s  ·  %s  ·  %s\nTrials %d  ·  combos %d%%  ·  attacks %d%%\nEvasive %.0fs  ·  loss %s  ·  dealt %.0f  ·  taken %.0f",
-            state.movementIntent,
-            threat,
-            state.sprintHeld and "ON" or "OFF",
-            config.allowSideDashes and "ON" or "OFF",
-            trackingText,
-            targetSpeed,
-            ownSpeed,
-            state.combatState,
-            state.opponentStrategy,
-            state.getLocalCharacterStyle() or "UNKNOWN STYLE",
-            comboAttempts,
-            comboSuccessRate,
+            "PVP COMBO ATTEMPTS  %d  /  HIT  %.1f%%\nLAB RUNS (NPC)  %d  /  GENERATED  %d\nPVP ACTION HIT  %.1f%%  /  DAMAGE  %.0f\nSTYLE  %s  /  STRATEGY  %s\nMOVEMENT  %s  /  READ RATE  %.0f%%\nNEXT READ  %s  /  LAST LOSS  %s",
+            playerComboAttempts,
+            playerComboRate,
+            state.comboLab.attempts,
+            state.comboLab.generatedCount,
             attackHitRate,
-            math.max(0, state.evasiveReadyAt - os.clock()),
-            state.lossLearning.lastCause or "NONE",
-            damageDealt,
-            damageTaken
+            playerActionDamage,
+            state.getLocalCharacterStyle() or "UNKNOWN",
+            state.opponentStrategy,
+            tracking and tracking.movement or "UNKNOWN",
+            opponentPattern * 100,
+            predictionText,
+            state.lossLearning.lastCause or "NONE"
         )
+        if state.metricThreatValue then state.metricThreatValue.Text = string.format("%d%%", threat) end
+        if state.metricPlayerValue then state.metricPlayerValue.Text = string.format("%.0f%%", playerComboRate) end
+        if state.metricLabValue then state.metricLabValue.Text = tostring(state.comboLab.attempts) end
     end
 end
 
 local function setFeedbackTarget(label, comboName)
     state.lastFeedbackLabel = label
     state.lastFeedbackCombo = comboName
+    state.lastFeedbackScope = state.target and state.getTargetType(state.target) or "PLAYER"
+    if state.lastFeedbackScope == "NPC" and comboName and config.comboLabEnabled and state.comboLab.enabled then
+        for _, combo in ipairs(state.learnedCombos) do
+            if combo.name == comboName then
+                if combo.labCandidate then state.lastFeedbackScope = "LAB" end
+                break
+            end
+        end
+    end
     state.lastFeedbackAt = os.clock()
     state.lastFeedbackUsed = false
     updateFeedbackUI()
@@ -5159,15 +5289,73 @@ state.maintainCombatFootwork = function(target, distance, committed)
 
     local now = os.clock()
     local targetId = state.getTargetId(target)
-    if state.footworkTargetId ~= targetId then
+    local profile = state.opponentProfiles[state.getTargetProfileKey(target)]
+    local tracking = state.getTargetTracking(target)
+    local targetMovement = tracking and tracking.movement or "UNKNOWN"
+    local targetAttacking = state.targetAttacking == true
+    local targetVelocity = targetRoot.AssemblyLinearVelocity
+    local targetRight = targetRoot.CFrame.RightVector
+    local lateralSpeed = targetVelocity:Dot(targetRight)
+    local targetChanged = state.footworkTargetId ~= targetId
+    local movementChanged = state.footworkObservedMovement ~= targetMovement
+    local attackChanged = state.footworkObservedAttack ~= targetAttacking
+    local refreshPattern = targetChanged or movementChanged or attackChanged or now >= state.footworkSwitchAt
+
+    if targetChanged then
         state.footworkTargetId = targetId
-        local targetKey = tostring(targetId)
-        local directionSeed = string.byte(targetKey, 1) or 1
-        state.footworkDirection = directionSeed % 2 == 0 and 1 or -1
-        state.footworkSwitchAt = now + config.combatFootworkSwitchInterval
-    elseif now >= state.footworkSwitchAt then
-        state.footworkDirection = -state.footworkDirection
-        state.footworkSwitchAt = now + config.combatFootworkSwitchInterval
+        state.footworkDirection = math.random(0, 1) == 0 and -1 or 1
+    elseif now >= state.footworkSwitchAt or movementChanged or attackChanged then
+        if math.random() < 0.64 then
+            state.footworkDirection = -state.footworkDirection
+        elseif math.random() < 0.38 then
+            state.footworkDirection = math.random(0, 1) == 0 and -1 or 1
+        end
+        refreshPattern = true
+    end
+
+    if refreshPattern then
+        local attackFrequency = tonumber(profile and profile.attackFrequency) or 0
+        local blocking = tonumber(profile and profile.blocking) or 0
+        local strafing = tonumber(profile and profile.strafing) or 0
+        local retreating = tonumber(profile and profile.retreating) or 0
+        local radius = config.combatFootworkRadius
+        local roll = math.random()
+
+        if math.abs(lateralSpeed) >= 3.2 then
+            state.footworkDirection = lateralSpeed > 0 and -1 or 1
+        elseif (tonumber(profile and profile.rightStrafe) or 0) > 0.58 then
+            state.footworkDirection = -1
+        elseif (tonumber(profile and profile.leftStrafe) or 0) > 0.58 then
+            state.footworkDirection = 1
+        elseif math.random() < 0.42 then
+            state.footworkDirection = -state.footworkDirection
+        end
+
+        if targetAttacking then
+            state.footworkPattern = roll < 0.62 and "ATTACK SLIP" or "ANGLE CHANGE"
+            radius += 0.45
+        elseif blocking >= 0.48 then
+            state.footworkPattern = roll < 0.58 and "CLOSE FEINT" or "WIDE ORBIT"
+            radius += roll < 0.58 and -0.5 or 0.45
+        elseif attackFrequency >= 0.5 then
+            state.footworkPattern = roll < 0.62 and "BAIT" or "ANGLE CHANGE"
+            radius += roll < 0.62 and 0.55 or 0.15
+        elseif strafing >= 0.42 or targetMovement == "STRAFING LEFT" or targetMovement == "STRAFING RIGHT" then
+            state.footworkPattern = "INTERCEPT"
+            radius += 0.25
+        elseif retreating >= 0.42 then
+            state.footworkPattern = "PRESSURE"
+            radius -= 0.25
+        else
+            state.footworkPattern = roll < 0.28 and "CLOSE FEINT" or roll < 0.56 and "WIDE ORBIT" or roll < 0.80 and "ANGLE CHANGE" or "BAIT"
+            radius += roll < 0.28 and -0.3 or roll < 0.56 and 0.4 or roll < 0.80 and 0.1 or 0.5
+        end
+
+        state.footworkRadius = math.clamp(radius + math.random(-55, 55) / 100, 1.05, 3.55)
+        state.footworkAngle = config.combatFootworkAngle * math.random(52, 164) / 100
+        state.footworkSwitchAt = now + math.random(30, 106) / 100
+        state.footworkObservedMovement = targetMovement
+        state.footworkObservedAttack = targetAttacking
     end
 
     local predicted = state.getPredictedTargetPosition(target, 0.12, false) or targetRoot.Position
@@ -5180,12 +5368,23 @@ state.maintainCombatFootwork = function(target, distance, committed)
         offset = Vector3.new(0, 0, 1)
     end
 
-    local radius = committed and math.max(config.m1PreferredDistance, 0.9) or config.combatFootworkRadius
+    local radius = committed and math.max(config.m1PreferredDistance, 0.9) or state.footworkRadius
     local direction = offset.Unit
-    if distance > radius + 1 then
-        direction = direction
-    else
-        local angle = config.combatFootworkAngle * state.footworkDirection
+    if state.footworkPattern == "ATTACK SLIP" then
+        radius = math.max(radius, 2.35)
+    elseif state.footworkPattern == "INTERCEPT" then
+        radius = math.min(radius, 1.55)
+    elseif state.footworkPattern == "PRESSURE" then
+        radius = math.min(radius, 1.45)
+    end
+    if distance <= radius + 1 then
+        local angleScale = state.footworkPattern == "ANGLE CHANGE" and 1.35
+            or state.footworkPattern == "WIDE ORBIT" and 1.18
+            or state.footworkPattern == "INTERCEPT" and 0.48
+            or state.footworkPattern == "PRESSURE" and 0.62
+            or state.footworkPattern == "ATTACK SLIP" and 1.45
+            or 0.82
+        local angle = state.footworkAngle * angleScale * state.footworkDirection
         local cosine = math.cos(angle)
         local sine = math.sin(angle)
         direction = Vector3.new(
@@ -5362,7 +5561,7 @@ local function getOrCreateMetric(container, key)
     return stats
 end
 
-local function recordDefenseOutcome(action, success, reason, context)
+local function recordDefenseOutcome(action, success, reason, context, target)
     local stats = state.defenseStats[action]
     if not stats then
         stats = {attempts = 0, successes = 0, failures = 0, contexts = {}}
@@ -5391,6 +5590,29 @@ local function recordDefenseOutcome(action, success, reason, context)
         contextStats.successes += 1
     else
         contextStats.failures += 1
+    end
+
+    local profileKey = target and state.getTargetProfileKey(target)
+    local profile = profileKey and state.opponentProfiles[profileKey]
+    if profile then
+        profile.defenseStats = type(profile.defenseStats) == "table" and profile.defenseStats or {}
+        local targetStats = profile.defenseStats[action]
+        if type(targetStats) ~= "table" then
+            targetStats = {attempts = 0, successes = 0, failures = 0, contexts = {}}
+            profile.defenseStats[action] = targetStats
+        end
+        targetStats.attempts = (tonumber(targetStats.attempts) or 0) + 1
+        targetStats.successes = (tonumber(targetStats.successes) or 0) + (success and 1 or 0)
+        targetStats.failures = (tonumber(targetStats.failures) or 0) + (success and 0 or 1)
+        targetStats.contexts = type(targetStats.contexts) == "table" and targetStats.contexts or {}
+        local targetContext = targetStats.contexts[context or "UNKNOWN"]
+        if type(targetContext) ~= "table" then
+            targetContext = {attempts = 0, successes = 0, failures = 0}
+            targetStats.contexts[context or "UNKNOWN"] = targetContext
+        end
+        targetContext.attempts += 1
+        targetContext.successes += success and 1 or 0
+        targetContext.failures += success and 0 or 1
     end
 
     state.log(string.format("DEFENSE TRAINING | %s | %s | context=%s | reason=%s | rate=%.0f%%",
@@ -5464,12 +5686,13 @@ local function finishDefenseAttempt(attempt, success, reason)
         local profileKey = state.getTargetProfileKey(attempt.target)
         local opponentProfile = profileKey and state.opponentProfiles[profileKey]
         if opponentProfile then
-            local previousLead = tonumber(opponentProfile.blockLeadTime) or config.blockLeadDefault
-            opponentProfile.blockLeadTime = math.clamp(
-                previousLead * 0.78 + state.defenseTiming.leadTime * 0.22,
-                config.blockLeadMin,
-                config.blockLeadMax
-            )
+            local personalLead = tonumber(opponentProfile.blockLeadTime) or config.blockLeadDefault
+            if success and attempt.blockStateConfirmed then
+                personalLead -= 0.004
+            elseif not success then
+                personalLead += 0.018
+            end
+            opponentProfile.blockLeadTime = math.clamp(personalLead, config.blockLeadMin, config.blockLeadMax)
         end
     end
 
@@ -5481,9 +5704,33 @@ local function finishDefenseAttempt(attempt, success, reason)
         else
             directionStats.failures += 1
         end
+
+        state.updateOpponentProfile(attempt.target)
+        local profileKey = state.getTargetProfileKey(attempt.target)
+        local profile = profileKey and state.opponentProfiles[profileKey]
+        if profile then
+            profile.dodgeDirectionStats = type(profile.dodgeDirectionStats) == "table" and profile.dodgeDirectionStats or {}
+            local targetDirectionStats = profile.dodgeDirectionStats[attempt.dodgeDirection]
+            if type(targetDirectionStats) ~= "table" then
+                targetDirectionStats = {attempts = 0, successes = 0, failures = 0}
+                profile.dodgeDirectionStats[attempt.dodgeDirection] = targetDirectionStats
+            end
+            targetDirectionStats.attempts = (tonumber(targetDirectionStats.attempts) or 0) + 1
+            targetDirectionStats.successes = (tonumber(targetDirectionStats.successes) or 0) + (success and 1 or 0)
+            targetDirectionStats.failures = (tonumber(targetDirectionStats.failures) or 0) + (success and 0 or 1)
+            profile.recentDodgeDirections = type(profile.recentDodgeDirections) == "table" and profile.recentDodgeDirections or {}
+            table.insert(profile.recentDodgeDirections, {
+                direction = attempt.dodgeDirection,
+                success = success,
+                time = os.time(),
+            })
+            while #profile.recentDodgeDirections > 8 do
+                table.remove(profile.recentDodgeDirections, 1)
+            end
+        end
     end
 
-    recordDefenseOutcome(attempt.action, success, reason, attempt.context)
+    recordDefenseOutcome(attempt.action, success, reason, attempt.context, attempt.target)
 end
 
 local function seedRewardTotal(stats)
@@ -5540,21 +5787,10 @@ local function finalizeComboAttempt(comboAttempt)
     local partial = anyHit and misses > 0
     local hitRate = hits / math.max(attempted, 1)
 
-    local damageRatio
-    if startHealth and startHealth > 0 then
-        damageRatio = math.clamp(damage / startHealth, 0, 1)
-    end
-
-    local quality = hitRate
-    if damageRatio ~= nil then
-        quality = hitRate * 0.7 + damageRatio * 0.3
-    end
-
+    local targetHumanoid = state.getHumanoid(comboAttempt.target and comboAttempt.target.Character)
+    local targetMaxHealth = targetHumanoid and targetHumanoid.MaxHealth or startHealth or 1
+    local damageRatio = math.clamp(damage / math.max(targetMaxHealth, 1), 0, 1)
     local stunChainRate = math.clamp((tonumber(comboAttempt.maxStunChain) or 0) / math.max(attempted, 1), 0, 1)
-    if attempted > 1 then
-        quality = quality * 0.82 + stunChainRate * 0.18
-    end
-    quality = math.clamp(quality, 0, 1)
 
     local playerDamaged = comboAttempt.playerDamaged == true
     local damageAt = tonumber(state.lastLocalDamageAt) or 0
@@ -5569,13 +5805,157 @@ local function finalizeComboAttempt(comboAttempt)
         comboAttempt.playerDamaged = true
     end
 
-    if playerDamaged then
-        quality = 0
+    local localHumanoid = state.getHumanoid(localPlayer.Character)
+    local startPlayerHealth = tonumber(comboAttempt.startPlayerHealth)
+    local observedPlayerDamage = startPlayerHealth and localHumanoid
+        and math.max(0, startPlayerHealth - localHumanoid.Health) or 0
+    local playerDamageAmount = math.max(tonumber(comboAttempt.playerDamageAmount) or 0, observedPlayerDamage)
+    local playerHealthBasis = startPlayerHealth or localHumanoid and localHumanoid.MaxHealth or 1
+    local playerDamageRatio = math.clamp(playerDamageAmount / math.max(playerHealthBasis, 1), 0, 1)
+
+    local expectedActions = math.max(tonumber(comboAttempt.plannedAttackCount) or attempted, 1)
+    local completionRate = math.clamp(attempted / expectedActions, 0, 1)
+    local opponentBlocked = comboAttempt.opponentBlocked == true
+    local opponentDodged = comboAttempt.opponentDodged == true
+    local opponentRetaliated = comboAttempt.opponentRetaliated == true
+    local quality = hitRate * 0.42 + damageRatio * 0.28 + stunChainRate * 0.15 + completionRate * 0.15
+    local incompletePenalty = math.clamp((1 - completionRate) * 0.18, 0, 0.18)
+    local punishmentPenalty = math.clamp(playerDamageRatio * 2.0, 0, 0.65) + incompletePenalty
+    local readPenalty = 0
+    if opponentBlocked and (not cleanHit or completionRate < 0.95) then readPenalty += 0.10 end
+    if opponentDodged and (not cleanHit or completionRate < 0.95) then readPenalty += 0.10 end
+    if opponentRetaliated and not playerDamaged then readPenalty += 0.05 end
+    if playerDamaged and playerDamageAmount <= 0.1 then
+        punishmentPenalty = math.max(punishmentPenalty, 0.08)
     end
+    quality = math.clamp(quality - punishmentPenalty - readPenalty, 0, 1)
 
     local combo = comboAttempt.combo
+    local targetIsNPC = state.isNPCTarget(comboAttempt.target)
+    local targetIsLab = targetIsNPC and combo and combo.labCandidate and config.comboLabEnabled and state.comboLab.enabled
+    local opponentScopeKey = targetIsLab and "LAB" or targetIsNPC and "NPC" or "PLAYER"
     local context = comboAttempt.context or "UNKNOWN"
     local comboKey = comboAttempt.comboName or "Unknown Combo"
+    local opponentKey = state.getTargetProfileKey(comboAttempt.target)
+    local opponentProfile = opponentKey and state.opponentProfiles[opponentKey]
+    if opponentProfile then
+        if comboAttempt.combo == nil and comboAttempt.comboName == "Basic M1" then
+            opponentProfile.m1LengthStats = type(opponentProfile.m1LengthStats) == "table" and opponentProfile.m1LengthStats or {}
+            local m1Length = math.clamp(math.floor(tonumber(comboAttempt.plannedAttackCount) or 4), 1, 4)
+            local lengthKey = tostring(m1Length)
+            local lengthStats = opponentProfile.m1LengthStats[lengthKey]
+            if type(lengthStats) ~= "table" then
+                lengthStats = {attempts = 0, hits = 0, misses = 0, rewardTotal = 0, punished = 0, completionTotal = 0, contexts = {}}
+                opponentProfile.m1LengthStats[lengthKey] = lengthStats
+            end
+            lengthStats.attempts = (tonumber(lengthStats.attempts) or 0) + 1
+            lengthStats.hits = (tonumber(lengthStats.hits) or 0) + (anyHit and 1 or 0)
+            lengthStats.misses = (tonumber(lengthStats.misses) or 0) + (anyHit and 0 or 1)
+            lengthStats.rewardTotal = (tonumber(lengthStats.rewardTotal) or 0) + quality
+            lengthStats.punished = (tonumber(lengthStats.punished) or 0) + (playerDamaged and 1 or 0)
+            lengthStats.completionTotal = (tonumber(lengthStats.completionTotal) or 0) + completionRate
+            lengthStats.contexts = type(lengthStats.contexts) == "table" and lengthStats.contexts or {}
+            local lengthContext = lengthStats.contexts[context]
+            if type(lengthContext) ~= "table" then
+                lengthContext = {attempts = 0, hits = 0, rewardTotal = 0, punished = 0, completionTotal = 0}
+                lengthStats.contexts[context] = lengthContext
+            end
+            lengthContext.attempts = (tonumber(lengthContext.attempts) or 0) + 1
+            lengthContext.hits = (tonumber(lengthContext.hits) or 0) + (anyHit and 1 or 0)
+            lengthContext.rewardTotal = (tonumber(lengthContext.rewardTotal) or 0) + quality
+            lengthContext.punished = (tonumber(lengthContext.punished) or 0) + (playerDamaged and 1 or 0)
+            lengthContext.completionTotal = (tonumber(lengthContext.completionTotal) or 0) + completionRate
+            lengthContext.averageReward = lengthContext.rewardTotal / math.max(lengthContext.attempts, 1)
+            lengthStats.averageReward = lengthStats.rewardTotal / math.max(lengthStats.attempts, 1)
+        end
+
+        opponentProfile.comboOutcomes = type(opponentProfile.comboOutcomes) == "table" and opponentProfile.comboOutcomes or {}
+        local outcome = opponentProfile.comboOutcomes[comboKey]
+        if not outcome then
+            outcome = {attempts = 0, hits = 0, misses = 0, rewardTotal = 0, damage = 0, playerDamage = 0, punished = 0, contexts = {}}
+            opponentProfile.comboOutcomes[comboKey] = outcome
+        end
+        outcome.attempts = (tonumber(outcome.attempts) or 0) + 1
+        outcome.hits = (tonumber(outcome.hits) or 0) + (anyHit and 1 or 0)
+        outcome.misses = (tonumber(outcome.misses) or 0) + (anyHit and 0 or 1)
+        outcome.rewardTotal = (tonumber(outcome.rewardTotal) or 0) + quality
+        outcome.damage = (tonumber(outcome.damage) or 0) + damage
+        outcome.playerDamage = (tonumber(outcome.playerDamage) or 0) + playerDamageAmount
+        outcome.punished = (tonumber(outcome.punished) or 0) + (playerDamaged and 1 or 0)
+        outcome.blocked = (tonumber(outcome.blocked) or 0) + (opponentBlocked and 1 or 0)
+        outcome.dodged = (tonumber(outcome.dodged) or 0) + (opponentDodged and 1 or 0)
+        outcome.retaliated = (tonumber(outcome.retaliated) or 0) + (opponentRetaliated and 1 or 0)
+        outcome.contexts = type(outcome.contexts) == "table" and outcome.contexts or {}
+        local contextOutcome = outcome.contexts[context]
+        if type(contextOutcome) ~= "table" then
+            contextOutcome = {attempts = 0, hits = 0, rewardTotal = 0, damage = 0, playerDamage = 0, punished = 0}
+            outcome.contexts[context] = contextOutcome
+        end
+        contextOutcome.attempts = (tonumber(contextOutcome.attempts) or 0) + 1
+        contextOutcome.hits = (tonumber(contextOutcome.hits) or 0) + (anyHit and 1 or 0)
+        contextOutcome.rewardTotal = (tonumber(contextOutcome.rewardTotal) or 0) + quality
+        contextOutcome.damage = (tonumber(contextOutcome.damage) or 0) + damage
+        contextOutcome.playerDamage = (tonumber(contextOutcome.playerDamage) or 0) + playerDamageAmount
+        contextOutcome.punished = (tonumber(contextOutcome.punished) or 0) + (playerDamaged and 1 or 0)
+        contextOutcome.blocked = (tonumber(contextOutcome.blocked) or 0) + (opponentBlocked and 1 or 0)
+        contextOutcome.dodged = (tonumber(contextOutcome.dodged) or 0) + (opponentDodged and 1 or 0)
+        contextOutcome.retaliated = (tonumber(contextOutcome.retaliated) or 0) + (opponentRetaliated and 1 or 0)
+        contextOutcome.averageReward = contextOutcome.rewardTotal / math.max(contextOutcome.attempts, 1)
+
+        outcome.scopes = type(outcome.scopes) == "table" and outcome.scopes or {}
+        local scopedOutcome = outcome.scopes[opponentScopeKey]
+        if type(scopedOutcome) ~= "table" then
+            scopedOutcome = {attempts = 0, hits = 0, misses = 0, rewardTotal = 0, damage = 0, playerDamage = 0, punished = 0, contexts = {}}
+            outcome.scopes[opponentScopeKey] = scopedOutcome
+        end
+        scopedOutcome.attempts = (tonumber(scopedOutcome.attempts) or 0) + 1
+        scopedOutcome.hits = (tonumber(scopedOutcome.hits) or 0) + (anyHit and 1 or 0)
+        scopedOutcome.misses = (tonumber(scopedOutcome.misses) or 0) + (anyHit and 0 or 1)
+        scopedOutcome.rewardTotal = (tonumber(scopedOutcome.rewardTotal) or 0) + quality
+        scopedOutcome.damage = (tonumber(scopedOutcome.damage) or 0) + damage
+        scopedOutcome.playerDamage = (tonumber(scopedOutcome.playerDamage) or 0) + playerDamageAmount
+        scopedOutcome.punished = (tonumber(scopedOutcome.punished) or 0) + (playerDamaged and 1 or 0)
+        scopedOutcome.blocked = (tonumber(scopedOutcome.blocked) or 0) + (opponentBlocked and 1 or 0)
+        scopedOutcome.dodged = (tonumber(scopedOutcome.dodged) or 0) + (opponentDodged and 1 or 0)
+        scopedOutcome.retaliated = (tonumber(scopedOutcome.retaliated) or 0) + (opponentRetaliated and 1 or 0)
+        scopedOutcome.contexts = type(scopedOutcome.contexts) == "table" and scopedOutcome.contexts or {}
+        local scopedContext = scopedOutcome.contexts[context]
+        if type(scopedContext) ~= "table" then
+            scopedContext = {attempts = 0, hits = 0, rewardTotal = 0, damage = 0, playerDamage = 0, punished = 0}
+            scopedOutcome.contexts[context] = scopedContext
+        end
+        scopedContext.attempts = (tonumber(scopedContext.attempts) or 0) + 1
+        scopedContext.hits = (tonumber(scopedContext.hits) or 0) + (anyHit and 1 or 0)
+        scopedContext.rewardTotal = (tonumber(scopedContext.rewardTotal) or 0) + quality
+        scopedContext.damage = (tonumber(scopedContext.damage) or 0) + damage
+        scopedContext.playerDamage = (tonumber(scopedContext.playerDamage) or 0) + playerDamageAmount
+        scopedContext.punished = (tonumber(scopedContext.punished) or 0) + (playerDamaged and 1 or 0)
+        scopedContext.blocked = (tonumber(scopedContext.blocked) or 0) + (opponentBlocked and 1 or 0)
+        scopedContext.dodged = (tonumber(scopedContext.dodged) or 0) + (opponentDodged and 1 or 0)
+        scopedContext.retaliated = (tonumber(scopedContext.retaliated) or 0) + (opponentRetaliated and 1 or 0)
+        scopedContext.averageReward = scopedContext.rewardTotal / math.max(scopedContext.attempts, 1)
+        scopedOutcome.averageReward = scopedOutcome.rewardTotal / math.max(scopedOutcome.attempts, 1)
+
+        outcome.lastResultAt = os.clock()
+        outcome.averageReward = outcome.rewardTotal / math.max(outcome.attempts, 1)
+        opponentProfile.recentComboResults = type(opponentProfile.recentComboResults) == "table" and opponentProfile.recentComboResults or {}
+        table.insert(opponentProfile.recentComboResults, {
+            name = comboKey,
+            reward = quality,
+            context = context,
+            scope = opponentScopeKey,
+            punished = playerDamaged == true,
+            blocked = opponentBlocked,
+            dodged = opponentDodged,
+            retaliated = opponentRetaliated,
+            time = os.time(),
+        })
+        while #opponentProfile.recentComboResults > 48 do
+            table.remove(opponentProfile.recentComboResults, 1)
+        end
+        opponentProfile.lastComboResult = comboKey
+        opponentProfile.lastComboResultAt = outcome.lastResultAt
+    end
     local overallStats = state.comboStats[comboKey]
 
     if not overallStats then
@@ -5610,11 +5990,31 @@ local function finalizeComboAttempt(comboAttempt)
     overallContext.averageReward = overallContext.rewardTotal / math.max(overallContext.attempts, 1)
 
     if combo then
+        local recentOutcome = {reward = quality, context = context}
+        local recentOutcomeKey = targetIsLab and "labRecentOutcomes"
+            or targetIsNPC and "npcRecentOutcomes"
+            or "playerRecentOutcomes"
+        combo[recentOutcomeKey] = type(combo[recentOutcomeKey]) == "table" and combo[recentOutcomeKey] or {}
+        table.insert(combo[recentOutcomeKey], recentOutcome)
+        while #combo[recentOutcomeKey] > 24 do
+            table.remove(combo[recentOutcomeKey], 1)
+        end
+
         local chainSamples = (tonumber(combo.stunChainSamples) or 0) + 1
         local previousChainRate = tonumber(combo.averageStunChain) or 0
         combo.stunChainSamples = chainSamples
         combo.averageStunChain = previousChainRate + (stunChainRate - previousChainRate) / chainSamples
         combo.bestStunChain = math.max(tonumber(combo.bestStunChain) or 0, stunChainRate)
+        local chainSamplesKey = targetIsLab and "labStunChainSamples"
+            or targetIsNPC and "npcStunChainSamples"
+            or "playerStunChainSamples"
+        local chainAverageKey = targetIsLab and "labAverageStunChain"
+            or targetIsNPC and "npcAverageStunChain"
+            or "playerAverageStunChain"
+        local scopedChainSamples = (tonumber(combo[chainSamplesKey]) or 0) + 1
+        local scopedChainAverage = tonumber(combo[chainAverageKey]) or 0
+        combo[chainSamplesKey] = scopedChainSamples
+        combo[chainAverageKey] = scopedChainAverage + (stunChainRate - scopedChainAverage) / scopedChainSamples
 
         local comboRewardTotal = seedRewardTotal(combo)
         local labRewardTotal = seedRewardTotal({
@@ -5650,11 +6050,12 @@ local function finalizeComboAttempt(comboAttempt)
         stats.playerDamagePenalties = (tonumber(stats.playerDamagePenalties) or 0) + (playerDamaged and 1 or 0)
         stats.rewardTotal = contextRewardTotal + quality
         stats.averageReward = stats.rewardTotal / math.max(stats.attempts, 1)
-        if playerDamaged then
-            combo.score = (tonumber(combo.score) or 0) - config.playerDamagePenalty
-        else
-            combo.score = (tonumber(combo.score) or 0) + (quality - 0.5) * 2
-        end
+        local scoreKey = targetIsLab and "labScore" or targetIsNPC and "npcScore" or "playerScore"
+        local scoreChange = playerDamaged
+            and -math.clamp(1.0 + playerDamageRatio * 12, 1.0, config.playerDamagePenalty)
+            or (quality - 0.5) * 2
+        combo[scoreKey] = (tonumber(combo[scoreKey]) or 0) + scoreChange
+        combo.score = (tonumber(combo.score) or 0) + scoreChange
 
         local bucket = state.getRangeBucket(comboAttempt.startDistance or math.huge)
         combo.rangeStats = type(combo.rangeStats) == "table" and combo.rangeStats or {}
@@ -5671,7 +6072,8 @@ local function finalizeComboAttempt(comboAttempt)
         rangeStats.rewardTotal = rangeRewardTotal + quality
         rangeStats.averageReward = rangeStats.rewardTotal / math.max(rangeStats.attempts, 1)
 
-        if state.isNPCTarget(comboAttempt.target) then
+        local isNPCTarget = targetIsNPC
+        if isNPCTarget and not targetIsLab then
             local previousAttempts = tonumber(combo.npcAttempts) or 0
             local previousHits = tonumber(combo.npcHits) or 0
             combo.npcAttempts = previousAttempts + 1
@@ -5697,9 +6099,45 @@ local function finalizeComboAttempt(comboAttempt)
             npcContext.partial = (tonumber(npcContext.partial) or 0) + (partial and 1 or 0)
             npcContext.damage += damage
             npcContext.averageReward = npcContext.rewardTotal / math.max(npcContext.attempts, 1)
+        elseif not isNPCTarget then
+            combo.playerAttempts = (tonumber(combo.playerAttempts) or 0) + 1
+            combo.playerHits = (tonumber(combo.playerHits) or 0) + (anyHit and 1 or 0)
+            combo.playerDamage = (tonumber(combo.playerDamage) or 0) + damage
+            combo.playerRewardTotal = (tonumber(combo.playerRewardTotal) or 0) + quality
+            combo.playerAverageReward = combo.playerRewardTotal / math.max(combo.playerAttempts, 1)
+            combo.playerContextStats = type(combo.playerContextStats) == "table" and combo.playerContextStats or {}
+            local playerContext = combo.playerContextStats[context]
+            if not playerContext then
+                playerContext = {attempts = 0, hits = 0, misses = 0, partial = 0, damage = 0, rewardTotal = 0}
+                combo.playerContextStats[context] = playerContext
+            end
+            local playerContextRewardTotal = seedRewardTotal(playerContext)
+            playerContext.attempts += 1
+            playerContext.hits += anyHit and 1 or 0
+            playerContext.misses += anyHit and 0 or 1
+            playerContext.partial += partial and 1 or 0
+            playerContext.damage += damage
+            playerContext.rewardTotal = playerContextRewardTotal + quality
+            playerContext.averageReward = playerContext.rewardTotal / math.max(playerContext.attempts, 1)
         end
 
-        if combo.labCandidate and config.comboLabEnabled and state.comboLab.enabled and state.isNPCTarget(comboAttempt.target) then
+        local targetRangeKey = targetIsLab and "labRangeStats"
+            or isNPCTarget and "npcRangeStats"
+            or "playerRangeStats"
+        combo[targetRangeKey] = type(combo[targetRangeKey]) == "table" and combo[targetRangeKey] or {}
+        local targetRange = combo[targetRangeKey][bucket]
+        if not targetRange then
+            targetRange = {attempts = 0, hits = 0, damage = 0, rewardTotal = 0}
+            combo[targetRangeKey][bucket] = targetRange
+        end
+        local targetRangeRewardTotal = seedRewardTotal(targetRange)
+        targetRange.attempts += 1
+        targetRange.hits += anyHit and 1 or 0
+        targetRange.damage += damage
+        targetRange.rewardTotal = targetRangeRewardTotal + quality
+        targetRange.averageReward = targetRange.rewardTotal / math.max(targetRange.attempts, 1)
+
+        if targetIsLab then
             local previousLabAttempts = tonumber(combo.labAttempts) or 0
             combo.labAttempts = previousLabAttempts + 1
             combo.labHits = (tonumber(combo.labHits) or 0) + (anyHit and 1 or 0)
@@ -5708,10 +6146,7 @@ local function finalizeComboAttempt(comboAttempt)
             combo.labRewardTotal = labRewardTotal + quality
             combo.labAverageReward = combo.labRewardTotal / math.max(combo.labAttempts, 1)
             if playerDamaged then
-                combo.labScore = (tonumber(combo.labScore) or 0) - config.playerDamagePenalty
                 state.comboLab.playerDamagePenalties = (tonumber(state.comboLab.playerDamagePenalties) or 0) + 1
-            else
-                combo.labScore = (tonumber(combo.labScore) or 0) + (quality - 0.5) * 2
             end
 
             combo.labContextStats = type(combo.labContextStats) == "table" and combo.labContextStats or {}
@@ -5729,24 +6164,11 @@ local function finalizeComboAttempt(comboAttempt)
             labContext.rewardTotal = labContextReward + quality
             labContext.averageReward = labContext.rewardTotal / math.max(labContext.attempts, 1)
 
-            combo.labRangeStats = type(combo.labRangeStats) == "table" and combo.labRangeStats or {}
-            local labRange = combo.labRangeStats[state.getRangeBucket(comboAttempt.startDistance or math.huge)]
-            if not labRange then
-                labRange = {attempts = 0, hits = 0, damage = 0, rewardTotal = 0}
-                combo.labRangeStats[state.getRangeBucket(comboAttempt.startDistance or math.huge)] = labRange
-            end
-            local labRangeReward = seedRewardTotal(labRange)
-            labRange.attempts += 1
-            labRange.hits += anyHit and 1 or 0
-            labRange.damage += damage
-            labRange.rewardTotal = labRangeReward + quality
-            labRange.averageReward = labRange.rewardTotal / math.max(labRange.attempts, 1)
-
             local previousLabTotal = seedRewardTotal(state.comboLab)
             state.comboLab.attempts += 1
             state.comboLab.hits += anyHit and 1 or 0
             state.comboLab.rewardTotal = previousLabTotal + quality
-            local resultLabel = playerDamaged and "PLAYER HIT -5 / NO REWARD"
+            local resultLabel = playerDamaged and "PUNISHED"
                 or cleanHit and "CLEAN"
                 or partial and "PARTIAL"
                 or "MISS"
@@ -5754,14 +6176,15 @@ local function finalizeComboAttempt(comboAttempt)
             state.log("COMBO LAB RESULT | " .. state.comboLab.lastResult)
         end
 
-        state.log(string.format("COMBO TRAINING | %s | %s | context=%s | actionHitRate=%.0f%% | reward=%.2f | attempts=%d | damage=%.1f",
+        state.log(string.format("COMBO TRAINING | %s | %s | context=%s | actionHitRate=%.0f%% | reward=%.2f | attempts=%d | damage=%.1f | taken=%.1f",
             combo.name,
-            playerDamaged and "PLAYER HIT -5 / NO REWARD" or cleanHit and "CLEAN" or partial and "PARTIAL" or "MISS",
+            playerDamaged and "PUNISHED" or cleanHit and "CLEAN" or partial and "PARTIAL" or "MISS",
             context,
             hitRate * 100,
             quality,
             combo.attempts,
-            combo.damage
+            combo.damage,
+            playerDamageAmount
         ))
 
         if combo.labCandidate then
@@ -5914,6 +6337,101 @@ local function updateAttackLearning(attempt, hit, damage, reason)
     contextStats.misses += hit and 0 or 1
     contextStats.damage += tonumber(damage) or 0
 
+    local scopedAttackStats
+    if state.isNPCTarget(attempt.target) then
+        if attempt.combo and attempt.combo.labCandidate and config.comboLabEnabled and state.comboLab.enabled then
+            scopedAttackStats = state.labAttackStats
+        else
+            scopedAttackStats = state.npcAttackStats
+        end
+    else
+        scopedAttackStats = state.playerAttackStats
+    end
+
+    local scopedMetric = getOrCreateMetric(scopedAttackStats, attempt.actionKey or attempt.action or "UNKNOWN")
+    scopedMetric.attempts += 1
+    scopedMetric.hits += hit and 1 or 0
+    scopedMetric.misses += hit and 0 or 1
+    scopedMetric.damage += tonumber(damage) or 0
+    recordVictimStateMetrics(scopedMetric, attempt, hit, damage)
+    scopedMetric.contexts = type(scopedMetric.contexts) == "table" and scopedMetric.contexts or {}
+
+    local scopedContext = scopedMetric.contexts[attempt.context or "UNKNOWN"]
+    if not scopedContext then
+        scopedContext = {attempts = 0, hits = 0, misses = 0, damage = 0}
+        scopedMetric.contexts[attempt.context or "UNKNOWN"] = scopedContext
+    end
+
+    scopedContext.attempts += 1
+    scopedContext.hits += hit and 1 or 0
+    scopedContext.misses += hit and 0 or 1
+    scopedContext.damage += tonumber(damage) or 0
+
+    state.updateOpponentProfile(attempt.target)
+    local opponentProfileKey = state.getTargetProfileKey(attempt.target)
+    local opponentProfile = opponentProfileKey and state.opponentProfiles[opponentProfileKey]
+    if opponentProfile then
+        opponentProfile.actionStats = type(opponentProfile.actionStats) == "table" and opponentProfile.actionStats or {}
+        local opponentMetric = getOrCreateMetric(opponentProfile.actionStats, attempt.actionKey or attempt.action or "UNKNOWN")
+        opponentMetric.attempts += 1
+        opponentMetric.hits += hit and 1 or 0
+        opponentMetric.misses += hit and 0 or 1
+        opponentMetric.damage += tonumber(damage) or 0
+        recordVictimStateMetrics(opponentMetric, attempt, hit, damage)
+        opponentMetric.contexts = type(opponentMetric.contexts) == "table" and opponentMetric.contexts or {}
+        local opponentContext = opponentMetric.contexts[attempt.context or "UNKNOWN"]
+        if not opponentContext then
+            opponentContext = {attempts = 0, hits = 0, misses = 0, damage = 0}
+            opponentMetric.contexts[attempt.context or "UNKNOWN"] = opponentContext
+        end
+        opponentContext.attempts += 1
+        opponentContext.hits += hit and 1 or 0
+        opponentContext.misses += hit and 0 or 1
+        opponentContext.damage += tonumber(damage) or 0
+
+        if attempt.timingEligible ~= false then
+            local personalContextScale = tonumber(opponentContext.timingScale) or 1
+            local personalActionScale = tonumber(opponentMetric.timingScale) or 1
+            if hit then
+                personalContextScale += (1 - personalContextScale) * 0.06
+                personalActionScale += (1 - personalActionScale) * 0.08
+                opponentMetric.timingGood = (tonumber(opponentMetric.timingGood) or 0) + 1
+            elseif attempt.context == "RETREATING" or attempt.context == "STRAFING" or attempt.context == "APPROACHING" then
+                personalContextScale -= config.adaptiveTimingStep * 0.65
+                personalActionScale -= config.adaptiveTimingStep
+                opponentMetric.timingBad = (tonumber(opponentMetric.timingBad) or 0) + 1
+            else
+                personalContextScale += config.adaptiveTimingStep * 0.65
+                personalActionScale += config.adaptiveTimingStep
+                opponentMetric.timingBad = (tonumber(opponentMetric.timingBad) or 0) + 1
+            end
+            opponentContext.timingScale = math.clamp(personalContextScale, config.adaptiveTimingMin, config.adaptiveTimingMax)
+            opponentMetric.timingScale = math.clamp(personalActionScale, config.adaptiveTimingMin, config.adaptiveTimingMax)
+        end
+    end
+
+    if attempt.timingEligible ~= false then
+        local scopedContextScale = tonumber(scopedContext.timingScale) or 1
+        if hit then
+            scopedContextScale += (1 - scopedContextScale) * 0.06
+        elseif attempt.context == "RETREATING" or attempt.context == "STRAFING" or attempt.context == "APPROACHING" then
+            scopedContextScale -= config.adaptiveTimingStep * 0.65
+        else
+            scopedContextScale += config.adaptiveTimingStep * 0.65
+        end
+        scopedContext.timingScale = math.clamp(scopedContextScale, config.adaptiveTimingMin, config.adaptiveTimingMax)
+
+        local scopedTimingScale = tonumber(scopedMetric.timingScale) or 1
+        if hit then
+            scopedTimingScale += (1 - scopedTimingScale) * 0.08
+        elseif attempt.context == "RETREATING" or attempt.context == "STRAFING" or attempt.context == "APPROACHING" then
+            scopedTimingScale -= config.adaptiveTimingStep
+        else
+            scopedTimingScale += config.adaptiveTimingStep
+        end
+        scopedMetric.timingScale = math.clamp(scopedTimingScale, config.adaptiveTimingMin, config.adaptiveTimingMax)
+    end
+
     if attempt.timingEligible ~= false and (attempt.actionKey == "M1" or attempt.actionKey == "UPPERCUT" or attempt.actionKey == "DOWNSLAM"
         or tostring(attempt.actionKey):match("^SKILL_")) then
         local contextTimingScale = tonumber(contextStats.timingScale) or 1
@@ -6001,8 +6519,9 @@ local function updateAttackLearning(attempt, hit, damage, reason)
             attempt.combo.timingSamples = (tonumber(attempt.combo.timingSamples) or 0) + 1
         end
 
-        if state.isNPCTarget(attempt.target) then
-            local metricContainer
+        local targetIsNPC = state.isNPCTarget(attempt.target)
+        local metricContainer
+        if targetIsNPC then
             if attempt.combo.labCandidate and config.comboLabEnabled and state.comboLab.enabled then
                 attempt.combo.labActionStats = type(attempt.combo.labActionStats) == "table" and attempt.combo.labActionStats or {}
                 metricContainer = attempt.combo.labActionStats
@@ -6010,41 +6529,54 @@ local function updateAttackLearning(attempt, hit, damage, reason)
                 attempt.combo.npcActionStats = type(attempt.combo.npcActionStats) == "table" and attempt.combo.npcActionStats or {}
                 metricContainer = attempt.combo.npcActionStats
             end
+        else
+            attempt.combo.playerActionStats = type(attempt.combo.playerActionStats) == "table" and attempt.combo.playerActionStats or {}
+            metricContainer = attempt.combo.playerActionStats
+        end
 
-            local npcMetric = getOrCreateMetric(metricContainer, attempt.actionKey or attempt.action or "UNKNOWN")
-            npcMetric.attempts += 1
-            npcMetric.hits += hit and 1 or 0
-            npcMetric.misses += hit and 0 or 1
-            npcMetric.damage += tonumber(damage) or 0
-            recordVictimStateMetrics(npcMetric, attempt, hit, damage)
-            npcMetric.contexts = type(npcMetric.contexts) == "table" and npcMetric.contexts or {}
+        local targetMetric = getOrCreateMetric(metricContainer, attempt.actionKey or attempt.action or "UNKNOWN")
+        targetMetric.attempts += 1
+        targetMetric.hits += hit and 1 or 0
+        targetMetric.misses += hit and 0 or 1
+        targetMetric.damage += tonumber(damage) or 0
+        recordVictimStateMetrics(targetMetric, attempt, hit, damage)
+        targetMetric.contexts = type(targetMetric.contexts) == "table" and targetMetric.contexts or {}
 
-            local npcContext = npcMetric.contexts[attempt.context or "UNKNOWN"]
-            if not npcContext then
-                npcContext = {attempts = 0, hits = 0, misses = 0, damage = 0}
-                npcMetric.contexts[attempt.context or "UNKNOWN"] = npcContext
+        local targetContext = targetMetric.contexts[attempt.context or "UNKNOWN"]
+        if not targetContext then
+            targetContext = {attempts = 0, hits = 0, misses = 0, damage = 0}
+            targetMetric.contexts[attempt.context or "UNKNOWN"] = targetContext
+        end
+        targetContext.attempts += 1
+        targetContext.hits += hit and 1 or 0
+        targetContext.misses += hit and 0 or 1
+        targetContext.damage += tonumber(damage) or 0
+
+        if attempt.timingEligible ~= false then
+            local contextTimingScale = tonumber(targetContext.timingScale) or 1
+            if hit then
+                contextTimingScale += (1 - contextTimingScale) * 0.06
+            elseif attempt.context == "RETREATING" or attempt.context == "STRAFING" or attempt.context == "APPROACHING" then
+                contextTimingScale -= config.adaptiveTimingStep * 0.65
+            else
+                contextTimingScale += config.adaptiveTimingStep * 0.65
             end
-            npcContext.attempts += 1
-            npcContext.hits += hit and 1 or 0
-            npcContext.misses += hit and 0 or 1
-            npcContext.damage += tonumber(damage) or 0
+            targetContext.timingScale = math.clamp(contextTimingScale, config.adaptiveTimingMin, config.adaptiveTimingMax)
 
-            if attempt.timingEligible ~= false then
-                local npcTimingScale = tonumber(npcMetric.timingScale) or 1
-                if hit then
-                    npcTimingScale += (1 - npcTimingScale) * 0.08
-                elseif attempt.context == "RETREATING" or attempt.context == "STRAFING" or attempt.context == "APPROACHING" then
-                    npcTimingScale -= config.adaptiveTimingStep
-                else
-                    npcTimingScale += config.adaptiveTimingStep
-                end
-                npcMetric.timingScale = math.clamp(npcTimingScale, config.adaptiveTimingMin, config.adaptiveTimingMax)
+            local actionTimingScale = tonumber(targetMetric.timingScale) or 1
+            if hit then
+                actionTimingScale += (1 - actionTimingScale) * 0.08
+            elseif attempt.context == "RETREATING" or attempt.context == "STRAFING" or attempt.context == "APPROACHING" then
+                actionTimingScale -= config.adaptiveTimingStep
+            else
+                actionTimingScale += config.adaptiveTimingStep
             end
+            targetMetric.timingScale = math.clamp(actionTimingScale, config.adaptiveTimingMin, config.adaptiveTimingMax)
         end
     end
 
     if attempt.counterOpportunity then
-        recordDefenseOutcome("COUNTER", hit, hit and "attack hit during recovery window" or "counter attempt missed", attempt.context)
+        recordDefenseOutcome("COUNTER", hit, hit and "attack hit during recovery window" or "counter attempt missed", attempt.context, attempt.target)
     end
 
     state.log(string.format("ATTACK TRAINING | move=%s | result=%s | victim=%s | range=%s | hitRate=%.0f%% | damage=%.1f | reason=%s",
@@ -6668,6 +7200,10 @@ local function applyFeedback(good)
         if combo then
             combo.good = (tonumber(combo.good) or 0) + 1
             combo.score = (tonumber(combo.score) or 0) + 1
+            local scoreKey = state.lastFeedbackScope == "LAB" and "labScore"
+                or state.lastFeedbackScope == "NPC" and "npcScore"
+                or "playerScore"
+            combo[scoreKey] = (tonumber(combo[scoreKey]) or 0) + 1
         end
     else
         state.feedbackStats.bad += 1
@@ -6675,6 +7211,10 @@ local function applyFeedback(good)
         if combo then
             combo.bad = (tonumber(combo.bad) or 0) + 1
             combo.score = (tonumber(combo.score) or 0) - 1
+            local scoreKey = state.lastFeedbackScope == "LAB" and "labScore"
+                or state.lastFeedbackScope == "NPC" and "npcScore"
+                or "playerScore"
+            combo[scoreKey] = (tonumber(combo[scoreKey]) or 0) - 1
         end
     end
 
@@ -6731,12 +7271,12 @@ local function createFeedbackButton(parent, text, color, position, callback, siz
     button.Parent = parent
 
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 6)
+    corner.CornerRadius = UDim.new(0, 2)
     corner.Parent = button
 
     local stroke = Instance.new("UIStroke")
     stroke.Color = Color3.fromRGB(88, 94, 103)
-    stroke.Transparency = 0.62
+    stroke.Transparency = 0.78
     stroke.Thickness = 1
     stroke.Parent = button
 
@@ -7137,6 +7677,25 @@ local function createFeedbackUI()
 
     if oldGui then oldGui:Destroy() end
 
+    local palette = {
+        background = Color3.fromRGB(17, 18, 19),
+        header = Color3.fromRGB(23, 24, 25),
+        surface = Color3.fromRGB(27, 29, 30),
+        surfaceRaised = Color3.fromRGB(37, 39, 40),
+        line = Color3.fromRGB(58, 60, 61),
+        text = Color3.fromRGB(239, 235, 226),
+        muted = Color3.fromRGB(150, 150, 144),
+        accent = Color3.fromRGB(190, 105, 82),
+        accentSoft = Color3.fromRGB(57, 38, 34),
+        green = Color3.fromRGB(34, 47, 39),
+        amber = Color3.fromRGB(58, 43, 35),
+        greenText = Color3.fromRGB(190, 218, 192),
+    }
+    state.uiPalette = palette
+    state.uiTabButtons = {}
+    state.uiTabIndicators = {}
+    state.uiPages = {}
+
     local gui = Instance.new("ScreenGui")
     gui.Name = "SaitamaCombatHUD"
     gui.ResetOnSpawn = false
@@ -7146,187 +7705,295 @@ local function createFeedbackUI()
 
     local frame = Instance.new("Frame")
     frame.Name = "CombatPanel"
-    frame.Size = UDim2.new(0, 354, 0, 428)
+    frame.Size = UDim2.new(0, 390, 0, 490)
     frame.AnchorPoint = Vector2.new(1, 1)
     frame.Position = UDim2.new(1, -18, 1, -18)
-    frame.BackgroundColor3 = Color3.fromRGB(21, 23, 27)
-    frame.BackgroundTransparency = 0.02
+    frame.BackgroundColor3 = palette.background
     frame.BorderSizePixel = 0
     frame.Parent = gui
     state.guiPanel = frame
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 10)
-    corner.Parent = frame
+    local panelCorner = Instance.new("UICorner")
+    panelCorner.CornerRadius = UDim.new(0, 5)
+    panelCorner.Parent = frame
 
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = Color3.fromRGB(76, 82, 91)
-    stroke.Transparency = 0.45
-    stroke.Thickness = 1
-    stroke.Parent = frame
-
-    local accent = Instance.new("Frame")
-    accent.Size = UDim2.new(1, -20, 0, 2)
-    accent.Position = UDim2.new(0, 10, 0, 0)
-    accent.BackgroundColor3 = Color3.fromRGB(211, 157, 88)
-    accent.BorderSizePixel = 0
-    accent.Parent = frame
+    local outline = Instance.new("UIStroke")
+    outline.Color = palette.line
+    outline.Transparency = 0.30
+    outline.Thickness = 1
+    outline.Parent = frame
 
     local header = Instance.new("Frame")
     header.Name = "Header"
-    header.Size = UDim2.new(1, 0, 0, 46)
-    header.BackgroundColor3 = Color3.fromRGB(27, 30, 35)
+    header.Size = UDim2.new(1, 0, 0, 56)
+    header.BackgroundColor3 = palette.header
     header.BorderSizePixel = 0
     header.Parent = frame
-
     local headerCorner = Instance.new("UICorner")
-    headerCorner.CornerRadius = UDim.new(0, 10)
+    headerCorner.CornerRadius = UDim.new(0, 5)
     headerCorner.Parent = header
+
+    local headerRule = Instance.new("Frame")
+    headerRule.Size = UDim2.new(1, -24, 0, 1)
+    headerRule.Position = UDim2.new(0, 12, 1, -1)
+    headerRule.BackgroundColor3 = palette.line
+    headerRule.BackgroundTransparency = 0.35
+    headerRule.BorderSizePixel = 0
+    headerRule.Parent = header
+
+    local headerAccent = Instance.new("Frame")
+    headerAccent.Size = UDim2.new(0, 3, 0, 31)
+    headerAccent.Position = UDim2.new(0, 12, 0, 12)
+    headerAccent.BackgroundColor3 = palette.accent
+    headerAccent.BorderSizePixel = 0
+    headerAccent.Parent = header
 
     local dragHandle = Instance.new("Frame")
     dragHandle.Name = "DragHandle"
-    dragHandle.Size = UDim2.new(1, -116, 1, 0)
+    dragHandle.Size = UDim2.new(1, -118, 1, 0)
     dragHandle.BackgroundTransparency = 1
     dragHandle.Active = true
     dragHandle.Parent = header
 
-    createHudLabel(dragHandle, "Title", UDim2.new(1, -14, 0, 20), UDim2.new(0, 14, 0, 6), "Saitama AI", Color3.fromRGB(241, 243, 246), 14, Enum.Font.GothamBold)
-    createHudLabel(dragHandle, "Subtitle", UDim2.new(1, -14, 0, 12), UDim2.new(0, 14, 0, 26), "COMBAT CONTROL  ·  RIGHT SHIFT TO HIDE", Color3.fromRGB(139, 148, 160), 8, Enum.Font.GothamMedium)
+    createHudLabel(dragHandle, "Title", UDim2.new(1, -18, 0, 22), UDim2.new(0, 23, 0, 6), "Saitama", palette.text, 16, Enum.Font.GothamBold)
+    createHudLabel(dragHandle, "Version", UDim2.new(1, -18, 0, 13), UDim2.new(0, 24, 0, 30), "COMBAT HUD  /  29.11.16", palette.muted, 8, Enum.Font.RobotoMono)
 
     local status = Instance.new("TextButton")
     status.Name = "Status"
-    status.Size = UDim2.new(0, 70, 0, 24)
-    status.Position = UDim2.new(1, -104, 0, 11)
-    status.BackgroundColor3 = Color3.fromRGB(48, 82, 60)
+    status.Size = UDim2.new(0, 69, 0, 25)
+    status.Position = UDim2.new(1, -105, 0, 15)
+    status.BackgroundColor3 = palette.green
     status.BorderSizePixel = 0
     status.Text = "ACTIVE"
-    status.TextColor3 = Color3.fromRGB(192, 230, 199)
+    status.TextColor3 = palette.greenText
     status.TextSize = 9
     status.Font = Enum.Font.GothamBold
     status.AutoButtonColor = true
     status.Parent = header
-    state.statusLabel = status
-
     local statusCorner = Instance.new("UICorner")
-    statusCorner.CornerRadius = UDim.new(0, 6)
+    statusCorner.CornerRadius = UDim.new(0, 4)
     statusCorner.Parent = status
+
+    local statusIndicator = Instance.new("Frame")
+    statusIndicator.Size = UDim2.new(0, 5, 0, 5)
+    statusIndicator.Position = UDim2.new(0, 8, 0.5, -2)
+    statusIndicator.BackgroundColor3 = palette.greenText
+    statusIndicator.BorderSizePixel = 0
+    statusIndicator.Parent = status
+    local statusIndicatorCorner = Instance.new("UICorner")
+    statusIndicatorCorner.CornerRadius = UDim.new(1, 0)
+    statusIndicatorCorner.Parent = statusIndicator
+    state.statusIndicator = statusIndicator
+    state.statusLabel = status
 
     local minimizeButton = Instance.new("TextButton")
     minimizeButton.Name = "Minimize"
-    minimizeButton.Size = UDim2.new(0, 26, 0, 24)
-    minimizeButton.Position = UDim2.new(1, -40, 0, 11)
-    minimizeButton.BackgroundColor3 = Color3.fromRGB(43, 47, 54)
+    minimizeButton.Size = UDim2.new(0, 25, 0, 25)
+    minimizeButton.Position = UDim2.new(1, -29, 0, 15)
+    minimizeButton.BackgroundColor3 = palette.surfaceRaised
     minimizeButton.BorderSizePixel = 0
     minimizeButton.Text = "−"
-    minimizeButton.TextColor3 = Color3.fromRGB(222, 226, 232)
-    minimizeButton.TextSize = 17
-    minimizeButton.Font = Enum.Font.Gotham
+    minimizeButton.TextColor3 = palette.text
+    minimizeButton.TextSize = 15
+    minimizeButton.Font = Enum.Font.GothamMedium
     minimizeButton.AutoButtonColor = true
     minimizeButton.Parent = header
-
     local minimizeCorner = Instance.new("UICorner")
-    minimizeCorner.CornerRadius = UDim.new(0, 6)
+    minimizeCorner.CornerRadius = UDim.new(0, 4)
     minimizeCorner.Parent = minimizeButton
-
-    local divider = Instance.new("Frame")
-    divider.Size = UDim2.new(1, -20, 0, 1)
-    divider.Position = UDim2.new(0, 10, 0, 46)
-    divider.BackgroundColor3 = Color3.fromRGB(62, 67, 76)
-    divider.BackgroundTransparency = 0.35
-    divider.BorderSizePixel = 0
-    divider.Parent = frame
 
     local body = Instance.new("Frame")
     body.Name = "Content"
-    body.Size = UDim2.new(1, -20, 1, -56)
-    body.Position = UDim2.new(0, 10, 0, 52)
+    body.Size = UDim2.new(1, -24, 1, -68)
+    body.Position = UDim2.new(0, 12, 0, 64)
     body.BackgroundTransparency = 1
     body.Parent = frame
     state.guiBody = body
     state.guiExpanded = true
 
-    createHudLabel(body, "LastActionTitle", UDim2.new(1, -4, 0, 12), UDim2.new(0, 4, 0, 2), "LAST ACTION", Color3.fromRGB(139, 148, 160), 8, Enum.Font.GothamBold)
+    local targetBand = Instance.new("Frame")
+    targetBand.Name = "Target"
+    targetBand.Size = UDim2.new(1, 0, 0, 48)
+    targetBand.BackgroundColor3 = palette.surface
+    targetBand.BorderSizePixel = 0
+    targetBand.Parent = body
+    local targetCorner = Instance.new("UICorner")
+    targetCorner.CornerRadius = UDim.new(0, 4)
+    targetCorner.Parent = targetBand
+    createHudLabel(targetBand, "TargetCaption", UDim2.new(1, -20, 0, 11), UDim2.new(0, 11, 0, 5), "TARGET", palette.accent, 8, Enum.Font.GothamBold)
+    state.targetLabel = createHudLabel(targetBand, "TargetInfo", UDim2.new(1, -22, 0, 20), UDim2.new(0, 11, 0, 18), "No target", palette.text, 10, Enum.Font.GothamMedium)
 
-    local actionCard = Instance.new("Frame")
-    actionCard.Name = "ActionCard"
-    actionCard.Size = UDim2.new(1, 0, 0, 22)
-    actionCard.Position = UDim2.new(0, 0, 0, 16)
-    actionCard.BackgroundColor3 = Color3.fromRGB(29, 32, 37)
-    actionCard.BorderSizePixel = 0
-    actionCard.Parent = body
+    local healthTrack = Instance.new("Frame")
+    healthTrack.Name = "HealthTrack"
+    healthTrack.Size = UDim2.new(1, -22, 0, 2)
+    healthTrack.Position = UDim2.new(0, 11, 1, -5)
+    healthTrack.BackgroundColor3 = palette.line
+    healthTrack.BorderSizePixel = 0
+    healthTrack.Parent = targetBand
+    state.targetHealthBar = Instance.new("Frame")
+    state.targetHealthBar.Name = "Health"
+    state.targetHealthBar.Size = UDim2.new(0, 0, 1, 0)
+    state.targetHealthBar.BackgroundColor3 = palette.accent
+    state.targetHealthBar.BorderSizePixel = 0
+    state.targetHealthBar.Parent = healthTrack
 
-    local actionCorner = Instance.new("UICorner")
-    actionCorner.CornerRadius = UDim.new(0, 6)
-    actionCorner.Parent = actionCard
+    local decisionBand = Instance.new("Frame")
+    decisionBand.Name = "Decision"
+    decisionBand.Size = UDim2.new(1, 0, 0, 61)
+    decisionBand.Position = UDim2.new(0, 0, 0, 55)
+    decisionBand.BackgroundColor3 = palette.surface
+    decisionBand.BorderSizePixel = 0
+    decisionBand.Parent = body
+    local decisionCorner = Instance.new("UICorner")
+    decisionCorner.CornerRadius = UDim.new(0, 4)
+    decisionCorner.Parent = decisionBand
 
-    local actionAccent = Instance.new("Frame")
-    actionAccent.Size = UDim2.new(0, 2, 1, -8)
-    actionAccent.Position = UDim2.new(0, 6, 0, 4)
-    actionAccent.BackgroundColor3 = Color3.fromRGB(211, 157, 88)
-    actionAccent.BorderSizePixel = 0
-    actionAccent.Parent = actionCard
+    local decisionMark = Instance.new("Frame")
+    decisionMark.Size = UDim2.new(0, 2, 1, -16)
+    decisionMark.Position = UDim2.new(0, 0, 0, 8)
+    decisionMark.BackgroundColor3 = palette.accent
+    decisionMark.BorderSizePixel = 0
+    decisionMark.Parent = decisionBand
+    createHudLabel(decisionBand, "DecisionCaption", UDim2.new(1, -20, 0, 10), UDim2.new(0, 11, 0, 6), "CURRENT READ", palette.muted, 8, Enum.Font.GothamBold)
+    state.decisionLabel = createHudLabel(decisionBand, "DecisionInfo", UDim2.new(1, -22, 0, 34), UDim2.new(0, 11, 0, 21), "Waiting for target", palette.text, 10, Enum.Font.Gotham, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
+    state.decisionLabel.TextWrapped = true
 
-    local lastAction = createHudLabel(actionCard, "LastAction", UDim2.new(1, -22, 1, 0), UDim2.new(0, 14, 0, 0), "Ready", Color3.fromRGB(229, 232, 237), 10, Enum.Font.GothamMedium)
-    state.feedbackLabel = lastAction
+    state.feedbackLabel = createHudLabel(body, "LastAction", UDim2.new(1, 0, 0, 13), UDim2.new(0, 0, 0, 121), "Ready  /  Guard ready", palette.muted, 8, Enum.Font.Gotham)
 
-    local targetLabel = createHudLabel(body, "TargetInfo", UDim2.new(1, -8, 0, 18), UDim2.new(0, 4, 0, 41), "No target", Color3.fromRGB(169, 178, 190), 9, Enum.Font.GothamMedium)
-    state.targetLabel = targetLabel
+    local function createMetricCard(name, label, x)
+        local card = Instance.new("Frame")
+        card.Name = name
+        card.Size = UDim2.new(0, 116, 0, 32)
+        card.Position = UDim2.new(0, x, 0, 142)
+        card.BackgroundColor3 = palette.surface
+        card.BorderSizePixel = 0
+        card.Parent = body
+        local cardCorner = Instance.new("UICorner")
+        cardCorner.CornerRadius = UDim.new(0, 4)
+        cardCorner.Parent = card
+        local cardStroke = Instance.new("UIStroke")
+        cardStroke.Color = palette.line
+        cardStroke.Transparency = 0.55
+        cardStroke.Thickness = 1
+        cardStroke.Parent = card
+        createHudLabel(card, "Label", UDim2.new(1, -14, 0, 9), UDim2.new(0, 7, 0, 3), label, palette.muted, 7, Enum.Font.GothamBold)
+        local value = createHudLabel(card, "Value", UDim2.new(1, -14, 0, 15), UDim2.new(0, 7, 0, 14), "--", palette.text, 11, Enum.Font.RobotoMono)
+        return value
+    end
 
-    local debugCard = Instance.new("Frame")
-    debugCard.Name = "CombatDetails"
-    debugCard.Size = UDim2.new(1, 0, 0, 66)
-    debugCard.Position = UDim2.new(0, 0, 0, 61)
-    debugCard.BackgroundColor3 = Color3.fromRGB(26, 29, 34)
-    debugCard.BorderSizePixel = 0
-    debugCard.Parent = body
+    state.metricThreatValue = createMetricCard("ThreatMetric", "THREAT", 0)
+    state.metricPlayerValue = createMetricCard("PlayerMetric", "PVP HIT RATE", 125)
+    state.metricLabValue = createMetricCard("LabMetric", "LAB RUNS", 250)
 
-    local debugCorner = Instance.new("UICorner")
-    debugCorner.CornerRadius = UDim.new(0, 6)
-    debugCorner.Parent = debugCard
+    local divider = Instance.new("Frame")
+    divider.Size = UDim2.new(1, 0, 0, 1)
+    divider.Position = UDim2.new(0, 0, 0, 181)
+    divider.BackgroundColor3 = palette.line
+    divider.BackgroundTransparency = 0.3
+    divider.BorderSizePixel = 0
+    divider.Parent = body
 
-    local debugLabel = createHudLabel(debugCard, "CombatInfo", UDim2.new(1, -16, 1, -10), UDim2.new(0, 8, 0, 5), "Waiting for target", Color3.fromRGB(166, 175, 187), 9, Enum.Font.Gotham, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
-    debugLabel.TextWrapped = true
-    state.debugLabel = debugLabel
+    local tabs = Instance.new("Frame")
+    tabs.Name = "Tabs"
+    tabs.Size = UDim2.new(1, 0, 0, 29)
+    tabs.Position = UDim2.new(0, 0, 0, 190)
+    tabs.BackgroundTransparency = 1
+    tabs.Parent = body
 
-    local leaderboardLabel = createHudLabel(body, "BestCombos", UDim2.new(1, -8, 0, 17), UDim2.new(0, 4, 0, 132), "No tested combos yet", Color3.fromRGB(211, 178, 125), 9, Enum.Font.GothamMedium)
-    state.leaderboardLabel = leaderboardLabel
+    local function makeTab(name, index)
+        local button = Instance.new("TextButton")
+        button.Name = name .. "Tab"
+        button.Size = UDim2.new(0, 112, 1, 0)
+        button.Position = UDim2.new(0, (index - 1) * 118, 0, 0)
+        button.BackgroundColor3 = palette.surface
+        button.BackgroundTransparency = 1
+        button.BorderSizePixel = 0
+        button.Text = name == "COMBAT" and "Combat" or name == "TRAINING" and "Learning" or "Settings"
+        button.TextColor3 = palette.muted
+        button.TextSize = 10
+        button.Font = Enum.Font.GothamMedium
+        button.AutoButtonColor = false
+        button.Parent = tabs
+        local indicator = Instance.new("Frame")
+        indicator.Name = "SelectedRule"
+        indicator.Size = UDim2.new(1, -24, 0, 2)
+        indicator.Position = UDim2.new(0, 12, 1, -2)
+        indicator.BackgroundColor3 = palette.accent
+        indicator.BorderSizePixel = 0
+        indicator.Visible = false
+        indicator.Parent = button
+        state.uiTabIndicators[name] = indicator
+        state.uiTabButtons[name] = button
+        return button
+    end
 
-    createHudLabel(body, "FeedbackTitle", UDim2.new(1, -8, 0, 12), UDim2.new(0, 4, 0, 153), "RATE THE LAST SEQUENCE", Color3.fromRGB(139, 148, 160), 8, Enum.Font.GothamBold)
+    local combatTab = makeTab("COMBAT", 1)
+    local trainingTab = makeTab("TRAINING", 2)
+    local settingsTab = makeTab("SETTINGS", 3)
 
-    local feedbackSize = UDim2.new(0.5, -4, 0, 26)
-    createFeedbackButton(body, "Good", Color3.fromRGB(47, 79, 58), UDim2.new(0, 0, 0, 168), function()
-        applyFeedback(true)
-    end, feedbackSize)
-    createFeedbackButton(body, "Bad", Color3.fromRGB(83, 53, 53), UDim2.new(0.5, 4, 0, 168), function()
-        applyFeedback(false)
-    end, feedbackSize)
+    local pageHost = Instance.new("Frame")
+    pageHost.Name = "Pages"
+    pageHost.Size = UDim2.new(1, 0, 1, -226)
+    pageHost.Position = UDim2.new(0, 0, 0, 226)
+    pageHost.BackgroundTransparency = 1
+    pageHost.Parent = body
 
-    createHudLabel(body, "ControlsTitle", UDim2.new(1, -8, 0, 12), UDim2.new(0, 4, 0, 202), "COMBAT SETTINGS", Color3.fromRGB(139, 148, 160), 8, Enum.Font.GothamBold)
+    local function makePage(name)
+        local page = Instance.new("Frame")
+        page.Name = name .. "Page"
+        page.Size = UDim2.new(1, 0, 1, 0)
+        page.BackgroundTransparency = 1
+        page.Visible = false
+        page.Parent = pageHost
+        state.uiPages[name] = page
+        return page
+    end
 
-    local halfButton = UDim2.new(0.5, -4, 0, 27)
-    state.sideDashButton = createFeedbackButton(body, "Side dash · On", Color3.fromRGB(42, 51, 61), UDim2.new(0, 0, 0, 217), function()
+    local function makePageButton(parent, text, x, y, width, callback)
+        local button = createFeedbackButton(parent, text, palette.surfaceRaised, UDim2.new(0, x, 0, y), callback, UDim2.new(0, width, 0, 36))
+        button.Name = text:gsub("[^%w]", "") .. "Button"
+        button.TextSize = 10
+        button.Font = Enum.Font.GothamMedium
+        button.TextColor3 = palette.text
+        button.TextXAlignment = Enum.TextXAlignment.Left
+        local padding = Instance.new("UIPadding")
+        padding.PaddingLeft = UDim.new(0, 10)
+        padding.PaddingRight = UDim.new(0, 8)
+        padding.Parent = button
+        local corner = button:FindFirstChildOfClass("UICorner")
+        if corner then corner.CornerRadius = UDim.new(0, 4) end
+        local buttonStroke = button:FindFirstChildOfClass("UIStroke")
+        if buttonStroke then
+            buttonStroke.Color = palette.line
+            buttonStroke.Transparency = 0.86
+        end
+        return button
+    end
+
+    local columnWidth = 174
+    local rightColumn = 184
+    local combatPage = makePage("COMBAT")
+    createHudLabel(combatPage, "CombatSection", UDim2.new(1, 0, 0, 13), UDim2.new(0, 0, 0, 0), "Combat", palette.muted, 8, Enum.Font.GothamMedium)
+
+    state.sideDashButton = makePageButton(combatPage, "Side dash  /  On", 0, 18, columnWidth, function()
         config.allowSideDashes = not config.allowSideDashes
         state.log(config.allowSideDashes and "SIDE DASHES ENABLED" or "SIDE DASHES DISABLED")
         saveLearnedCombos()
         state.lastUIUpdate = 0
         updateFeedbackUI()
-    end, halfButton)
+    end)
 
-    state.labButton = createFeedbackButton(body, "Combo Lab · Off", Color3.fromRGB(42, 51, 61), UDim2.new(0.5, 4, 0, 217), function()
-        local api = environment.SaitamaAIv29
-        if api and type(api.ToggleComboLab) == "function" then
-            api.ToggleComboLab()
-        end
+    state.autoBlockButton = makePageButton(combatPage, "Auto block  /  On", rightColumn, 18, columnWidth, function()
+        config.autoBlock = not config.autoBlock
+        if not config.autoBlock then releaseBlock("manual UI toggle") end
+        state.log(config.autoBlock and "AUTO BLOCK ENABLED" or "AUTO BLOCK DISABLED")
+        saveLearnedCombos()
         state.lastUIUpdate = 0
         updateFeedbackUI()
-    end, halfButton)
-
-    state.behaviorButton = createFeedbackButton(body, "Learning · Off", Color3.fromRGB(42, 51, 61), UDim2.new(0, 0, 0, 249), function()
-        toggleBehaviorLearning()
-    end, UDim2.new(1, 0, 0, 27))
+    end)
 
     local personalities = {"AUTO", "ADAPTIVE", "AGGRESSIVE", "TACTICAL", "PUNISHER"}
-    state.personalityButton = createFeedbackButton(body, "Style · Auto", Color3.fromRGB(42, 51, 61), UDim2.new(0, 0, 0, 281), function()
+    state.personalityButton = makePageButton(combatPage, "Style  /  Auto", 0, 61, columnWidth, function()
         local currentIndex = table.find(personalities, config.personalityMode) or 1
         config.personalityMode = personalities[currentIndex % #personalities + 1]
         if config.personalityMode ~= "AUTO" then
@@ -7338,10 +8005,10 @@ local function createFeedbackUI()
         saveLearnedCombos()
         state.lastUIUpdate = 0
         updateFeedbackUI()
-    end, UDim2.new(1, 0, 0, 27))
+    end)
 
     local aggressionLevels = {0.45, 0.65, 0.80, 0.99}
-    state.aggressionButton = createFeedbackButton(body, "Aggression · 86%", Color3.fromRGB(42, 51, 61), UDim2.new(0, 0, 0, 313), function()
+    state.aggressionButton = makePageButton(combatPage, "Aggression  /  80%", rightColumn, 61, columnWidth, function()
         local currentIndex = 1
         for index, value in ipairs(aggressionLevels) do
             if math.abs(config.aggressionLevel - value) < 0.025 then
@@ -7354,15 +8021,69 @@ local function createFeedbackUI()
         saveLearnedCombos()
         state.lastUIUpdate = 0
         updateFeedbackUI()
-    end, UDim2.new(1, 0, 0, 27))
+    end)
 
-    state.githubSyncButton = createFeedbackButton(body, "GitHub · Not synced", Color3.fromRGB(72, 57, 48), UDim2.new(0, 0, 0, 345), function()
+    createHudLabel(combatPage, "FeedbackSection", UDim2.new(1, 0, 0, 13), UDim2.new(0, 0, 0, 108), "Rate the last decision", palette.muted, 8, Enum.Font.GothamMedium)
+    makePageButton(combatPage, "Worked", 0, 126, columnWidth, function() applyFeedback(true) end)
+    makePageButton(combatPage, "Missed", rightColumn, 126, columnWidth, function() applyFeedback(false) end)
+    createHudLabel(combatPage, "CombatHint", UDim2.new(1, 0, 0, 15), UDim2.new(0, 0, 0, 171), "RightShift hides the HUD  /  M toggles combat", palette.muted, 8, Enum.Font.Gotham)
+
+    local trainingPage = makePage("TRAINING")
+    createHudLabel(trainingPage, "TrainingSection", UDim2.new(1, 0, 0, 13), UDim2.new(0, 0, 0, 0), "Training sources", palette.muted, 8, Enum.Font.GothamMedium)
+    state.labButton = makePageButton(trainingPage, "Combo Lab  /  Off", 0, 18, columnWidth, function()
+        local api = environment.SaitamaAIv29
+        if api and type(api.ToggleComboLab) == "function" then api.ToggleComboLab() end
+        state.lastUIUpdate = 0
+        updateFeedbackUI()
+    end)
+    state.behaviorButton = makePageButton(trainingPage, "Player data  /  Off", rightColumn, 18, columnWidth, function()
+        toggleBehaviorLearning()
+    end)
+
+    local leaderboardLabel = createHudLabel(trainingPage, "BestCombos", UDim2.new(1, 0, 0, 27), UDim2.new(0, 0, 0, 67), "No tested combos yet", palette.accent, 9, Enum.Font.GothamMedium, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
+    leaderboardLabel.TextWrapped = true
+    state.leaderboardLabel = leaderboardLabel
+
+    local debugLabel = createHudLabel(trainingPage, "TrainingInfo", UDim2.new(1, 0, 0, 82), UDim2.new(0, 0, 0, 102), "No training data yet", palette.text, 8, Enum.Font.RobotoMono, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
+    debugLabel.TextWrapped = true
+    state.debugLabel = debugLabel
+    createHudLabel(trainingPage, "TrainingNote", UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 0, 178), "NPC Lab results are not PvP results", palette.muted, 8, Enum.Font.Gotham)
+
+    local settingsPage = makePage("SETTINGS")
+    createHudLabel(settingsPage, "SettingsSection", UDim2.new(1, 0, 0, 13), UDim2.new(0, 0, 0, 0), "Connections and controls", palette.muted, 8, Enum.Font.GothamMedium)
+    state.githubSyncButton = makePageButton(settingsPage, "GitHub settings", 0, 18, columnWidth, function()
         if state.openGitHubSettings then state.openGitHubSettings() end
-    end, halfButton)
-
-    state.webhookButton = createFeedbackButton(body, "Discord · Off", Color3.fromRGB(42, 51, 61), UDim2.new(0.5, 4, 0, 345), function()
+    end)
+    state.webhookButton = makePageButton(settingsPage, "Discord settings", rightColumn, 18, columnWidth, function()
         if state.openWebhookSettings then state.openWebhookSettings() end
-    end, halfButton)
+    end)
+    state.autoRunButton = makePageButton(settingsPage, "Auto run  /  Off", 0, 61, columnWidth, function()
+        config.autoRun = not config.autoRun
+        if config.autoRun then startAutoRun() else stopAutoRun(true) end
+        state.log(config.autoRun and "AUTO RUN ENABLED" or "AUTO RUN DISABLED")
+        saveLearnedCombos()
+        state.lastUIUpdate = 0
+        updateFeedbackUI()
+    end)
+    createHudLabel(settingsPage, "KeybindInfo", UDim2.new(1, 0, 0, 75), UDim2.new(0, 0, 0, 116), "M      Combat on / off\nR       Record combo\nY       Camera lock\nL       Combo Lab\nO      Unload", palette.muted, 9, Enum.Font.RobotoMono, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top)
+
+    local function setPage(name)
+        state.currentUiPage = name
+        for pageName, page in pairs(state.uiPages) do
+            page.Visible = pageName == name
+        end
+        for tabName, button in pairs(state.uiTabButtons) do
+            local selected = tabName == name
+            button.TextColor3 = selected and palette.text or palette.muted
+            button.BackgroundTransparency = selected and 0 or 1
+            local indicator = state.uiTabIndicators[tabName]
+            if indicator then indicator.Visible = selected end
+        end
+    end
+
+    table.insert(state.guiConnections, combatTab.Activated:Connect(function() setPage("COMBAT") end))
+    table.insert(state.guiConnections, trainingTab.Activated:Connect(function() setPage("TRAINING") end))
+    table.insert(state.guiConnections, settingsTab.Activated:Connect(function() setPage("SETTINGS") end))
 
     table.insert(state.guiConnections, status.Activated:Connect(function()
         state.enabled = not state.enabled
@@ -7412,10 +8133,11 @@ local function createFeedbackUI()
     table.insert(state.guiConnections, minimizeButton.Activated:Connect(function()
         state.guiExpanded = not state.guiExpanded
         body.Visible = state.guiExpanded
-        frame.Size = state.guiExpanded and UDim2.new(0, 354, 0, 428) or UDim2.new(0, 354, 0, 46)
+        frame.Size = state.guiExpanded and UDim2.new(0, 390, 0, 490) or UDim2.new(0, 390, 0, 56)
         minimizeButton.Text = state.guiExpanded and "−" or "+"
     end))
 
+    setPage("COMBAT")
     updateFeedbackUI()
 end
 
@@ -7660,7 +8382,7 @@ state.buildGitHubDocuments = function()
 
     local anonymousOpponentProfiles = {}
     local opponentIndex = 0
-    for _, profile in pairs(state.opponentProfiles) do
+    for profileKey, profile in pairs(state.opponentProfiles) do
         if type(profile) == "table" then
             opponentIndex += 1
             local safeProfile = {}
@@ -7669,7 +8391,12 @@ state.buildGitHubDocuments = function()
                     safeProfile[key] = value
                 end
             end
-            anonymousOpponentProfiles["OpponentProfile_" .. opponentIndex] = safeProfile
+            local savedKey = tostring(profileKey)
+            if savedKey:match("^PLAYER_HASH:%x+$") or savedKey:match("^NPC:") then
+                anonymousOpponentProfiles[savedKey] = safeProfile
+            else
+                anonymousOpponentProfiles["OpponentProfile_" .. opponentIndex] = safeProfile
+            end
         end
     end
 
@@ -7684,10 +8411,13 @@ state.buildGitHubDocuments = function()
     }
 
     local comboFallback = {
-        version = 36,
+        version = 42,
         combos = state.learnedCombos,
         feedback = state.feedbackStats,
         attackStats = state.attackStats,
+        playerAttackStats = state.playerAttackStats,
+        npcAttackStats = state.npcAttackStats,
+        labAttackStats = state.labAttackStats,
         comboStats = state.comboStats,
         opponentProfiles = anonymousOpponentProfiles,
         attackAnimationProfiles = state.attackAnimationProfiles,
@@ -7704,6 +8434,9 @@ state.buildGitHubDocuments = function()
     if comboDocumentOk and type(comboDocument) == "table" then
         comboDocument.opponentProfiles = anonymousOpponentProfiles
         comboDocument.lossLearning = safeLossLearning
+        comboDocument.playerAttackStats = state.playerAttackStats
+        comboDocument.npcAttackStats = state.npcAttackStats
+        comboDocument.labAttackStats = state.labAttackStats
         learnedCombosDocument = HttpService:JSONEncode(comboDocument)
     else
         learnedCombosDocument = HttpService:JSONEncode(comboFallback)
@@ -7717,6 +8450,9 @@ state.buildGitHubDocuments = function()
             version = 1,
             comboStats = state.comboStats,
             attackStats = state.attackStats,
+            playerAttackStats = state.playerAttackStats,
+            npcAttackStats = state.npcAttackStats,
+            labAttackStats = state.labAttackStats,
             feedbackStats = state.feedbackStats,
             comboAttemptsTotal = state.comboAttemptsTotal,
         }),
@@ -8526,6 +9262,14 @@ local function normalizeCombos(data)
                 requiresEnemyEvasive = combo.requiresEnemyEvasive == true,
                 ultimateSlot = tonumber(combo.ultimateSlot),
                 score = tonumber(combo.score) or 0,
+                playerScore = tonumber(combo.playerScore) or 0,
+                npcScore = combo.labCandidate == true and 0 or tonumber(combo.npcScore) or 0,
+                playerAverageStunChain = tonumber(combo.playerAverageStunChain) or 0,
+                playerStunChainSamples = tonumber(combo.playerStunChainSamples) or 0,
+                npcAverageStunChain = combo.labCandidate == true and 0 or tonumber(combo.npcAverageStunChain) or 0,
+                npcStunChainSamples = combo.labCandidate == true and 0 or tonumber(combo.npcStunChainSamples) or 0,
+                labAverageStunChain = tonumber(combo.labAverageStunChain) or 0,
+                labStunChainSamples = tonumber(combo.labStunChainSamples) or 0,
                 good = tonumber(combo.good) or 0,
                 bad = tonumber(combo.bad) or 0,
                 attempts = tonumber(combo.attempts) or 0,
@@ -8551,27 +9295,39 @@ local function normalizeCombos(data)
                 averageReward = tonumber(combo.averageReward),
                 playerDamagePenalties = tonumber(combo.playerDamagePenalties) or 0,
                 labPlayerDamagePenalties = tonumber(combo.labPlayerDamagePenalties) or 0,
-                npcPlayerDamagePenalties = tonumber(combo.npcPlayerDamagePenalties) or 0,
+                npcPlayerDamagePenalties = combo.labCandidate == true and 0 or tonumber(combo.npcPlayerDamagePenalties) or 0,
                 cleanHits = tonumber(combo.cleanHits) or 0,
                 labRewardTotal = tonumber(combo.labRewardTotal),
                 labAverageReward = tonumber(combo.labAverageReward),
                 evolutionType = type(combo.evolutionType) == "string" and combo.evolutionType or "",
                 parents = type(combo.parents) == "table" and combo.parents or {},
                 actionStats = type(combo.actionStats) == "table" and combo.actionStats or {},
-                npcActionStats = type(combo.npcActionStats) == "table" and combo.npcActionStats or {},
+                playerActionStats = type(combo.playerActionStats) == "table" and combo.playerActionStats or {},
+                npcActionStats = combo.labCandidate == true and {} or type(combo.npcActionStats) == "table" and combo.npcActionStats or {},
                 labActionStats = type(combo.labActionStats) == "table" and combo.labActionStats or {},
                 contextStats = type(combo.contextStats) == "table" and combo.contextStats or {},
+                playerContextStats = type(combo.playerContextStats) == "table" and combo.playerContextStats or {},
                 labContextStats = type(combo.labContextStats) == "table" and combo.labContextStats or {},
                 labScore = tonumber(combo.labScore) or 0,
                 labRangeStats = type(combo.labRangeStats) == "table" and combo.labRangeStats or {},
                 trainedAgainst = type(combo.trainedAgainst) == "string" and combo.trainedAgainst or "UNKNOWN",
                 trainingTarget = type(combo.trainingTarget) == "string" and combo.trainingTarget or "Unknown",
-                npcAttempts = tonumber(combo.npcAttempts) or 0,
-                npcHits = tonumber(combo.npcHits) or 0,
-                npcDamage = tonumber(combo.npcDamage) or 0,
-                npcRewardTotal = tonumber(combo.npcRewardTotal),
-                npcAverageReward = tonumber(combo.npcAverageReward),
-                npcContextStats = type(combo.npcContextStats) == "table" and combo.npcContextStats or {},
+                npcAttempts = combo.labCandidate == true and 0 or tonumber(combo.npcAttempts) or 0,
+                npcHits = combo.labCandidate == true and 0 or tonumber(combo.npcHits) or 0,
+                npcDamage = combo.labCandidate == true and 0 or tonumber(combo.npcDamage) or 0,
+                npcRewardTotal = combo.labCandidate == true and 0 or tonumber(combo.npcRewardTotal),
+                npcAverageReward = combo.labCandidate == true and 0.42 or tonumber(combo.npcAverageReward),
+                npcContextStats = combo.labCandidate == true and {} or type(combo.npcContextStats) == "table" and combo.npcContextStats or {},
+                npcRecentOutcomes = combo.labCandidate == true and {} or type(combo.npcRecentOutcomes) == "table" and combo.npcRecentOutcomes or {},
+                playerRecentOutcomes = type(combo.playerRecentOutcomes) == "table" and combo.playerRecentOutcomes or {},
+                labRecentOutcomes = type(combo.labRecentOutcomes) == "table" and combo.labRecentOutcomes or {},
+                playerAttempts = tonumber(combo.playerAttempts) or 0,
+                playerHits = tonumber(combo.playerHits) or 0,
+                playerDamage = tonumber(combo.playerDamage) or 0,
+                playerRewardTotal = tonumber(combo.playerRewardTotal) or 0,
+                playerAverageReward = tonumber(combo.playerAverageReward) or 0,
+                playerRangeStats = type(combo.playerRangeStats) == "table" and combo.playerRangeStats or {},
+                npcRangeStats = combo.labCandidate == true and {} or type(combo.npcRangeStats) == "table" and combo.npcRangeStats or {},
                 inheritedTimingFrom = type(combo.inheritedTimingFrom) == "string" and combo.inheritedTimingFrom or "",
                 rangeStats = {
                     CLOSE = {
@@ -8685,10 +9441,13 @@ saveLearnedCombos = function()
 
     local success, contents = pcall(function()
         return HttpService:JSONEncode({
-            version = 36,
+            version = 42,
             combos = state.learnedCombos,
             feedback = state.feedbackStats,
             attackStats = state.attackStats,
+            playerAttackStats = state.playerAttackStats,
+            npcAttackStats = state.npcAttackStats,
+            labAttackStats = state.labAttackStats,
             comboStats = state.comboStats,
             opponentProfiles = state.opponentProfiles,
             attackAnimationProfiles = state.attackAnimationProfiles,
@@ -8759,10 +9518,10 @@ local function loadLearnedCombos()
             local combos = normalizeCombos(data)
 
             if type(data.rules) == "table" then
-                if tonumber(data.rules.explorationChance) then
+                local savedVersion = tonumber(data.version) or 0
+                if savedVersion >= 41 and tonumber(data.rules.explorationChance) then
                     config.explorationChance = math.clamp(tonumber(data.rules.explorationChance), 0, 0.8)
                 end
-                local savedVersion = tonumber(data.version) or 0
                 if savedVersion >= 28 and type(data.rules.allowSideDashes) == "boolean" then
                     config.allowSideDashes = data.rules.allowSideDashes
                 end
@@ -8817,6 +9576,15 @@ local function loadLearnedCombos()
             if type(data.attackStats) == "table" then
                 state.attackStats = data.attackStats
             end
+            if type(data.playerAttackStats) == "table" then
+                state.playerAttackStats = data.playerAttackStats
+            end
+            if type(data.npcAttackStats) == "table" then
+                state.npcAttackStats = data.npcAttackStats
+            end
+            if type(data.labAttackStats) == "table" then
+                state.labAttackStats = data.labAttackStats
+            end
 
             if type(data.comboStats) == "table" then
                 state.comboStats = data.comboStats
@@ -8851,6 +9619,16 @@ local function loadLearnedCombos()
                             lastAttackSignature = type(source.lastAttackSignature) == "string" and source.lastAttackSignature or nil,
                             repeatAttackCount = math.max(0, tonumber(source.repeatAttackCount) or 0),
                             repeatAttackRate = math.clamp(tonumber(source.repeatAttackRate) or 0, 0, 1),
+                            comboOutcomes = type(source.comboOutcomes) == "table" and source.comboOutcomes or {},
+                            recentCombos = type(source.recentCombos) == "table" and source.recentCombos or {},
+                            recentComboResults = type(source.recentComboResults) == "table" and source.recentComboResults or {},
+                            recentM1Lengths = type(source.recentM1Lengths) == "table" and source.recentM1Lengths or {},
+                            m1LengthStats = type(source.m1LengthStats) == "table" and source.m1LengthStats or {},
+                            recentDodgeDirections = type(source.recentDodgeDirections) == "table" and source.recentDodgeDirections or {},
+                            recentSkillSlots = type(source.recentSkillSlots) == "table" and source.recentSkillSlots or {},
+                            actionStats = type(source.actionStats) == "table" and source.actionStats or {},
+                            defenseStats = type(source.defenseStats) == "table" and source.defenseStats or {},
+                            dodgeDirectionStats = type(source.dodgeDirectionStats) == "table" and source.dodgeDirectionStats or {},
                             blockLeadTime = math.clamp(tonumber(source.blockLeadTime) or config.blockLeadDefault, config.blockLeadMin, config.blockLeadMax),
                             lastSeen = tonumber(source.lastSeen) or 0,
                         }
@@ -8986,10 +9764,13 @@ end
 local function copyLearnedCombos()
     local success, contents = pcall(function()
         return HttpService:JSONEncode({
-            version = 36,
+            version = 42,
             combos = state.learnedCombos,
             feedback = state.feedbackStats,
             attackStats = state.attackStats,
+            playerAttackStats = state.playerAttackStats,
+            npcAttackStats = state.npcAttackStats,
+            labAttackStats = state.labAttackStats,
             comboStats = state.comboStats,
             opponentProfiles = state.opponentProfiles,
             attackAnimationProfiles = state.attackAnimationProfiles,
@@ -9110,6 +9891,14 @@ local function finishRecording()
         actions = actions,
         characterStyle = state.getLocalCharacterStyle(),
         score = 0,
+        playerScore = 0,
+        npcScore = 0,
+        playerAverageStunChain = 0,
+        playerStunChainSamples = 0,
+        npcAverageStunChain = 0,
+        npcStunChainSamples = 0,
+        labAverageStunChain = 0,
+        labStunChainSamples = 0,
         good = 0,
         bad = 0,
         attempts = 0,
@@ -9126,6 +9915,9 @@ local function finishRecording()
         downslamCombo = detectRecordedFinisher(actions) == "DOWNSLAM",
         parents = {},
         actionStats = {},
+        playerActionStats = {},
+        npcActionStats = {},
+        labActionStats = {},
         contextStats = {},
         trainedAgainst = state.getTargetType(trainingTarget),
         trainingTarget = trainingTarget and trainingTarget.Name or "Unknown",
@@ -9225,21 +10017,6 @@ local function countComboLabCandidates()
     return count, untested
 end
 
-local function getComboReward(combo)
-    local attempts = tonumber(combo and combo.attempts) or 0
-    local rewardTotal = tonumber(combo and combo.rewardTotal)
-
-    local baseReward
-    if rewardTotal and attempts > 0 then
-        baseReward = rewardTotal / attempts
-    else
-        local hits = tonumber(combo and combo.hits) or 0
-        baseReward = (hits + 1) / (attempts + 2)
-    end
-    local penalties = tonumber(combo and combo.playerDamagePenalties) or 0
-    return math.clamp(baseReward - penalties / math.max(attempts, 1) * 0.35, 0, 1)
-end
-
 local function getLabComboReward(combo)
     local attempts = tonumber(combo and combo.labAttempts) or 0
     local rewardTotal = tonumber(combo and combo.labRewardTotal)
@@ -9255,6 +10032,22 @@ local function getLabComboReward(combo)
     end
     local penalties = tonumber(combo and combo.labPlayerDamagePenalties) or 0
     return math.clamp(baseReward - penalties / math.max(attempts, 1) * 0.35, 0, 1)
+end
+
+local function getComboPatternKey(combo)
+    local pattern = {}
+
+    for _, action in ipairs(combo.actions or {}) do
+        if action.action == "M1" then
+            pattern[#pattern + 1] = "M"
+        elseif action.action == "Skill" then
+            pattern[#pattern + 1] = "S" .. tostring(action.slot or 0)
+        elseif action.action == "Dash" then
+            pattern[#pattern + 1] = "D" .. tostring(action.direction or "Forward")
+        end
+    end
+
+    return table.concat(pattern, ".")
 end
 
 local function getLabParentPool()
@@ -9425,7 +10218,7 @@ end
 
 local function buildInheritedActionStats(parent, actions)
     local inherited = {}
-    local parentStats = parent and (parent.labCandidate and parent.labActionStats or parent.npcActionStats or parent.actionStats) or {}
+    local parentStats = parent and (parent.labCandidate and parent.labActionStats or parent.playerActionStats) or {}
     local m1Count = 0
 
     for _, action in ipairs(actions) do
@@ -9440,7 +10233,7 @@ local function buildInheritedActionStats(parent, actions)
         end
 
         if key and not inherited[key] then
-            local source = parentStats[key] or state.attackStats[key]
+            local source = parentStats[key]
             inherited[key] = {
                 attempts = 0,
                 hits = 0,
@@ -9485,15 +10278,16 @@ generateComboLabCandidate = function(groundedSlot)
             local swap = math.random(1, index)
             skills[index], skills[swap] = skills[swap], skills[index]
         end
-        for index = 1, 4 do
-            table.insert(actions, {at = (index - 1) * (math.random(15, 20) / 100), action = "M1"})
+        local seedM1Count = math.random(2, 4)
+        for index = 1, seedM1Count do
+            table.insert(actions, {at = (index - 1) * (math.random(13, 22) / 100), action = "M1"})
         end
-        insertLabSkill(actions, skills[1], 3)
-        if math.random() < 0.45 then insertLabSkill(actions, skills[2], 3) end
+        insertLabSkill(actions, skills[1], math.random(1, seedM1Count))
+        if math.random() < 0.45 then insertLabSkill(actions, skills[2], math.random(0, seedM1Count)) end
         local roll = math.random()
         finisher = roll < 0.62 and "NORMAL" or roll < 0.81 and "UPPERCUT" or "DOWNSLAM"
     else
-        local operation = math.random(1, 10)
+        local operation = math.random(1, 13)
 
         if operation == 1 then
             mutation = "TIMING_MUTATION"
@@ -9596,6 +10390,47 @@ generateComboLabCandidate = function(groundedSlot)
                 mutateLabTiming(actions, math.random(88, 112) / 100, true)
                 mutation = "M1_RHYTHM_MUTATION"
             end
+        elseif operation == 11 then
+            mutation = "M1_PRUNING"
+            local m1Indices = {}
+            for index, action in ipairs(actions) do
+                if action.action == "M1" then table.insert(m1Indices, index) end
+            end
+            if #m1Indices > 2 then
+                table.remove(actions, m1Indices[math.random(1, #m1Indices)])
+            else
+                mutateLabTiming(actions, math.random(86, 114) / 100, true)
+                mutation = "M1_RHYTHM_MUTATION"
+            end
+        elseif operation == 12 then
+            mutation = "M1_EXTENSION"
+            local m1Indices = {}
+            for index, action in ipairs(actions) do
+                if action.action == "M1" then table.insert(m1Indices, index) end
+            end
+            if #m1Indices < 4 then
+                local insertIndex = math.random(1, #actions + 1)
+                local previousAt = insertIndex > 1 and actions[insertIndex - 1].at or 0
+                for index = #actions, insertIndex, -1 do
+                    actions[index + 1] = actions[index]
+                    actions[index + 1].at += 0.14
+                end
+                actions[insertIndex] = {at = previousAt + 0.14, action = "M1"}
+            else
+                mutateLabTiming(actions, math.random(86, 114) / 100, true)
+                mutation = "M1_RHYTHM_MUTATION"
+            end
+        elseif operation == 13 then
+            mutation = "INDEPENDENT_RHYTHM_MUTATION"
+            local previousAt = actions[1] and actions[1].at or 0
+            local rebuiltAt = 0
+            for index, action in ipairs(actions) do
+                local gap = index == 1 and 0 or math.max(config.m1DuplicateWindow + 0.02, action.at - previousAt)
+                if index > 1 then gap *= math.random(84, 118) / 100 end
+                rebuiltAt += gap
+                previousAt = action.at
+                action.at = rebuiltAt
+            end
         else
             mutation = "TIMING_AND_SKILL_MUTATION"
             mutateLabTiming(actions, math.random(88, 112) / 100, false)
@@ -9638,12 +10473,6 @@ generateComboLabCandidate = function(groundedSlot)
         insertLabSkill(actions, math.random(1, 4), math.min(m1Count, 3))
         mutation ..= "+SKILL_EXTENSION"
     end
-    while m1Count < 4 do
-        local lastTime = actions[#actions] and actions[#actions].at or 0
-        table.insert(actions, {at = lastTime + 0.18, action = "M1"})
-        m1Count += 1
-    end
-
     finisher = setLabFinisher(actions, finisher)
     table.sort(actions, function(a, b) return a.at < b.at end)
 
@@ -9668,6 +10497,8 @@ generateComboLabCandidate = function(groundedSlot)
         name = comboName,
         actions = cleaned,
         score = 0,
+        playerScore = 0,
+        npcScore = 0,
         good = 0,
         bad = 0,
         attempts = 0,
@@ -9698,10 +10529,19 @@ generateComboLabCandidate = function(groundedSlot)
         evolutionType = mutation,
         parents = {parent and parent.name or "Random", donor and donor.name or "Random"},
         inheritedTimingFrom = parent and parent.name or "Global move timing",
-        actionStats = buildInheritedActionStats(parent, cleaned),
+        actionStats = {},
+        playerActionStats = {},
+        npcActionStats = {},
+        labActionStats = buildInheritedActionStats(parent, cleaned),
         contextStats = {},
         labContextStats = {},
         labScore = 0,
+        playerAverageStunChain = 0,
+        playerStunChainSamples = 0,
+        npcAverageStunChain = 0,
+        npcStunChainSamples = 0,
+        labAverageStunChain = 0,
+        labStunChainSamples = 0,
         labRangeStats = {
             CLOSE = {attempts = 0, hits = 0, damage = 0, rewardTotal = 0},
             ENGAGE = {attempts = 0, hits = 0, damage = 0, rewardTotal = 0},
@@ -9827,18 +10667,28 @@ local function ensureComboLabCandidates()
     generateComboLabCandidate()
 end
 
-local function getComboStateAffinity(combo, snapshot, labMode)
-    local actionContainer = labMode and combo.labActionStats or combo.actionStats
+local function getComboStateAffinity(combo, snapshot, labMode, isNPC, opponentProfile)
+    local actionContainer
+    if labMode and isNPC then
+        actionContainer = combo.labActionStats
+    elseif isNPC then
+        actionContainer = combo.npcActionStats
+    else
+        actionContainer = combo.playerActionStats
+    end
     if type(actionContainer) ~= "table" or type(snapshot) ~= "table" then
         return 0, 0
     end
 
+    local personalActionContainer = opponentProfile and opponentProfile.actionStats
     local totalScore = 0
     local totalWeight = 0
     local sampleCount = 0
+    local personalScore = 0
+    local personalWeight = 0
+    local personalSamples = 0
     local m1Count = 0
     local finisherType = combo.finisherType or detectRecordedFinisher(combo.actions)
-
     local weights = state.comboStateWeights
 
     for _, action in ipairs(combo.actions) do
@@ -9851,14 +10701,15 @@ local function getComboStateAffinity(combo, snapshot, labMode)
         end
 
         local metric = key and actionContainer[key]
+        local personalMetric = key and personalActionContainer and personalActionContainer[key]
         local victimStates = metric and metric.victimStates
+        local personalVictimStates = personalMetric and personalMetric.victimStates
 
-        if type(victimStates) == "table" then
-            for dimension, weight in pairs(weights) do
-                local stateName = snapshot[dimension]
-                local bucket = stateName and victimStates[dimension] and victimStates[dimension][stateName]
+        for dimension, weight in pairs(weights) do
+            local stateName = snapshot[dimension]
+            if stateName then
+                local bucket = victimStates and victimStates[dimension] and victimStates[dimension][stateName]
                 local attempts = tonumber(bucket and bucket.attempts) or 0
-
                 if attempts > 0 then
                     local hits = tonumber(bucket.hits) or 0
                     local rate = (hits + 1.5) / (attempts + 3)
@@ -9867,14 +10718,31 @@ local function getComboStateAffinity(combo, snapshot, labMode)
                     totalWeight += weight
                     sampleCount += attempts
                 end
+
+                local personalBucket = personalVictimStates and personalVictimStates[dimension]
+                    and personalVictimStates[dimension][stateName]
+                local personalAttempts = tonumber(personalBucket and personalBucket.attempts) or 0
+                if personalAttempts > 0 then
+                    local personalHits = tonumber(personalBucket.hits) or 0
+                    local personalRate = (personalHits + 1.5) / (personalAttempts + 3)
+                    local personalConfidence = personalAttempts / (personalAttempts + 4)
+                    personalScore += ((personalRate - 0.5) * 2) * personalConfidence * weight
+                    personalWeight += weight
+                    personalSamples += personalAttempts
+                end
             end
         end
     end
 
-    if totalWeight <= 0 then return 0, sampleCount end
-    return math.clamp(totalScore / totalWeight, -1, 1), sampleCount
-end
+    local baseScore = totalWeight > 0 and totalScore / totalWeight or 0
+    if personalWeight > 0 then
+        local personalAffinity = personalScore / personalWeight
+        local personalConfidence = math.min(0.82, personalSamples / (personalSamples + 8))
+        baseScore = baseScore * (1 - personalConfidence) + personalAffinity * personalConfidence
+    end
 
+    return math.clamp(baseScore, -1, 1), sampleCount + personalSamples
+end
 local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBreakOnly)
     if #state.learnedCombos == 0 then return nil end
 
@@ -9968,7 +10836,7 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
     end
 
     local comboEntries = comboIndex.entries
-    local candidates = isNPC and {} or nil
+    local candidates = {}
     local bestCombo = nil
     local bestIndex = nil
     local bestScore = -math.huge
@@ -9977,7 +10845,14 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
     local skillInfoCache = {}
     local context = state.getLearningContext(target)
     local labMode = config.comboLabEnabled and state.comboLab.enabled and config.comboLabNpcOnly
-    local totalAttempts = math.max(labMode and state.comboLab.attempts or state.comboAttemptsTotal, 1)
+    local totalAttempts = 0
+    for _, entry in ipairs(comboEntries) do
+        local combo = entry.combo
+        totalAttempts += labMode and isNPC and (tonumber(combo.labAttempts) or 0)
+            or isNPC and (tonumber(combo.npcAttempts) or 0)
+            or (tonumber(combo.playerAttempts) or 0)
+    end
+    totalAttempts = math.max(totalAttempts, 1)
     local victimSnapshot = getVictimStateSnapshot(target)
     local combatState = state.getOpponentCombatState(target, distance)
     local targetProfileKey = state.getTargetProfileKey(target)
@@ -10119,27 +10994,60 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             and (not labMode or hasSkill and usableSkillCount > 0)
             and (not requireSkill or hasSkill and usableSkillCount > 0)
             and (not guardBreakOnly or usableBypassSkillCount > 0) then
-            local contextSource = labMode and combo.labContextStats or combo.contextStats
+            local contextSource = labMode and isNPC and combo.labContextStats
+                or isNPC and combo.npcContextStats
+                or combo.playerContextStats
             local contextStats = contextSource and contextSource[context]
             local attempts = tonumber(contextStats and contextStats.attempts) or 0
             local rewardTotal = tonumber(contextStats and contextStats.rewardTotal)
             local meanReward
-            local rewardAlreadyPenalized = false
 
             if attempts > 0 and rewardTotal then
                 meanReward = rewardTotal / attempts
-            elseif attempts > 0 then
-                meanReward = labMode and getLabComboReward(combo) or getComboReward(combo)
-                rewardAlreadyPenalized = true
             else
-                attempts = labMode and (tonumber(combo.labAttempts) or 0) or (tonumber(combo.attempts) or 0)
-                meanReward = labMode and getLabComboReward(combo) or getComboReward(combo)
-                rewardAlreadyPenalized = true
+                attempts = labMode and (tonumber(combo.labAttempts) or 0)
+                    or isNPC and (tonumber(combo.npcAttempts) or 0)
+                    or (tonumber(combo.playerAttempts) or 0)
+                if isNPC and not labMode then
+                    meanReward = tonumber(combo.npcAverageReward) or 0.42
+                elseif labMode and isNPC then
+                    meanReward = getLabComboReward(combo)
+                else
+                    meanReward = 0.42
+                end
             end
 
-            local explorationScale = isNPC and 1 or 0.10
-            local ucb = config.explorationUcb * explorationScale * math.sqrt(math.log(totalAttempts + 2) / (attempts + 1))
-            local rangeSource = labMode and combo.labRangeStats or combo.rangeStats
+            local recentOutcomes = labMode and isNPC and combo.labRecentOutcomes
+                or isNPC and combo.npcRecentOutcomes
+                or combo.playerRecentOutcomes
+            local recentRewardTotal = 0
+            local recentWeightTotal = 0
+            local recentCount = 0
+
+            if type(recentOutcomes) == "table" then
+                for sampleIndex = #recentOutcomes, math.max(1, #recentOutcomes - 23), -1 do
+                    local sample = recentOutcomes[sampleIndex]
+                    if type(sample) == "table" and sample.context == context then
+                        recentCount += 1
+                        local weight = 1 / math.pow(recentCount, 0.35)
+                        recentRewardTotal += (tonumber(sample.reward) or 0) * weight
+                        recentWeightTotal += weight
+                    end
+                end
+            end
+
+            local effectiveAttempts = attempts
+            if recentCount >= 2 and recentWeightTotal > 0 then
+                local recentReward = recentRewardTotal / recentWeightTotal
+                meanReward = meanReward * 0.30 + recentReward * 0.70
+                effectiveAttempts = math.min(attempts, recentCount)
+            end
+
+            local explorationScale = isNPC and 1 or 0.62
+            local ucb = config.explorationUcb * explorationScale * math.sqrt(math.log(totalAttempts + 2) / (effectiveAttempts + 1))
+            local rangeSource = labMode and isNPC and combo.labRangeStats
+                or isNPC and combo.npcRangeStats
+                or combo.playerRangeStats
             local rangeStats = rangeSource and rangeSource[rangeBucket]
             local rangeAttempts = tonumber(rangeStats and rangeStats.attempts) or 0
             local rangeReward = tonumber(rangeStats and rangeStats.rewardTotal)
@@ -10147,14 +11055,13 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
                 meanReward = meanReward * 0.65 + (rangeReward / rangeAttempts) * 0.35
             end
 
-            if not rewardAlreadyPenalized then
-                local damagePenalties = labMode and (tonumber(combo.labPlayerDamagePenalties) or 0)
-                    or (tonumber(combo.playerDamagePenalties) or 0)
-                meanReward = math.clamp(meanReward - damagePenalties / math.max(attempts, 1) * 0.35, 0, 1)
-            end
-
-            local learnedScore = labMode and combo.labScore or combo.score
-            local stateAffinity = getComboStateAffinity(combo, victimSnapshot, labMode)
+            local learnedScore = labMode and isNPC and combo.labScore
+                or isNPC and combo.npcScore
+                or combo.playerScore
+            local learnedStunChain = labMode and isNPC and combo.labAverageStunChain
+                or isNPC and combo.npcAverageStunChain
+                or combo.playerAverageStunChain
+            local stateAffinity = getComboStateAffinity(combo, victimSnapshot, labMode, isNPC, opponentProfile)
             local score = meanReward + ucb
                 + (math.clamp(tonumber(learnedScore) or 0, -10, 10) * 0.004)
                 + stateAffinity * config.adaptiveStateScoreWeight
@@ -10179,7 +11086,7 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
                 if firstAction and firstAction.action == "M1" then score += 0.045 end
             elseif combatState == "STUNNED" then
                 score += comboDuration <= 1.15 and 0.20 or -0.035
-                score += math.clamp(tonumber(combo.averageStunChain) or 0, 0, 1) * 0.20
+                score += math.clamp(tonumber(learnedStunChain) or 0, 0, 1) * 0.20
                 if hasSideDash or hasForwardDash then score -= 0.12 end
                 if combo.tacticalRole == "PUNISH" then score += 0.06 end
             elseif combatState == "ATTACKING" then
@@ -10210,6 +11117,76 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             score += math.clamp(spentOpponentMoves * 0.025, 0, 0.12)
 
             if opponentProfile then
+                local outcome = opponentProfile.comboOutcomes and opponentProfile.comboOutcomes[combo.name]
+                local opponentScopeKey = labMode and isNPC and "LAB" or isNPC and "NPC" or "PLAYER"
+                local scopedOutcome = outcome and outcome.scopes and outcome.scopes[opponentScopeKey]
+                if not scopedOutcome and not isNPC then scopedOutcome = outcome end
+                local contextOutcome = scopedOutcome and scopedOutcome.contexts and scopedOutcome.contexts[context]
+                local contextAttempts = tonumber(contextOutcome and contextOutcome.attempts) or 0
+                if contextAttempts < 2 then contextOutcome = scopedOutcome end
+                local opponentAttempts = tonumber(contextOutcome and contextOutcome.attempts) or 0
+                if opponentAttempts > 0 then
+                    local opponentReward = (tonumber(contextOutcome.rewardTotal) or 0) / opponentAttempts
+                    local opponentPunishRate = (tonumber(contextOutcome.punished) or 0) / opponentAttempts
+                    local blockedRate = (tonumber(contextOutcome.blocked) or 0) / opponentAttempts
+                    local dodgedRate = (tonumber(contextOutcome.dodged) or 0) / opponentAttempts
+                    local retaliatedRate = (tonumber(contextOutcome.retaliated) or 0) / opponentAttempts
+                    local confidence = opponentAttempts / (opponentAttempts + 3)
+                    score += (opponentReward - meanReward) * 1.05 * confidence
+                    score -= opponentPunishRate * 0.48 * confidence
+                    score -= (blockedRate * 0.22 + dodgedRate * 0.24 + retaliatedRate * 0.12) * confidence
+                end
+
+                local recentRewardTotal = 0
+                local recentPunishedTotal = 0
+                local recentBlockedTotal = 0
+                local recentDodgedTotal = 0
+                local recentRetaliatedTotal = 0
+                local recentWeightTotal = 0
+                local recentSamples = 0
+                local recentComboResults = type(opponentProfile.recentComboResults) == "table" and opponentProfile.recentComboResults or {}
+                for resultIndex = #recentComboResults, 1, -1 do
+                    local recentResult = recentComboResults[resultIndex]
+                    if recentResult.name == combo.name
+                        and (recentResult.scope == nil or recentResult.scope == opponentScopeKey)
+                        and (recentResult.context == context or recentSamples >= 4) then
+                        local age = math.max(0, os.time() - (tonumber(recentResult.time) or os.time()))
+                        local weight = math.exp(-age / 75)
+                        recentRewardTotal += (tonumber(recentResult.reward) or 0) * weight
+                        recentPunishedTotal += (recentResult.punished == true and 1 or 0) * weight
+                        recentBlockedTotal += (recentResult.blocked == true and 1 or 0) * weight
+                        recentDodgedTotal += (recentResult.dodged == true and 1 or 0) * weight
+                        recentRetaliatedTotal += (recentResult.retaliated == true and 1 or 0) * weight
+                        recentWeightTotal += weight
+                        recentSamples += 1
+                        if recentSamples >= 8 then break end
+                    end
+                end
+                if recentSamples >= 2 and recentWeightTotal > 0 then
+                    local recentConfidence = recentSamples / (recentSamples + 3)
+                    local recentReward = recentRewardTotal / recentWeightTotal
+                    local recentPunishRate = recentPunishedTotal / recentWeightTotal
+                    local recentBlockedRate = recentBlockedTotal / recentWeightTotal
+                    local recentDodgedRate = recentDodgedTotal / recentWeightTotal
+                    local recentRetaliatedRate = recentRetaliatedTotal / recentWeightTotal
+                    score += (recentReward - meanReward) * 0.62 * recentConfidence
+                    score -= recentPunishRate * 0.28 * recentConfidence
+                    score -= (recentBlockedRate * 0.14 + recentDodgedRate * 0.16 + recentRetaliatedRate * 0.08) * recentConfidence
+                end
+
+                local repeatCount = 0
+                local patternRepeatCount = 0
+                local patternKey = getComboPatternKey(combo)
+                for _, recent in ipairs(opponentProfile.recentCombos or {}) do
+                    local age = now - (tonumber(recent.time) or 0)
+                    if age >= 0 and age <= config.comboRepeatWindow then
+                        if recent.name == combo.name then repeatCount += 1 end
+                        if recent.pattern == patternKey then patternRepeatCount += 1 end
+                    end
+                end
+                score -= math.min(0.90, repeatCount * config.comboRepeatPenalty * 1.2)
+                score -= math.min(0.82, patternRepeatCount * 0.36)
+
                 if (tonumber(opponentProfile.repeatAttackRate) or 0) >= 0.34 and comboDuration <= 1.0 then
                     score += 0.06
                 end
@@ -10250,15 +11227,22 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
                 score -= 0.42
             end
 
-            score += math.clamp(tonumber(combo.averageStunChain) or 0, 0, 1) * 0.12
+            if state.opponentStrategy == "PUNISH_PATTERN" or state.opponentStrategy == "PREDICT_M1_CHAIN"
+                or state.opponentStrategy == "PREDICT_SPECIAL" then
+                if combo.tacticalRole == "PUNISH" then score += 0.16 end
+                if comboDuration <= 0.9 then score += 0.045 end
+                if state.opponentStrategy == "PREDICT_SPECIAL" and combo.tacticalRole == "PUNISH" then
+                    score += 0.06
+                end
+            end
+
+            score += math.clamp(tonumber(learnedStunChain) or 0, 0, 1) * 0.12
             if not isNPC and (comboEntry.openingM1Count or 0) >= config.minimumM1BeforeComboSkill then
                 score += 0.075
             end
             candidateCount += 1
 
-            if isNPC then
-                candidates[#candidates + 1] = {combo = combo, index = index, attempts = attempts, score = score}
-            end
+            candidates[#candidates + 1] = {combo = combo, index = index, attempts = attempts, score = score}
 
             if not bestCombo or score > bestScore or score == bestScore and attempts < bestAttempts then
                 bestCombo = combo
@@ -10277,6 +11261,7 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             return rememberCombo(nil, nil)
         end
 
+        local fallbackCandidates = {}
         for _, comboEntry in ipairs(comboEntries) do
             local combo = comboEntry.combo
             local index = comboEntry.index
@@ -10328,16 +11313,92 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             if #combo.actions >= 3 and groundedAllowed and contextAllowed and dashRouteAllowed and skillsReady
                 and openerAllowed and (not guardBreakOnly or hasBlockBypass and usableBypassSkillCount > 0)
                 and (not requireSkill or hasSkill and usableSkillCount > 0) then
-                if dashHitOnly then state.lastDashHitComboName = combo.name end
-                return rememberCombo(combo, index)
+                local isLabCandidate = labMode and isNPC and combo.labCandidate == true
+                local attempts = isLabCandidate and (tonumber(combo.labAttempts) or 0)
+                    or isNPC and (tonumber(combo.npcAttempts) or 0)
+                    or (tonumber(combo.playerAttempts) or 0)
+                local reward
+                if isLabCandidate then
+                    reward = attempts > 0 and (tonumber(combo.labAverageReward) or 0.42) or getLabComboReward(combo)
+                elseif isNPC then
+                    reward = attempts > 0 and (tonumber(combo.npcAverageReward) or 0.42) or 0.42
+                else
+                    reward = attempts > 0 and (tonumber(combo.playerAverageReward) or 0.42) or 0.42
+                end
+                local opponentOutcome = opponentProfile and opponentProfile.comboOutcomes and opponentProfile.comboOutcomes[combo.name]
+                local opponentScopeKey = labMode and isNPC and "LAB" or isNPC and "NPC" or "PLAYER"
+                local scopedOutcome = opponentOutcome and opponentOutcome.scopes and opponentOutcome.scopes[opponentScopeKey]
+                if not scopedOutcome and not isNPC then scopedOutcome = opponentOutcome end
+                local opponentContext = scopedOutcome and scopedOutcome.contexts and scopedOutcome.contexts[context]
+                if (tonumber(opponentContext and opponentContext.attempts) or 0) < 2 then
+                    opponentContext = scopedOutcome
+                end
+                local opponentAttempts = tonumber(opponentContext and opponentContext.attempts) or 0
+                local personalizedReward = reward
+                if opponentAttempts > 0 then
+                    local opponentReward = (tonumber(opponentContext.rewardTotal) or 0) / opponentAttempts
+                    local opponentPunishRate = (tonumber(opponentContext.punished) or 0) / opponentAttempts
+                    local blockedRate = (tonumber(opponentContext.blocked) or 0) / opponentAttempts
+                    local dodgedRate = (tonumber(opponentContext.dodged) or 0) / opponentAttempts
+                    local retaliatedRate = (tonumber(opponentContext.retaliated) or 0) / opponentAttempts
+                    local confidence = opponentAttempts / (opponentAttempts + 3)
+                    personalizedReward += (opponentReward - reward) * 1.05 * confidence
+                    personalizedReward -= opponentPunishRate * 0.48 * confidence
+                    personalizedReward -= (blockedRate * 0.22 + dodgedRate * 0.24 + retaliatedRate * 0.12) * confidence
+                end
+                local repeated = 0
+                local patternRepeated = 0
+                local patternKey = getComboPatternKey(combo)
+                for _, recent in ipairs(opponentProfile and opponentProfile.recentCombos or {}) do
+                    local age = now - (tonumber(recent.time) or 0)
+                    if age >= 0 and age <= config.comboRepeatWindow then
+                        if recent.name == combo.name then repeated += 1 end
+                        if recent.pattern == patternKey then patternRepeated += 1 end
+                    end
+                end
+                fallbackCandidates[#fallbackCandidates + 1] = {
+                    combo = combo,
+                    index = index,
+                    attempts = attempts,
+                    score = personalizedReward - math.min(0.82, repeated * config.comboRepeatPenalty)
+                        - math.min(0.68, patternRepeated * 0.30),
+                }
             end
         end
+
+        if #fallbackCandidates > 0 then
+            table.sort(fallbackCandidates, function(a, b) return a.score > b.score end)
+            while #fallbackCandidates > 4 do
+                table.remove(fallbackCandidates)
+            end
+            local topScore = fallbackCandidates[1].score
+            local totalWeight = 0
+            for _, entry in ipairs(fallbackCandidates) do
+                entry.weight = math.exp((entry.score - topScore) / 0.22) / math.sqrt(entry.attempts + 1)
+                totalWeight += entry.weight
+            end
+            local roll = math.random() * totalWeight
+            for _, entry in ipairs(fallbackCandidates) do
+                roll -= entry.weight
+                if roll <= 0 then
+                    if dashHitOnly then state.lastDashHitComboName = entry.combo.name end
+                    return rememberCombo(entry.combo, entry.index)
+                end
+            end
+            local selected = fallbackCandidates[1]
+            if dashHitOnly then state.lastDashHitComboName = selected.combo.name end
+            return rememberCombo(selected.combo, selected.index)
+        end
+
         return rememberCombo(nil, nil)
     end
 
     local selectedCombo = bestCombo
     local selectedIndex = bestIndex
-    if isNPC and math.random() < config.explorationChance then
+    local explored = false
+    local varied = false
+
+    if math.random() < config.explorationChance * (isNPC and 1 or 0.62) then
         local leastAttempts = math.huge
         for _, entry in ipairs(candidates) do
             leastAttempts = math.min(leastAttempts, entry.attempts)
@@ -10350,12 +11411,52 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             end
         end
 
-        local selected = underTested[math.random(1, #underTested)]
-        selectedCombo = selected.combo
-        selectedIndex = selected.index
-        state.lastDecision = "exploring under-tested combo " .. selected.combo.name
-    else
-        state.lastDecision = "using highest expected reward combo " .. selectedCombo.name
+        if #underTested > 0 then
+            local selected = underTested[math.random(1, #underTested)]
+            selectedCombo = selected.combo
+            selectedIndex = selected.index
+            explored = true
+            state.lastDecision = "testing under-sampled route " .. selected.combo.name
+        end
+    end
+
+    local variationChance = isNPC and 0.58 or config.comboChoiceVariation
+    if not explored and #candidates > 1 and math.random() < variationChance then
+        local nearBest = {}
+        for _, entry in ipairs(candidates) do
+            if entry.score >= bestScore - config.comboChoiceWindow then
+                nearBest[#nearBest + 1] = entry
+            end
+        end
+        table.sort(nearBest, function(a, b) return a.score > b.score end)
+        while #nearBest > 5 do
+            table.remove(nearBest)
+        end
+
+        if #nearBest > 1 then
+            local totalWeight = 0
+            for _, entry in ipairs(nearBest) do
+                entry.weight = math.exp((entry.score - bestScore) / 0.24)
+                totalWeight += entry.weight
+            end
+
+            local roll = math.random() * totalWeight
+            for _, entry in ipairs(nearBest) do
+                roll -= entry.weight
+                if roll <= 0 then
+                    selectedCombo = entry.combo
+                    selectedIndex = entry.index
+                    break
+                end
+            end
+            varied = selectedCombo ~= bestCombo
+        end
+    end
+
+    if not explored and not varied then
+        state.lastDecision = "using strongest available route " .. selectedCombo.name
+    elseif varied then
+        state.lastDecision = "varying near-equal route with " .. selectedCombo.name
     end
 
     if dashHitOnly and selectedCombo then state.lastDashHitComboName = selectedCombo.name end
@@ -10371,11 +11472,14 @@ tryGenerateCombo = function()
     local parentRate = 0.5
 
     for _, combo in ipairs(state.learnedCombos) do
-        local attempts = tonumber(combo.attempts) or 0
-        local rate = attempts > 0 and (tonumber(combo.hits) or 0) / attempts or 0
-        if not combo.generated and attempts >= 2 and rate > parentRate then
+        local attempts = tonumber(combo.playerAttempts) or 0
+        local hits = tonumber(combo.playerHits) or 0
+        local rate = attempts > 0 and hits / attempts or 0
+        local reward = attempts > 0 and (tonumber(combo.playerAverageReward) or 0.42) or 0
+        local value = rate * 0.55 + reward * 0.45
+        if not combo.generated and attempts >= 3 and value > parentRate then
             parent = combo
-            parentRate = rate
+            parentRate = value
         end
     end
 
@@ -10497,6 +11601,9 @@ tryGenerateCombo = function()
         generated = true,
         parents = {parent.name, donorName},
         actionStats = {},
+        playerActionStats = {},
+        npcActionStats = {},
+        labActionStats = {},
         contextStats = {},
         trainedAgainst = "MIXED",
         trainingTarget = "Generated from learned sequences",
@@ -11098,6 +12205,16 @@ local function startRecordedCombo(combo, target, index)
     end
     state.nextComboIndex = ((selectedIndex or 1) % math.max(1, #state.learnedCombos)) + 1
     state.lastComboName = combo.name
+    state.comboSelectionCache = nil
+    state.updateOpponentProfile(target)
+    local targetProfile = state.opponentProfiles[state.getTargetProfileKey(target)]
+    if targetProfile then
+        targetProfile.recentCombos = type(targetProfile.recentCombos) == "table" and targetProfile.recentCombos or {}
+        table.insert(targetProfile.recentCombos, {name = combo.name, pattern = getComboPatternKey(combo), role = combo.tacticalRole, time = os.clock()})
+        while #targetProfile.recentCombos > 12 do
+            table.remove(targetProfile.recentCombos, 1)
+        end
+    end
 
     if not manualMovementActive() and state.distTo(target) <= config.attackRange then
         state.maintainCombatFootwork(target, state.distTo(target), true)
@@ -11107,13 +12224,21 @@ local function startRecordedCombo(combo, target, index)
     state.lastDecision = "executing " .. combo.name
 
     local comboStartDistance = state.distTo(target)
+    local plannedAttackCount = 0
+    for _, action in ipairs(combo.actions) do
+        if action.action == "M1" or action.action == "Skill" then
+            plannedAttackCount += 1
+        end
+    end
     local comboAttempt = {
         combo = combo,
         comboName = combo.name,
+        plannedAttackCount = plannedAttackCount,
         target = target,
         context = state.getLearningContext(target),
         startDistance = comboStartDistance,
         startTargetHealth = state.getHealth(target),
+        startPlayerHealth = state.getHumanoid(localPlayer.Character) and state.getHumanoid(localPlayer.Character).Health or nil,
         startedAt = os.clock(),
         playerDamageCounterStart = state.localDamageCounter,
         playerDamaged = false,
@@ -11131,6 +12256,17 @@ local function startRecordedCombo(combo, target, index)
         finalized = false,
     }
     state.activeComboAttempt = comboAttempt
+
+    local targetIsNPC = state.isNPCTarget(target)
+    local useLabActionStats = targetIsNPC and combo.labCandidate and config.comboLabEnabled and state.comboLab.enabled
+    local playbackActionStats
+    if useLabActionStats then
+        playbackActionStats = combo.labActionStats
+    elseif targetIsNPC then
+        playbackActionStats = combo.npcActionStats
+    else
+        playbackActionStats = combo.playerActionStats
+    end
 
     state.log(string.format(
         "COMBO START | %s | target=%s | type=%s | score=%d",
@@ -11181,9 +12317,17 @@ local function startRecordedCombo(combo, target, index)
             previousRecordedAt = action.at
 
             local playbackContext = state.getLearningContext(target)
-            local comboContextTiming = combo.contextStats and combo.contextStats[playbackContext]
+            local contextStats
+            if useLabActionStats then
+                contextStats = combo.labContextStats
+            elseif targetIsNPC then
+                contextStats = combo.npcContextStats
+            else
+                contextStats = combo.playerContextStats
+            end
+            local comboContextTiming = contextStats and contextStats[playbackContext]
             local timingScale = math.clamp(
-                tonumber(comboContextTiming and comboContextTiming.timingScale) or tonumber(combo.timingScale) or 1,
+                tonumber(comboContextTiming and comboContextTiming.timingScale) or 1,
                 config.adaptiveTimingMin,
                 config.adaptiveTimingMax
             )
@@ -11195,13 +12339,23 @@ local function startRecordedCombo(combo, target, index)
                 actionKey = "SKILL_" .. tostring(action.slot)
             end
 
-            local actionStats = combo.actionStats and combo.actionStats[actionKey]
+            local actionStats = playbackActionStats and playbackActionStats[actionKey]
             local actionContextStats = actionStats and actionStats.contexts and actionStats.contexts[playbackContext]
             local actionTimingScale = math.clamp(
                 tonumber(actionContextStats and actionContextStats.timingScale) or tonumber(actionStats and actionStats.timingScale) or 1,
                 config.adaptiveTimingMin,
                 config.adaptiveTimingMax
             )
+            local personalActionStats = targetProfile and targetProfile.actionStats and targetProfile.actionStats[actionKey]
+            local personalContextStats = personalActionStats and personalActionStats.contexts and personalActionStats.contexts[playbackContext]
+            local personalAttempts = tonumber(personalContextStats and personalContextStats.attempts) or tonumber(personalActionStats and personalActionStats.attempts) or 0
+            if personalAttempts > 0 then
+                local personalScale = tonumber(personalContextStats and personalContextStats.timingScale)
+                    or tonumber(personalActionStats and personalActionStats.timingScale) or 1
+                local personalConfidence = personalAttempts / (personalAttempts + 5)
+                local personalWeight = personalConfidence * 0.72
+                actionTimingScale = actionTimingScale * (1 - personalWeight) + personalScale * personalWeight
+            end
             local replayGap = math.min(recordedGap * config.comboPlaybackTimeScale * timingScale * actionTimingScale, config.comboMaxActionGap)
             if action.action == "M1" and previousActionWasM1 then
                 local recentStun = state.lastConfirmedDamageCharacter == target.Character
@@ -11293,15 +12447,23 @@ local function getImmediateM1Extension(target, distance)
     local now = os.clock()
     local style = state.getLocalCharacterStyle()
     local targetMode = state.targetState(target)
-    local bestCombo
-    local bestIndex
+    local targetIsNPC = state.isNPCTarget(target)
+    local labMode = targetIsNPC and config.comboLabEnabled and state.comboLab.enabled
+    local opponentScopeKey = labMode and "LAB" or targetIsNPC and "NPC" or "PLAYER"
+    local opponentProfileKey = state.getTargetProfileKey(target)
+    local opponentProfile = opponentProfileKey and state.opponentProfiles[opponentProfileKey]
+    local context = state.getLearningContext(target)
+    local candidates = {}
     local bestScore = -math.huge
 
     for index, combo in ipairs(state.learnedCombos) do
         local actions = combo.actions
         local firstAction = actions and actions[1]
         local slot = firstAction and firstAction.action == "Skill" and tonumber(firstAction.slot)
-        if slot and (not combo.characterStyle or combo.characterStyle == style)
+        local candidateAllowed = not (combo.labCandidate and not labMode)
+        if labMode and not combo.labCandidate then candidateAllowed = false end
+
+        if candidateAllowed and slot and (not combo.characterStyle or combo.characterStyle == style)
             and combo.dashHitRoute ~= true
             and (not combo.ultimateOnly or state.isSaitamaUltimateActive()
                 and (not combo.ultimateSlot or not state.ultimateMoveUsedSlots[combo.ultimateSlot])
@@ -11323,27 +12485,209 @@ local function getImmediateM1Extension(target, distance)
             end
 
             if followupM1Count >= 2 and distance <= effectiveRange + 0.35 then
-                local attempts = tonumber(combo.attempts) or 0
-                local hits = tonumber(combo.hits) or 0
+                local attempts = labMode and (tonumber(combo.labAttempts) or 0)
+                    or targetIsNPC and (tonumber(combo.npcAttempts) or 0)
+                    or (tonumber(combo.playerAttempts) or 0)
+                local hits = labMode and (tonumber(combo.labHits) or 0)
+                    or targetIsNPC and (tonumber(combo.npcHits) or 0)
+                    or (tonumber(combo.playerHits) or 0)
                 local hitRate = (hits + 1.5) / (attempts + 3)
-                local stunRate = math.clamp(tonumber(combo.averageStunChain) or 0, 0, 1)
+                local stunRate = labMode and (tonumber(combo.labAverageStunChain) or 0)
+                    or targetIsNPC and (tonumber(combo.npcAverageStunChain) or 0)
+                    or (tonumber(combo.playerAverageStunChain) or 0)
+                local learnedScore = labMode and (tonumber(combo.labScore) or 0)
+                    or targetIsNPC and (tonumber(combo.npcScore) or 0)
+                    or (tonumber(combo.playerScore) or 0)
                 local score = hitRate * 0.55 + stunRate * 0.25
-                    + math.clamp(tonumber(combo.score) or 0, -10, 10) * 0.01
+                    + math.clamp(learnedScore, -10, 10) * 0.01
 
-                if combo.tacticalRole == "PUNISH" then score += 0.08 end
-                if style == "SAITAMA" and slot == 4 then score += 0.28 end
-                if combo.name == state.lastComboName then score -= 0.035 end
-
-                if score > bestScore then
-                    bestScore = score
-                    bestCombo = combo
-                    bestIndex = index
+                local outcome = opponentProfile and opponentProfile.comboOutcomes
+                    and opponentProfile.comboOutcomes[combo.name]
+                local scopedOutcome = outcome and outcome.scopes and outcome.scopes[opponentScopeKey]
+                if not scopedOutcome and not targetIsNPC then scopedOutcome = outcome end
+                local contextOutcome = scopedOutcome and scopedOutcome.contexts and scopedOutcome.contexts[context]
+                if (tonumber(contextOutcome and contextOutcome.attempts) or 0) < 2 then
+                    contextOutcome = scopedOutcome
                 end
+                local opponentAttempts = tonumber(contextOutcome and contextOutcome.attempts) or 0
+                if opponentAttempts > 0 then
+                    local opponentReward = (tonumber(contextOutcome.rewardTotal) or 0) / opponentAttempts
+                    local punishRate = (tonumber(contextOutcome.punished) or 0) / opponentAttempts
+                    local confidence = opponentAttempts / (opponentAttempts + 3)
+                    score += (opponentReward - hitRate) * 0.95 * confidence
+                    score -= punishRate * 0.48 * confidence
+                end
+
+                local recentReward = 0
+                local recentPunished = 0
+                local recentWeight = 0
+                local recentSamples = 0
+                for resultIndex = #(opponentProfile and opponentProfile.recentComboResults or {}), 1, -1 do
+                    local recentResult = opponentProfile.recentComboResults[resultIndex]
+                    if recentResult.name == combo.name
+                        and (recentResult.scope == nil or recentResult.scope == opponentScopeKey)
+                        and (recentResult.context == context or recentSamples >= 3) then
+                        local age = math.max(0, os.time() - (tonumber(recentResult.time) or os.time()))
+                        local weight = math.exp(-age / 75)
+                        recentReward += (tonumber(recentResult.reward) or 0) * weight
+                        recentPunished += (recentResult.punished == true and 1 or 0) * weight
+                        recentWeight += weight
+                        recentSamples += 1
+                        if recentSamples >= 5 then break end
+                    end
+                end
+                if recentSamples >= 2 and recentWeight > 0 then
+                    local confidence = recentSamples / (recentSamples + 3)
+                    score += (recentReward / recentWeight - hitRate) * 0.55 * confidence
+                    score -= (recentPunished / recentWeight) * 0.28 * confidence
+                end
+
+                local repeatCount = 0
+                local patternRepeatCount = 0
+                local patternKey = getComboPatternKey(combo)
+                for _, recent in ipairs(opponentProfile and opponentProfile.recentCombos or {}) do
+                    local age = now - (tonumber(recent.time) or 0)
+                    if age >= 0 and age <= config.comboRepeatWindow then
+                        if recent.name == combo.name then repeatCount += 1 end
+                        if recent.pattern == patternKey then patternRepeatCount += 1 end
+                    end
+                end
+                score -= math.min(0.94, repeatCount * config.comboRepeatPenalty * 1.2)
+                score -= math.min(0.82, patternRepeatCount * 0.36)
+
+                if style == "SAITAMA" and slot == 4 then score += 0.28 end
+                if combo.tacticalRole == "PUNISH" then score += 0.08 end
+                if combo.name == state.lastComboName then score -= 0.12 end
+
+                score += 0.07 / math.sqrt(attempts + 1)
+                candidates[#candidates + 1] = {
+                    combo = combo,
+                    index = index,
+                    score = score,
+                    attempts = attempts,
+                }
+                bestScore = math.max(bestScore, score)
             end
         end
     end
 
-    return bestCombo, bestIndex
+    if #candidates == 0 then return nil end
+    table.sort(candidates, function(a, b) return a.score > b.score end)
+    while #candidates > 5 do
+        table.remove(candidates)
+    end
+
+    local choices = {}
+    for _, candidate in ipairs(candidates) do
+        if candidate.score >= bestScore - 0.48 then
+            choices[#choices + 1] = candidate
+        end
+    end
+    if #choices == 0 then choices[1] = candidates[1] end
+    if #choices == 1 then return choices[1].combo, choices[1].index end
+
+    local totalWeight = 0
+    for _, candidate in ipairs(choices) do
+        candidate.weight = math.exp((candidate.score - bestScore) / 0.25)
+            / math.sqrt(candidate.attempts + 1)
+        totalWeight += candidate.weight
+    end
+
+    local roll = math.random() * totalWeight
+    for _, candidate in ipairs(choices) do
+        roll -= candidate.weight
+        if roll <= 0 then return candidate.combo, candidate.index end
+    end
+
+    return choices[1].combo, choices[1].index
+end
+
+local function chooseBasicAttackCount(target)
+    state.updateOpponentProfile(target)
+    local profile = state.opponentProfiles[state.getTargetProfileKey(target)]
+    local blocking = state.targetBlocking == true and 1 or tonumber(profile and profile.blocking) or 0
+    local attacking = state.targetAttacking == true and 1 or tonumber(profile and profile.attacking) or 0
+    local dodging = state.targetDodging == true and 1 or tonumber(profile and profile.dodging) or 0
+    local distance = state.distTo(target)
+    local context = state.getLearningContext(target)
+    local weights = {[2] = 2.8, [3] = 4.6, [4] = 3.2}
+
+    if blocking >= 0.5 then
+        weights[2] += 1.8
+        weights[4] *= 0.55
+    end
+    if attacking >= 0.5 then
+        weights[4] += 1.4
+        weights[2] *= 0.72
+    end
+    if dodging >= 0.35 or distance > 5.5 then
+        weights[2] += 1.1
+        weights[4] *= 0.72
+    end
+    if targetIsStunned(target) then
+        weights[3] += 1.4
+        weights[4] += 0.7
+    end
+
+    local _, predictionConfidence, predictedInfo = state.getPredictedOpponentAttack(target)
+    if predictedInfo and predictionConfidence >= 0.58 then
+        local predictedKind = string.upper(tostring(predictedInfo.animationKind or "UNKNOWN"))
+        if predictedKind == "M1" then
+            weights[4] += predictionConfidence * 0.75
+        elseif predictedKind == "BARRAGE" or predictedKind == "ABILITY" then
+            weights[2] += predictionConfidence * 0.8
+            weights[4] *= 0.78
+        end
+    end
+
+    local recent = profile and profile.recentM1Lengths or {}
+    local lengthStats = profile and profile.m1LengthStats or {}
+    for count = 2, 4 do
+        local stats = lengthStats and lengthStats[tostring(count)]
+        local contextStats = stats and stats.contexts and stats.contexts[context]
+        local attempts = tonumber(contextStats and contextStats.attempts) or 0
+        local rewardTotal = tonumber(contextStats and contextStats.rewardTotal) or 0
+        local punished = tonumber(contextStats and contextStats.punished) or 0
+        if attempts < 2 then
+            attempts = tonumber(stats and stats.attempts) or 0
+            rewardTotal = tonumber(stats and stats.rewardTotal) or 0
+            punished = tonumber(stats and stats.punished) or 0
+        end
+        if attempts > 0 then
+            local averageReward = rewardTotal / attempts
+            local punishRate = punished / attempts
+            local confidence = attempts / (attempts + 4)
+            local adjustment = (averageReward - 0.5) * 1.8 * confidence - punishRate * 0.85 * confidence
+            weights[count] *= math.clamp(math.exp(adjustment), 0.42, 1.85)
+        end
+    end
+
+    for _, count in ipairs(recent) do
+        if weights[count] then weights[count] *= 0.58 end
+    end
+    if recent[#recent] and weights[recent[#recent]] then
+        weights[recent[#recent]] *= 0.72
+    end
+
+    local total = weights[2] + weights[3] + weights[4]
+    local roll = math.random() * total
+    local selected = 3
+    for count = 2, 4 do
+        roll -= weights[count]
+        if roll <= 0 then
+            selected = count
+            break
+        end
+    end
+
+    if profile then
+        table.insert(recent, selected)
+        while #recent > 6 do
+            table.remove(recent, 1)
+        end
+    end
+
+    return selected
 end
 
 local function startBasicAttacks(target, attackCount, continueIntoCombo)
@@ -11368,10 +12712,12 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo)
     local basicAttempt = {
         combo = nil,
         comboName = "Basic M1",
+        plannedAttackCount = attackCount,
         target = target,
         context = state.getLearningContext(target),
         startDistance = state.distTo(target),
         startTargetHealth = state.getHealth(target),
+        startPlayerHealth = state.getHumanoid(localPlayer.Character) and state.getHumanoid(localPlayer.Character).Health or nil,
         startedAt = os.clock(),
         playerDamageCounterStart = state.localDamageCounter,
         playerDamaged = false,
@@ -11878,8 +13224,10 @@ local function releaseManualBlockForOffense(reason)
     return true
 end
 
-local function getDefenseSuccessRate(name)
-    return getDefenseRate(state.defenseStats[name])
+local function getDefenseSuccessRate(name, target)
+    local profileKey = target and state.getTargetProfileKey(target)
+    local profile = profileKey and state.opponentProfiles[profileKey]
+    return getDefenseRate(profile and profile.defenseStats and profile.defenseStats[name])
 end
 
 local function shouldDodge(target, threatConfidence)
@@ -11910,12 +13258,15 @@ local function shouldDodge(target, threatConfidence)
     end
 
     if state.targetAttacking == true and distance <= config.blockRange then
-        local blockStats = state.defenseStats.BLOCK
-        local dodgeStats = state.defenseStats.DODGE
+        local profileKey = state.getTargetProfileKey(target)
+        local profile = profileKey and state.opponentProfiles[profileKey]
+        local defenseStats = profile and profile.defenseStats or {}
+        local blockStats = defenseStats.BLOCK
+        local dodgeStats = defenseStats.DODGE
         local blockAttempts = tonumber(blockStats and blockStats.attempts) or 0
         local dodgeAttempts = tonumber(dodgeStats and dodgeStats.attempts) or 0
-        local blockRate = getDefenseSuccessRate("BLOCK")
-        local dodgeRate = getDefenseSuccessRate("DODGE")
+        local blockRate = getDefenseSuccessRate("BLOCK", target)
+        local dodgeRate = getDefenseSuccessRate("DODGE", target)
 
         if blockAttempts >= 4 and blockRate < 0.55 and dodgeAttempts < 2 then
             return true
@@ -12101,9 +13452,14 @@ chooseDodgeDirection = function(target, sideOnly)
     end
     local impactUrgency = timeToImpact and (1 - math.clamp(timeToImpact / 0.42, 0, 1)) or 0.35
     local attackKind = string.upper(tostring(attackInfo and attackInfo.animationKind or "UNKNOWN"))
+    local predictedSignature, predictionConfidence, predictedInfo = state.getPredictedOpponentAttack(target)
+    local predictedAttack = not incomingAttack and predictedSignature ~= nil and predictionConfidence >= 0.58
+    if predictedAttack and predictedInfo then
+        attackKind = string.upper(tostring(predictedInfo.animationKind or attackKind))
+    end
     local lateralVelocity = targetRight.Magnitude > 0.05 and targetVelocity:Dot(targetRight) or 0
     local targetMovingSide = lateralVelocity > 0.5 and 1 or lateralVelocity < -0.5 and -1 or 0
-    local bestDirection
+    local safeDirections = {}
     local bestScore = -math.huge
 
     for _, candidate in ipairs(directions) do
@@ -12148,6 +13504,7 @@ chooseDodgeDirection = function(target, sideOnly)
                 end
                 if attackKind == "M1" then
                     score += 0.35
+                    if predictedAttack then score += predictionConfidence * 0.32 end
                 elseif attackKind == "BARRAGE" then
                     score -= 0.65
                 end
@@ -12165,6 +13522,7 @@ chooseDodgeDirection = function(target, sideOnly)
                 if not targetFacingUs then score += 0.45 end
                 if attackKind == "BARRAGE" or attackKind == "ABILITY" then
                     score += incomingAttack and 0.85 or 0.25
+                    if predictedAttack then score += predictionConfidence * 0.22 end
                 end
                 if toward.Magnitude < 4.5 then score += 0.55 end
             end
@@ -12186,31 +13544,61 @@ chooseDodgeDirection = function(target, sideOnly)
                 end
             end
 
-            local directionStats = state.dodgeDirectionStats[candidate.name]
+            local opponentProfileKey = state.getTargetProfileKey(target)
+            local opponentProfile = opponentProfileKey and state.opponentProfiles[opponentProfileKey]
+            local directionStats = opponentProfile and opponentProfile.dodgeDirectionStats
+                and opponentProfile.dodgeDirectionStats[candidate.name]
             if directionStats then
                 local attempts = tonumber(directionStats.attempts) or 0
                 local successes = tonumber(directionStats.successes) or 0
-                if attempts >= 3 then
+                if attempts >= 2 then
                     local learnedRate = (successes + 1) / (attempts + 2)
-                    score += (learnedRate - 0.5) * math.min(attempts / 8, 1) * 1.0
+                    score += (learnedRate - 0.5) * math.min(attempts / 6, 1) * 1.45
                 end
             end
 
-            if candidate.name == state.lastDodgeDirection then
-                score -= 0.9
-            elseif (candidate.name == "Left" and state.lastDodgeDirection == "Right")
-                or (candidate.name == "Right" and state.lastDodgeDirection == "Left") then
-                score += 0.18
+            local recentDodgeDirections = opponentProfile and opponentProfile.recentDodgeDirections or {}
+            local recentCount = 0
+            for historyIndex = math.max(1, #recentDodgeDirections - 4), #recentDodgeDirections do
+                local recentDirection = recentDodgeDirections[historyIndex]
+                if type(recentDirection) == "table" and recentDirection.direction == candidate.name then
+                    recentCount += 1
+                end
             end
+            score -= math.min(0.62, recentCount * 0.19)
 
-            if score > bestScore then
-                bestScore = score
-                bestDirection = candidate.name
-            end
+            safeDirections[#safeDirections + 1] = {name = candidate.name, score = score}
+            bestScore = math.max(bestScore, score)
         end
     end
 
-    return bestDirection
+    if #safeDirections == 0 then return nil end
+    if #safeDirections == 1 then return safeDirections[1].name end
+
+    table.sort(safeDirections, function(a, b) return a.score > b.score end)
+    local choices = {}
+    for _, candidate in ipairs(safeDirections) do
+        if candidate.score >= bestScore - 1.0 then
+            choices[#choices + 1] = candidate
+        end
+        if #choices >= 3 then break end
+    end
+
+    if #choices == 1 then return choices[1].name end
+
+    local totalWeight = 0
+    for _, candidate in ipairs(choices) do
+        candidate.weight = math.exp((candidate.score - bestScore) / 0.58)
+        totalWeight += candidate.weight
+    end
+
+    local roll = math.random() * totalWeight
+    for _, candidate in ipairs(choices) do
+        roll -= candidate.weight
+        if roll <= 0 then return candidate.name end
+    end
+
+    return choices[1].name
 end
 
 local function tryPressureSideDash(target, distance)
@@ -12235,7 +13623,7 @@ local function tryPressureSideDash(target, distance)
     local hasOpening = now <= state.counterOpportunityUntil or state.targetDodging
     local lateralDashOpportunity = tracking
         and tracking.confidence >= 0.42
-        and tracking.lateralSpeed >= config.pressureSideDashLateralSpeed
+        and math.abs(tracking.lateralSpeed) >= config.pressureSideDashLateralSpeed
 
     if not hasOpening and not lateralDashOpportunity then return false end
 
@@ -12243,7 +13631,7 @@ local function tryPressureSideDash(target, distance)
     if direction ~= "Left" and direction ~= "Right" then return false end
 
     if sendDash(direction, target, "PRESSURE_SIDE_DASH") then
-        state.pressureSideDashReadyAt = now + config.pressureSideDashInterval
+        state.pressureSideDashReadyAt = now + config.pressureSideDashInterval * math.random(72, 142) / 100
         state.lastDodgeDirection = direction
         state.counterOpportunityUntil = math.max(state.counterOpportunityUntil, now + 0.48)
         state.combatMode = "SIDE DASH PRESSURE"
@@ -12254,7 +13642,7 @@ local function tryPressureSideDash(target, distance)
         return true
     end
 
-    state.pressureSideDashReadyAt = now + 1.0
+    state.pressureSideDashReadyAt = now + math.random(80, 135) / 100
     return false
 end
 
@@ -12548,15 +13936,22 @@ local function getAvailableSkill(target, distance)
     end
 
     local context = state.getLearningContext(target)
+    local skillStatsSource = state.playerAttackStats
+    if state.isNPCTarget(target) then
+        skillStatsSource = state.comboLab.enabled and config.comboLabEnabled and state.labAttackStats or state.npcAttackStats
+    end
+    local opponentProfileKey = state.getTargetProfileKey(target)
+    local opponentProfile = opponentProfileKey and state.opponentProfiles[opponentProfileKey]
+    local opponentActionStats = opponentProfile and opponentProfile.actionStats
 
     local totalAttempts = 0
 
     for slot = 1, 4 do
-        local stats = state.attackStats["SKILL_" .. slot]
+        local stats = skillStatsSource["SKILL_" .. slot]
         totalAttempts += tonumber(stats and stats.attempts) or 0
     end
 
-    local bestSlot
+    local candidates = {}
     local bestScore = -math.huge
 
     for slot = 1, 4 do
@@ -12565,7 +13960,7 @@ local function getAvailableSkill(target, distance)
 
         if state.isCharacterSkillAllowed(slot, false) and now >= readyAt and distance <= maxRange + 0.35
             and (state.targetBlocking ~= true or bypassSlots[slot] == true) then
-            local stats = state.attackStats["SKILL_" .. slot]
+            local stats = skillStatsSource["SKILL_" .. slot]
             local contextStats = stats and stats.contexts and stats.contexts[context]
             local attempts = tonumber(contextStats and contextStats.attempts) or 0
             local hits = tonumber(contextStats and contextStats.hits) or 0
@@ -12575,7 +13970,17 @@ local function getAvailableSkill(target, distance)
             end
             local hitRate = (hits + 1.5) / (attempts + 3)
             local confidence = attempts / (attempts + 5)
-            local exploration = config.skillExploration * math.sqrt(math.log(totalAttempts + 2) / (attempts + 1))
+            local opponentStats = opponentActionStats and opponentActionStats["SKILL_" .. slot]
+            local opponentContext = opponentStats and opponentStats.contexts and opponentStats.contexts[context]
+            local opponentAttempts = tonumber(opponentContext and opponentContext.attempts) or tonumber(opponentStats and opponentStats.attempts) or 0
+            local opponentHits = tonumber(opponentContext and opponentContext.hits) or tonumber(opponentStats and opponentStats.hits) or 0
+            if opponentAttempts > 0 then
+                local personalRate = (opponentHits + 1.5) / (opponentAttempts + 3)
+                local personalConfidence = opponentAttempts / (opponentAttempts + 4)
+                hitRate = hitRate * (1 - personalConfidence * 0.72) + personalRate * personalConfidence * 0.72
+                confidence = math.max(confidence, personalConfidence)
+            end
+            local exploration = config.skillExploration * math.sqrt(math.log(totalAttempts + 2) / (attempts + opponentAttempts + 1))
             local score = 0.5 + (hitRate - 0.5) * confidence + exploration
             local cooldownCost = math.clamp((tonumber(config.skillCooldowns[slot]) or 15) / 30, 0, 1)
 
@@ -12604,20 +14009,45 @@ local function getAvailableSkill(target, distance)
                 score += 0.06
             end
 
-            if state.lastStandaloneSkillSlot == slot and now - state.lastAnySkillAt < 2.5 then
-                score -= 0.08
+            local recentSkillSlots = opponentProfile and opponentProfile.recentSkillSlots or {}
+            local recentUseCount = 0
+            for index = #recentSkillSlots, math.max(1, #recentSkillSlots - 3), -1 do
+                if recentSkillSlots[index] == slot then recentUseCount += 1 end
+            end
+            score -= recentUseCount * 0.12
+            if recentSkillSlots[#recentSkillSlots] == slot then score -= 0.18 end
+            if state.lastStandaloneSkillSlot == slot and now - state.lastAnySkillAt < 2.2 then
+                score -= 0.06
             end
 
-            score -= ((slot - state.nextSkillSlot) % 4) * 0.0001
-
-            if score > bestScore then
-                bestScore = score
-                bestSlot = slot
-            end
+            score += math.random() * 0.045
+            candidates[#candidates + 1] = {slot = slot, score = score}
+            bestScore = math.max(bestScore, score)
         end
     end
 
-    return bestSlot, bestScore
+    if #candidates == 0 then return nil end
+
+    table.sort(candidates, function(a, b) return a.score > b.score end)
+    while #candidates > 4 do
+        table.remove(candidates)
+    end
+
+    local totalWeight = 0
+    for _, candidate in ipairs(candidates) do
+        candidate.weight = math.exp((candidate.score - bestScore) / 0.14)
+        totalWeight += candidate.weight
+    end
+
+    local roll = math.random() * totalWeight
+    for _, candidate in ipairs(candidates) do
+        roll -= candidate.weight
+        if roll <= 0 then
+            return candidate.slot, candidate.score
+        end
+    end
+
+    return candidates[1].slot, candidates[1].score
 end
 
 local function startAvailableSkill(target, distance)
@@ -12650,10 +14080,21 @@ local function startAvailableSkill(target, distance)
                 state.lastStandaloneSkillSlot = slot
                 state.skillUseCounts[slot] = (state.skillUseCounts[slot] or 0) + 1
                 state.nextSkillSlot = slot % 4 + 1
+                local opponentProfileKey = state.getTargetProfileKey(target)
+                local opponentProfile = opponentProfileKey and state.opponentProfiles[opponentProfileKey]
+                if opponentProfile then
+                    opponentProfile.recentSkillSlots = type(opponentProfile.recentSkillSlots) == "table" and opponentProfile.recentSkillSlots or {}
+                    table.insert(opponentProfile.recentSkillSlots, slot)
+                    while #opponentProfile.recentSkillSlots > 6 do
+                        table.remove(opponentProfile.recentSkillSlots, 1)
+                    end
+                end
                 setFeedbackTarget(actionName, nil)
                 state.lastDecision = "using available skill " .. slot .. " based on range and learned hit rate"
+                local statsSource = state.isNPCTarget(target) and (state.comboLab.enabled and config.comboLabEnabled and state.labAttackStats or state.npcAttackStats) or state.playerAttackStats
+                local skillStats = statsSource["SKILL_" .. slot]
                 state.log(string.format("ADAPTIVE SKILL | slot=%d | distance=%.1f | learnedScore=%.3f | cooldown=%.1fs",
-                    slot, state.distTo(target), tonumber(state.attackStats["SKILL_" .. slot] and state.getMetricRate(state.attackStats["SKILL_" .. slot])) or 0.5, config.skillCooldowns[slot]))
+                    slot, state.distTo(target), tonumber(skillStats and state.getMetricRate(skillStats)) or 0.5, config.skillCooldowns[slot]))
             else
                 cancelAttackCheck(attackCheck)
                 state.log("ADAPTIVE SKILL INPUT FAILED | slot=" .. slot)
@@ -12773,34 +14214,57 @@ state.updateCombatPersonality = function(target, humanoid, distance, threatConfi
 end
 
 local function tryBaitOpponent(target, distance, playerMoving)
+    local now = os.clock()
     if not config.baitingEnabled or playerMoving or state.busy or state.dashing
-        or os.clock() < state.baitReadyAt or os.clock() < state.dashReadyAt
+        or now < state.baitReadyAt or now < state.dashReadyAt
         or state.targetAttacking == true or state.targetBlocking == true
-        or os.clock() <= state.counterOpportunityUntil then
+        or now <= state.counterOpportunityUntil then
         return false
     end
 
     local profile = state.opponentProfiles[state.getTargetProfileKey(target)]
     local attackFrequency = tonumber(profile and profile.attackFrequency) or 0
     local repeatRate = tonumber(profile and profile.repeatAttackRate) or 0
+    local strafing = tonumber(profile and profile.strafing) or 0
+    local retreating = tonumber(profile and profile.retreating) or 0
+    local dodging = tonumber(profile and profile.dodging) or 0
     local baitThreshold = config.baitMinimumAttackFrequency
     if config.combatPersonality == "TACTICAL" or config.combatPersonality == "PUNISHER" then
         baitThreshold -= 0.05
     elseif config.combatPersonality == "AGGRESSIVE" then
         baitThreshold += 0.08
     end
-    if attackFrequency < baitThreshold and repeatRate < 0.58 then return false end
+    local dodgeHeavy = dodging >= 0.38
+    if attackFrequency < baitThreshold and repeatRate < 0.58 and not dodgeHeavy then return false end
     if distance < 4.2 or distance > config.baitRange or not state.hasLineOfSight(target) then return false end
 
-    if sendDash("Back", target, "BAIT") then
-        state.baitReadyAt = os.clock() + config.baitInterval
-        state.baitingUntil = os.clock() + 0.62
-        state.combatMode = "BAITING"
-        state.lastDecision = "baiting a predictable attack to create a punish window"
-        return true
+    local baitStyle = "FEINT"
+    local dashed = false
+    if config.allowSideDashes and not dodgeHeavy and (strafing >= 0.38 or attackFrequency >= 0.72) then
+        local direction = chooseDodgeDirection(target, true)
+        if direction == "Left" or direction == "Right" then
+            dashed = sendDash(direction, target, "BAIT")
+            if dashed then
+                baitStyle = "SIDE ANGLE"
+                state.lastDodgeDirection = direction
+            end
+        end
     end
 
-    return false
+    if not dashed and attackFrequency >= 0.58 and retreating < 0.42 and math.random() < 0.46 then
+        dashed = sendDash("Back", target, "BAIT")
+        if dashed then baitStyle = "BACKSTEP" end
+    end
+
+    state.baitReadyAt = now + math.random(15, 31) / 10
+    state.baitingUntil = now + math.random(30, 58) / 100
+    state.combatMode = "BAITING"
+    state.lastDecision = baitStyle == "FEINT"
+        and "breaking the approach rhythm with a short footwork feint"
+        or baitStyle == "SIDE ANGLE"
+        and "showing a side angle to draw a committed attack"
+        or "backstepping to invite an approach, then punish the recovery"
+    return true
 end
 
 state.readUltimateValue = function(value)
@@ -13094,9 +14558,9 @@ state.tryDashHitFollowup = function(target, distance)
             elseif now <= state.dashHitComboUntil and not state.targetBlocking then
                 state.dashHitComboTarget = nil
                 state.dashHitComboUntil = 0
-                startBasicAttacks(target, 4)
+                startBasicAttacks(target, chooseBasicAttackCount(target))
                 state.combatMode = "DASH HIT EXTENSION"
-                state.lastDecision = "three M1 dash-hit chain completed; using a fresh M1 route"
+                state.lastDecision = "three M1 dash-hit chain completed; adapting the next M1 route"
                 return true
             end
         end
@@ -13249,9 +14713,9 @@ local function startSpecialMovePunish(target, distance, info, pursue)
             return true
         end
 
-        startBasicAttacks(target, 4)
+        startBasicAttacks(target, chooseBasicAttackCount(target))
         state.combatMode = "SPECIAL MOVE PUNISH"
-        state.lastDecision = "punishing " .. tostring(info.name) .. " with an M1 chain"
+        state.lastDecision = "punishing " .. tostring(info.name) .. " with an adaptive M1 chain"
         return true
     end
 
@@ -13416,9 +14880,9 @@ state.tryHandleSpecialMove = function(target, distance, humanoid)
                 state.combatMode = "LAB WAITING"
                 state.lastDecision = "Sonic Move 2 recovery reached; waiting for a skill-ready generated Lab combo"
             else
-                startBasicAttacks(target, 4)
+                startBasicAttacks(target, chooseBasicAttackCount(target))
                 state.combatMode = "SONIC MOVE 2 PUNISH"
-                state.lastDecision = "released block inside 2.15 studs and started a four-M1 punish"
+                state.lastDecision = "released block inside 2.15 studs and started an adaptive punish"
             end
         end
         return true
@@ -13719,9 +15183,9 @@ state.tryM1FinisherFollowup = function(target, distance)
         return true
     end
 
-    startBasicAttacks(target, 4)
+    startBasicAttacks(target, chooseBasicAttackCount(target))
     state.combatMode = "FINISHER EXTENSION"
-    state.lastDecision = "fourth-M1 stun converted into another M1 route"
+    state.lastDecision = "fourth-M1 stun converted into an adaptive M1 route"
     return true
 end
 
@@ -13782,9 +15246,9 @@ state.tryExploitOpponentOpening = function(target, distance, playerMoving)
     end
 
     if now - state.lastBasicAttack > config.basicAttackDelay then
-        startBasicAttacks(target, 4)
+        startBasicAttacks(target, chooseBasicAttackCount(target))
         state.combatMode = "PRESSURING"
-        state.lastDecision = "no combo route available; starting a complete M1 chain instead of idling"
+        state.lastDecision = "no combo route available; adapting the M1 string to the opponent"
         return true
     end
 
@@ -13831,6 +15295,8 @@ local function tickAI(target, distance)
         state.footworkTargetId = nil
         state.footworkSwitchAt = 0
         state.footworkMode = "NONE"
+        state.footworkObservedMovement = "UNKNOWN"
+        state.footworkObservedAttack = false
         if state.blockHeld then
             releaseInjected()
             finishDefenseAttempt(state.activeDefenseAttempt, nil, "target disappeared during block")
@@ -13958,6 +15424,13 @@ local function tickAI(target, distance)
         state.attackCueUntil = 0
     end
     state.combatState = state.getOpponentCombatState(target, distance)
+
+    local activeAttempt = state.activeComboAttempt
+    if activeAttempt and not activeAttempt.closed and activeAttempt.target == target and activeAttempt.attempted > 0 then
+        if state.targetBlocking == true then activeAttempt.opponentBlocked = true end
+        if state.targetDodging == true and now <= state.targetDodgeUntil then activeAttempt.opponentDodged = true end
+        if state.targetAttacking == true and not victimStunned then activeAttempt.opponentRetaliated = true end
+    end
 
     if state.counterTarget ~= target or state.counterTargetCharacter ~= target.Character then
         state.counterTarget = target
@@ -14482,8 +15955,9 @@ local function tickAI(target, distance)
             elseif not labTarget and state.guardFlankPhase == "ATTACK" and not state.busy and distance <= config.attackRange + 1
                 and now >= state.nextComboAllowedAt and now - state.lastBasicAttack > config.basicAttackDelay then
                 state.combatMode = "GUARD PUNISH"
-                state.lastDecision = "rear angle reached; using a complete M1 chain while guard faces away"
-                startBasicAttacks(target, 4)
+                local attackCount = chooseBasicAttackCount(target)
+                state.lastDecision = string.format("rear angle reached; using a %d-hit M1 string while guard faces away", attackCount)
+                startBasicAttacks(target, attackCount)
             else
                 state.combatMode = "COUNTERING"
                 state.lastDecision = state.guardFlankPhase == "ATTACK"
@@ -14621,8 +16095,9 @@ local function tickAI(target, distance)
         and now - state.lastComboEnd > 0.08
         and now >= state.nextComboAllowedAt then
         state.combatMode = "ATTACKING"
-        state.lastDecision = "no recorded route available; committing to a complete four-hit M1 chain"
-        startBasicAttacks(target, 4)
+        local attackCount = chooseBasicAttackCount(target)
+        state.lastDecision = string.format("no recorded route available; using a %d-hit M1 string", attackCount)
+        startBasicAttacks(target, attackCount)
     else
         if not playerMoving then
             state.maintainCombatFootwork(target, distance, false)
@@ -14773,7 +16248,7 @@ local function destroyScript()
 
     if state.cameraBound then
         pcall(function()
-            RunService:UnbindFromRenderStep("SaitamaAIv29_11_13CameraLock")
+            RunService:UnbindFromRenderStep("SaitamaAIv29_11_14CameraLock")
         end)
         state.cameraBound = false
     end
@@ -14789,16 +16264,25 @@ local function destroyScript()
         state.gui = nil
         state.guiPanel = nil
         state.guiBody = nil
+        state.decisionLabel = nil
+        state.statsLabel = nil
+        state.autoBlockButton = nil
+        state.autoRunButton = nil
+        state.uiPages = {}
+        state.uiTabButtons = {}
+        state.uiTabIndicators = {}
         state.feedbackLabel = nil
         state.targetLabel = nil
         state.debugLabel = nil
         state.leaderboardLabel = nil
         state.statusLabel = nil
+        state.statusIndicator = nil
     end
 
     releaseInjected()
     stopApproaching()
     environment.SaitamaAIv29 = nil
+    environment.SaitamaAIv29_11_14 = nil
     environment.SaitamaAIv29_11_13 = nil
     environment.SaitamaAIv29_11_12 = nil
     environment.SaitamaAIv29_11_10 = nil
@@ -14830,10 +16314,10 @@ end
 if config.webhookUrl ~= "" then
     local configured, message = configureWebhook(config.webhookUrl)
     if configured then
-        print("[Saitama v29.11.13] " .. message)
+        print("[Saitama v29.11.16] " .. message)
     else
         config.webhookUrl = ""
-        print("[Saitama v29.11.13] SAVED WEBHOOK URL REJECTED | " .. message)
+        print("[Saitama v29.11.16] SAVED WEBHOOK URL REJECTED | " .. message)
     end
 end
 
@@ -14895,6 +16379,9 @@ state.ensureBuiltInCombos = function()
             finisherType = finisherType or "NORMAL",
             parents = {},
             actionStats = {},
+            playerActionStats = {},
+            npcActionStats = {},
+            labActionStats = {},
             contextStats = {},
             rangeStats = {
                 CLOSE = {attempts = 0, hits = 0, damage = 0},
@@ -15428,7 +16915,7 @@ state.lastCameraUpdate = 0
 
 state.cameraBindSuccess = pcall(function()
     RunService:BindToRenderStep(
-        "SaitamaAIv29_11_13CameraLock",
+        "SaitamaAIv29_11_14CameraLock",
         Enum.RenderPriority.Camera.Value + 1,
         function(deltaTime)
             local now = os.clock()
@@ -15838,7 +17325,7 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.11.13",
+    Version = "29.11.15",
     State = state,
 
     Toggle = function()
@@ -16246,8 +17733,12 @@ environment.SaitamaAIv29 = {
     GetSkillStatus = function()
         local status = {}
         local now = os.clock()
+        local statsSource = state.playerAttackStats
+        if state.target and state.isNPCTarget(state.target) then
+            statsSource = state.comboLab.enabled and config.comboLabEnabled and state.labAttackStats or state.npcAttackStats
+        end
         for slot = 1, 4 do
-            local stats = state.attackStats["SKILL_" .. slot]
+            local stats = statsSource["SKILL_" .. slot]
             status[slot] = {
                 ready = now >= (state.cooldowns[slot] or 0),
                 cooldownRemaining = math.max(0, (state.cooldowns[slot] or 0) - now),
@@ -16435,8 +17926,12 @@ environment.SaitamaAIv29 = {
     GetLearningStats = function()
         return {
             attacks = state.attackStats,
+            playerAttacks = state.playerAttackStats,
+            npcAttacks = state.npcAttackStats,
+            labAttacks = state.labAttackStats,
             defense = state.defenseStats,
             dodgeDirections = state.dodgeDirectionStats,
+            opponents = state.opponentProfiles,
             combos = state.learnedCombos,
             completeCombos = state.comboStats,
             lossAnalysis = getLossReport(),
@@ -16451,6 +17946,7 @@ environment.SaitamaAIv29 = {
     PrintTrackingReport = state.printTrackingReport,
     Destroy = destroyScript,
 }
+environment.SaitamaAIv29_11_14 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_13 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_12 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_10 = environment.SaitamaAIv29
@@ -16499,7 +17995,7 @@ environment.SaitamaAIv24_5 = environment.SaitamaAIv29
 environment.SaitamaAIv23 = environment.SaitamaAIv29
 environment.SaitamaAIv23_1 = environment.SaitamaAIv29
 
-state.log("SAITAMA COMBAT v29.11.13 LOADED | Metal Bat, Blade Master and additional opponent animation profiles")
+state.log("SAITAMA COMBAT v29.11.16 LOADED | Metal Bat, Blade Master and additional opponent animation profiles")
 state.log("PROVIDED RUN ID | " .. tostring(config.providedRunId) .. " | current PlaceId=" .. tostring(game.PlaceId))
 state.log("ADAPTIVE SKILLS: four-slot cooldown planning, range, context, and learned hit rate")
 state.log("M = AI | R = RECORD | Y = CAMERA LOCK | L = COMBO LAB (manual opt-in) | O = DESTROY")
@@ -16510,6 +18006,7 @@ state.log("TRACKING REPORT: getgenv().SaitamaAIv29_9.PrintTrackingReport()")
 state.log("TACTICAL DEBUG PANEL ENABLED | movement intent + threat confidence + combat state")
 state.log("ATTACK LEARNING: PER-MOVE + PER-COMBO HIT RATES, DAMAGE, PARTIAL REWARDS, AND CONTEXT")
 state.log("DAMAGE-ANIMATION LEARNING: separate JSON profile; damaging animation IDs trigger learned side-dash avoidance | file=" .. config.damageThreatSaveFile)
+state.log("ADAPTIVE POLICY: opponent-specific combo results, anti-repeat route selection, variable footwork, and context-aware M1 strings")
 state.log("GITHUB BACKUP: throttled repository Contents API sync | local plaintext token file=" .. config.githubTokenFile .. " | remote data folder=" .. config.githubDataFolder)
 state.log("ADAPTIVE TIMING: adjusts only when attack was attempted within plausible range and line of sight")
 state.log("COMBO LAB: offensive skill extensions only; side-dash mutations removed and generic M1 fallback disabled")
@@ -16552,7 +18049,7 @@ state.log("DECISION LOOP: " .. tostring(config.aiUpdateInterval) .. "s | TRACKIN
 state.log("ADAPTIVE TRACKING: smoothed velocity + acceleration prediction + opponent tendency profile")
 state.log("CONTEXT ADAPTATION: combo choice and move timing adapt to victim state")
 state.log("SAVE FILE: " .. config.saveFile)
-state.log("COMBAT HUD: redesigned draggable panel | RightShift toggles visibility")
+state.log("COMBAT HUD: tabbed combat console | RightShift toggles visibility")
 state.log("COMBO RULES: SIDE DASHES ENABLED BY DEFAULT | SKILL 2 MAX RANGE: " .. tostring(config.skillMaxRanges[2]) .. " STUDS")
 state.log("AUTO SKILL USAGE: " .. tostring(config.autoUseAvailableSkills) .. " | status: getgenv().SaitamaAIv29.PrintSkillStatus()")
 state.log("HIT CONFIRMATION: target health changes + nearest pending attack; overlapping attacks are attributed to the closest impact")
