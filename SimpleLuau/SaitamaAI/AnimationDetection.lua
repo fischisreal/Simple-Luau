@@ -119,6 +119,10 @@ local knownMoveSequences = {
         },
     }
 
+local attackTerms = {"attack", "punch", "swing", "strike", "m1", "jab", "uppercut", "slam"}
+local blockingTerms = {"blocking", "blockidle", "guarding", "guard"}
+local ignoredTerms = {"walk", "run", "idle", "jump", "fall", "land", "block", "guard", "stun", "hurt", "ragdoll", "emote", "hitstun", "gettinghit", "damaged", "hitreact"}
+
 local Detector = {}
 Detector.__index = Detector
 
@@ -178,8 +182,6 @@ function Detector:Inspect(character, getHumanoid, nameMatches, attackAnimationPr
     local bestAttack
     local bestConfidence = 0
     local now = os.clock()
-    local attackTerms = {"attack", "punch", "swing", "strike", "m1", "jab", "uppercut", "slam"}
-    local ignoredTerms = {"walk", "run", "idle", "jump", "fall", "land", "block", "guard", "stun", "hurt", "ragdoll", "emote", "hitstun", "gettinghit", "damaged", "hitreact"}
 
     for _, track in ipairs(tracks) do
         local animationName = tostring(track.Name or "")
@@ -194,7 +196,7 @@ function Detector:Inspect(character, getHumanoid, nameMatches, attackAnimationPr
 
         local numericAnimationId = string.match(animationId, "%d+")
         local excludedAnimation = numericAnimationId and self.ignoredAnimationIds[numericAnimationId] == true
-        if not excludedAnimation and not blocking and nameMatches(animationName, {"blocking", "blockidle", "guarding", "guard"}) then
+        if not excludedAnimation and not blocking and nameMatches(animationName, blockingTerms) then
             blocking = true
         end
 
