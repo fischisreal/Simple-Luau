@@ -16,7 +16,7 @@ if type(getgenv) == "function" then
     end
 end
 
-for _, name in ipairs({"SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
+for _, name in ipairs({"SaitamaAIv29_11_5", "SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_11_2", "SaitamaAIv29_11_1", "SaitamaAIv29_11_0", "SaitamaAIv29_10_24", "SaitamaAIv29_10_22", "SaitamaAIv29_10_21", "SaitamaAIv29_10_20", "SaitamaAIv29_10_17", "SaitamaAIv29_10_15", "SaitamaAIv29_10_14", "SaitamaAIv29_10_12", "SaitamaAIv29_10_11", "SaitamaAIv29_10_10", "SaitamaAIv29_10_9", "SaitamaAIv29_10_7", "SaitamaAIv29_10_4", "SaitamaAIv29_10_3", "SaitamaAIv29_10_2", "SaitamaAIv29_10_1", "SaitamaAIv29_10_0", "SaitamaAIv29_9_9", "SaitamaAIv29_9_6", "SaitamaAIv29_9_5", "SaitamaAIv29_9_4", "SaitamaAIv29_9_3", "SaitamaAIv29_9_2", "SaitamaAIv29_9", "SaitamaAIv29_8", "SaitamaAIv29_7", "SaitamaAIv29_6", "SaitamaAIv29_5", "SaitamaAIv29_4", "SaitamaAIv29_1", "SaitamaAIv29", "SaitamaAIv28", "SaitamaAIv27", "SaitamaAIv26", "SaitamaAIv25_2", "SaitamaAIv25_1", "SaitamaAIv20", "SaitamaAIv21", "SaitamaAIv22", "SaitamaAIv22_1", "SaitamaAIv23", "SaitamaAIv23_1", "SaitamaAIv24", "SaitamaAIv24_1", "SaitamaAIv24_2", "SaitamaAIv24_3", "SaitamaAIv24_4", "SaitamaAIv24_5", "SaitamaAIv25"}) do
     local previous = environment[name]
     if type(previous) == "table" and type(previous.Destroy) == "function" then
         pcall(previous.Destroy)
@@ -24,7 +24,7 @@ for _, name in ipairs({"SaitamaAIv29_11_4", "SaitamaAIv29_11_3", "SaitamaAIv29_1
 end
 
 local animationDetection
-local animationModuleVersion = "29.11.1"
+local animationModuleVersion = "29.11.5"
 local animationModuleUrl = "https://raw.githubusercontent.com/fischisreal/Simple-Luau/main/SimpleLuau/SaitamaAI/AnimationDetection.lua"
 
 do
@@ -879,7 +879,7 @@ local handleLocalDamageStampChanged
 
 function state.log(message)
     message = tostring(message)
-    print("[Saitama v29.11.4] " .. message)
+    print("[Saitama v29.11.5] " .. message)
 
     if config.webhookEnabled and not config.webhookLossReportsOnly then
         table.insert(state.logBuffer, message)
@@ -935,7 +935,7 @@ local function printWebhookStatus()
     local status = getWebhookStatus()
 
     print(string.format(
-        "[Saitama v29.11.4] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
+        "[Saitama v29.11.5] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
         tostring(status.enabled),
         tostring(status.urlConfigured),
         status.transport,
@@ -945,15 +945,15 @@ local function printWebhookStatus()
     ))
 
     if status.lastStatus then
-        print("[Saitama v29.11.4] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
+        print("[Saitama v29.11.5] WEBHOOK HTTP STATUS | " .. tostring(status.lastStatus))
     end
 
     if status.lastError ~= "" then
-        print("[Saitama v29.11.4] WEBHOOK LAST ERROR | " .. status.lastError)
+        print("[Saitama v29.11.5] WEBHOOK LAST ERROR | " .. status.lastError)
     end
 
     if not status.transportAvailable then
-        print("[Saitama v29.11.4] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
+        print("[Saitama v29.11.5] WEBHOOK BLOCKED | this executor exposes no request/http_request API. HttpService:RequestAsync cannot be used from a Roblox client script.")
     end
 
     return status
@@ -1023,7 +1023,7 @@ local function flushWebhook()
         state.webhookLastError = "Webhook URL is not configured."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.4] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
+            print("[Saitama v29.11.5] WEBHOOK NOT SENT | configure a Discord webhook URL first.")
         end
         return false
     end
@@ -1037,7 +1037,7 @@ local function flushWebhook()
         state.webhookLastError = "No executor HTTP request function is available. HttpService:RequestAsync is server-only and is not a valid LocalScript fallback."
         if not state.webhookWarned then
             state.webhookWarned = true
-            print("[Saitama v29.11.4] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
+            print("[Saitama v29.11.5] WEBHOOK NOT SENT | this JJSploit build does not expose request/http_request. Check webhook support in the executor.")
         end
         return false
     end
@@ -1066,7 +1066,7 @@ local function flushWebhook()
         for index = #batch, 1, -1 do
             table.insert(state.logBuffer, 1, batch[index])
         end
-        print("[Saitama v29.11.4] WEBHOOK ERROR | " .. state.webhookLastError)
+        print("[Saitama v29.11.5] WEBHOOK ERROR | " .. state.webhookLastError)
         return false
     end
 
@@ -1080,7 +1080,7 @@ local function flushWebhook()
             state.webhookRetryAt = 0
             state.webhookLastError = ""
             state.webhookLastStatus = result
-            print("[Saitama v29.11.4] DISCORD DELIVERED | " .. result)
+            print("[Saitama v29.11.5] DISCORD DELIVERED | " .. result)
             return
         end
 
@@ -1100,7 +1100,7 @@ local function flushWebhook()
             end
         end
 
-        print("[Saitama v29.11.4] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
+        print("[Saitama v29.11.5] DISCORD DELIVERY FAILED | " .. state.webhookLastError)
     end)
 
     return true
@@ -3888,7 +3888,7 @@ local function testWebhook()
     if not requestFunction then
         local message = "No executor request/http_request API is available. Direct Discord webhook delivery is unavailable in this executor build."
         state.webhookLastError = message
-        print("[Saitama v29.11.4] " .. message)
+        print("[Saitama v29.11.5] " .. message)
         return false, message
     end
 
@@ -13693,10 +13693,10 @@ end
 if config.webhookUrl ~= "" then
     local configured, message = configureWebhook(config.webhookUrl)
     if configured then
-        print("[Saitama v29.11.4] " .. message)
+        print("[Saitama v29.11.5] " .. message)
     else
         config.webhookUrl = ""
-        print("[Saitama v29.11.4] SAVED WEBHOOK URL REJECTED | " .. message)
+        print("[Saitama v29.11.5] SAVED WEBHOOK URL REJECTED | " .. message)
     end
 end
 
@@ -14682,7 +14682,7 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.11.2",
+    Version = "29.11.5",
     State = state,
 
     Toggle = function()
@@ -15294,6 +15294,7 @@ environment.SaitamaAIv29 = {
     PrintTrackingReport = state.printTrackingReport,
     Destroy = destroyScript,
 }
+environment.SaitamaAIv29_11_5 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_4 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_3 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_2 = environment.SaitamaAIv29
@@ -15335,7 +15336,7 @@ environment.SaitamaAIv24_5 = environment.SaitamaAIv29
 environment.SaitamaAIv23 = environment.SaitamaAIv29
 environment.SaitamaAIv23_1 = environment.SaitamaAIv29
 
-state.log("SAITAMA COMBAT v29.11.4 LOADED | MainBrain + AnimationDetection module")
+state.log("SAITAMA COMBAT v29.11.5 LOADED | MainBrain + AnimationDetection module")
 state.log("PROVIDED RUN ID | " .. tostring(config.providedRunId) .. " | current PlaceId=" .. tostring(game.PlaceId))
 state.log("ADAPTIVE SKILLS: four-slot cooldown planning, range, context, and learned hit rate")
 state.log("M = AI | R = RECORD | Y = CAMERA LOCK | L = COMBO LAB (manual opt-in) | O = DESTROY")
