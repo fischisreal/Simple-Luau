@@ -1,5 +1,5 @@
 local AnimationDetection = {
-    Version = "29.11.0",
+    Version = "29.11.1",
 }
 
 local ignoredAnimationIds = {
