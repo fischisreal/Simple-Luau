@@ -17055,7 +17055,7 @@ local function tickAI(target, distance)
     updateFeedbackUI()
 end
 
-local function setComboLabEnabled(enabled)
+state.setComboLabEnabled = function(enabled)
     enabled = enabled == true
 
     if state.comboLab.enabled == enabled then
@@ -17104,7 +17104,7 @@ local function setComboLabEnabled(enabled)
     return state.comboLab.enabled
 end
 
-local function setCameraLock(enabled)
+state.setCameraLock = function(enabled)
     state.cameraLock = enabled
     state.log(state.cameraLock and "CAMERA LOCK ENABLED" or "CAMERA LOCK DISABLED")
 end
@@ -17206,7 +17206,7 @@ state.hardTraining.play = function()
     state.comboToken = comboToken
     state.busy = true
     state.comboTarget = playbackTarget
-    setCameraLock(training.startCameraLock)
+    state.setCameraLock(training.startCameraLock)
     state.faceTarget(playbackTarget)
 
     local comboContext = {
@@ -17270,7 +17270,7 @@ state.hardTraining.play = function()
             elseif action == "MoveUp" then
                 training.heldMovement[event.key] = nil
             elseif action == "CameraLock" then
-                setCameraLock(event.enabled == true)
+                state.setCameraLock(event.enabled == true)
             elseif action == "JumpDown" or action == "JumpUp" then
                 executeComboAction({action = action}, playbackTarget, comboToken, "Hard Training", comboContext)
             elseif action == "Skill" then
@@ -17312,11 +17312,11 @@ state.hardTraining.toggle = function()
     end
 end
 
-local function isTextBoxFocused()
+state.isTextBoxFocused = function()
     return UserInputService:GetFocusedTextBox() ~= nil
 end
 
-local function destroyScript()
+state.destroyScript = function()
     if state.destroyed then return end
 
     if state.recording then
@@ -18081,11 +18081,11 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
         local name = input.KeyCode.Name
 
         if name == "O" then
-            destroyScript()
+            state.destroyScript()
             return
         end
 
-        if isTextBoxFocused() then return end
+        if state.isTextBoxFocused() then return end
 
         if name == "T" then
             if not state.physicalKeys[name] then
@@ -18161,12 +18161,12 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
         end
 
         if name == "Y" then
-            setCameraLock(not state.cameraLock)
+            state.setCameraLock(not state.cameraLock)
             return
         end
 
         if name == "L" then
-            setComboLabEnabled(not state.comboLab.enabled)
+            state.setComboLabEnabled(not state.comboLab.enabled)
             return
         end
 
@@ -18210,7 +18210,7 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
         end
 
     elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-        if isTextBoxFocused() then return end
+        if state.isTextBoxFocused() then return end
         if state.hardTraining.recording and not state.injectedMouseDown and not state.mouseClickFallback
             and os.clock() - (state.lastAIMouseAt or -math.huge) > 0.22 then
             local humanoid = state.getHumanoid(localPlayer.Character)
@@ -18298,7 +18298,7 @@ end)
 
 state.inputChangedConn = UserInputService.InputChanged:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseMovement then
-        if not isTextBoxFocused() then
+        if not state.isTextBoxFocused() then
             state.manualCameraUntil = os.clock() + config.manualCameraGrace
         end
     elseif input.UserInputType == Enum.UserInputType.Gamepad1 and input.KeyCode == Enum.KeyCode.Thumbstick1 then
@@ -18852,7 +18852,7 @@ environment.SaitamaAIv29 = {
         state.log(config.respectPlayerMovement and "PLAYER MOVEMENT PRIORITY ENABLED" or "PLAYER MOVEMENT PRIORITY DISABLED")
     end,
     ToggleCameraLock = function()
-        setCameraLock(not state.cameraLock)
+        state.setCameraLock(not state.cameraLock)
     end,
     ToggleAutoBlock = function()
         config.autoBlock = not config.autoBlock
@@ -18918,10 +18918,10 @@ environment.SaitamaAIv29 = {
         return report
     end,
     SetComboLab = function(enabled)
-        return setComboLabEnabled(enabled)
+        return state.setComboLabEnabled(enabled)
     end,
     ToggleComboLab = function()
-        return setComboLabEnabled(not state.comboLab.enabled)
+        return state.setComboLabEnabled(not state.comboLab.enabled)
     end,
     GenerateLabCombo = function()
         local generated = generateComboLabCandidate()
@@ -19381,7 +19381,7 @@ environment.SaitamaAIv29 = {
     PrintVictimStateMoves = state.printMoveStateReport,
     GetTrackingReport = state.getTrackingReport,
     PrintTrackingReport = state.printTrackingReport,
-    Destroy = destroyScript,
+    Destroy = state.destroyScript,
 }
 environment.SaitamaAIv29_11_19 = environment.SaitamaAIv29
 environment.SaitamaAIv29_11_18 = environment.SaitamaAIv29
