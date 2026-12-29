@@ -226,6 +226,10 @@ local config = {
     recentHitStunGrace = 0.36,
     comboCommitGrace = 0.92,
     comboContinuationGrace = 0.88,
+    comboChainDuration = 7.0,
+    comboChainRecentHitGrace = 1.10,
+    comboChainMaxSequences = 8,
+    comboCameraYawDegrees = 45,
     stunCacheInterval = 0.10,
     dashEvasiveCooldown = 30,
     dashEvasiveInputDuration = 0.18,
@@ -652,6 +656,13 @@ local state = {
     emergencyDodgeReadyAt = 0,
     comboCommitTarget = nil,
     comboCommitUntil = 0,
+    comboChainTarget = nil,
+    comboChainStartedAt = 0,
+    comboChainUntil = 0,
+    comboChainCount = 0,
+    comboCameraYawTarget = nil,
+    comboCameraYawOffset = 0,
+    nextComboCameraYawOffset = 1,
     evasiveReadyAt = 0,
     evasiveUsedAt = 0,
     evasiveTarget = nil,
@@ -770,6 +781,46 @@ local state = {
             shortenCombos = 0,
             wallAvoidance = 0,
             repositionBias = 0,
+            combatPolicy = {
+                version = 1,
+                samples = 0,
+                actionWeights = {
+                    ATTACK = 0,
+                    PUNISH = 0,
+                    DEFEND = 0,
+                    DASH = 0,
+                    REPOSITION = 0,
+                },
+                actionCounts = {
+                    ATTACK = 0,
+                    PUNISH = 0,
+                    DEFEND = 0,
+                    DASH = 0,
+                    REPOSITION = 0,
+                },
+                valueWeights = {
+                    bias = 0,
+                    selfHealth = 0.16,
+                    enemyLowHealth = 0.12,
+                    distanceAdvantage = 0.08,
+                    targetVulnerable = 0.24,
+                    incomingThreat = -0.28,
+                    enemyAggression = -0.08,
+                    enemyBlocking = -0.04,
+                    enemyDashing = 0.03,
+                    ownDashReady = 0.04,
+                    ownSkillReady = 0.05,
+                    lineOfSight = 0.06,
+                    closing = 0.08,
+                    selfSpeed = 0.02,
+                    enemySpeed = -0.02,
+                    targetFacingUs = 0.05,
+                    targetDodging = -0.04,
+                    localComboStage = 0.03,
+                    targetComboStage = 0.02,
+                    lastActionAge = -0.015,
+                },
+            },
         },
         lifeDamage = 0,
         lifeEventCount = 0,
@@ -780,6 +831,21 @@ local state = {
         lastFatalEvent = nil,
         lastDeathAt = 0,
     },
+    combatEmotion = {
+        arousal = 0.28,
+        confidence = 0.50,
+        aggression = 0.50,
+        caution = 0.50,
+        frustration = 0,
+        flow = 0.35,
+        lastUpdate = 0,
+    },
+    currentPolicyAction = "ATTACK",
+    currentPolicyScores = {},
+    currentPolicyReason = "balanced neutral play",
+    currentPolicyFeatures = nil,
+    shiftLockEnabled = false,
+    shiftLockRestore = nil,
     lastAttackMissAt = 0,
     lastAttackMissTarget = nil,
     lastAttackMissDistance = 0,
@@ -789,6 +855,7 @@ local state = {
     lastAttackAction = "NONE",
     activeComboAttempt = nil,
     activeDefenseAttempt = nil,
+    lastSuccessfulBlockAt = 0,
     counterOpportunityUntil = 0,
     lastTargetAttacking = false,
     nextComboIndex = 1,
@@ -3108,6 +3175,15 @@ function state.faceTarget(target, requestedLeadTime)
     local targetRoot = target and state.getRoot(target.Character)
     if not myRoot or not targetRoot then return end
 
+    if state.shiftLockEnabled and state.comboCameraYawTarget == target then
+        local camera = Workspace.CurrentCamera
+        local look = camera and Vector3.new(camera.CFrame.LookVector.X, 0, camera.CFrame.LookVector.Z)
+        if look and look.Magnitude > 0.05 then
+            myRoot.CFrame = CFrame.lookAt(myRoot.Position, myRoot.Position + look.Unit)
+            return
+        end
+    end
+
     local predictionTime = tonumber(requestedLeadTime)
     if predictionTime == nil then
         predictionTime = getAttackAimLeadTime(target)
@@ -4408,6 +4484,12 @@ local function recordLossDamage(damage, attacker, attackerCertain)
     loss.damageEvents += 1
     loss.totalDamage += damage
     loss.lifeDamage += damage
+    if state.updateCombatEmotion then state.updateCombatEmotion("DAMAGE_TAKEN") end
+    if state.updateCombatPolicy then
+        local previousState = state.currentPolicyFeatures
+        local nextState = state.getCombatStateVector(target, distance, state.threatConfidence or 0)
+        state.updateCombatPolicy("DEFEND", -5, previousState, nextState)
+    end
     loss.lastCause = cause
     loss.lastConfidence = primary.confidence
 
@@ -4527,6 +4609,10 @@ local function buildLifeLossReport(reason)
 
     if reason == "DEFEAT" then
         loss.deaths += 1
+        if state.updateCombatEmotion then state.updateCombatEmotion("PUNISHED") end
+        if state.updateCombatPolicy then
+            state.updateCombatPolicy("DEFEND", -30, state.currentPolicyFeatures, state.currentPolicyFeatures)
+        end
     end
 
     local fatalEvent = loss.lifeEvents[#loss.lifeEvents]
@@ -5434,6 +5520,13 @@ local function cancelAutomation()
     state.dashTrackingUntil = 0
     restoreCameraLock()
     state.comboTarget = nil
+    state.comboChainTarget = nil
+    state.comboChainStartedAt = 0
+    state.comboChainUntil = 0
+    state.comboChainCount = 0
+    state.comboCameraYawTarget = nil
+    state.comboCameraYawOffset = 0
+    if state.setShiftLock then state.setShiftLock(false) end
 
     releaseInjected()
     stopApproaching()
@@ -6437,6 +6530,7 @@ local function beginDefenseAttempt(action, target)
         position = root.Position,
         distance = state.distTo(target),
         context = state.getLearningContext(target),
+        policyState = state.getCombatStateVector and state.getCombatStateVector(target, state.distTo(target), state.threatConfidence or 0) or nil,
         startedAt = os.clock(),
         sawAttack = state.targetAttacking == true,
         attackIdentifier = state.targetAttackInfo and state.targetAttackInfo.identifier or nil,
@@ -6467,6 +6561,7 @@ local function finishDefenseAttempt(attempt, success, reason)
 
     if attempt.action == "BLOCK" then
         if success and attempt.blockStateConfirmed then
+            state.lastSuccessfulBlockAt = os.clock()
             state.defenseTiming.confirmedBlocks += 1
             state.defenseTiming.leadTime = math.clamp(
                 state.defenseTiming.leadTime - 0.004,
@@ -6530,6 +6625,16 @@ local function finishDefenseAttempt(attempt, success, reason)
     end
 
     recordDefenseOutcome(attempt.action, success, reason, attempt.context, attempt.target)
+    if state.updateCombatEmotion then
+        state.updateCombatEmotion(attempt.action == "BLOCK" and (success and "BLOCK_SUCCESS" or "BLOCK_FAILED")
+            or (success and "DODGE_SUCCESS" or "DODGE_FAILED"))
+    end
+    if state.updateCombatPolicy then
+        local action = attempt.action == "BLOCK" and "DEFEND" or "DASH"
+        local reward = success and (attempt.action == "BLOCK" and 2 or 4) or -5
+        local nextState = state.getCombatStateVector(attempt.target, state.distTo(attempt.target), state.threatConfidence or 0)
+        state.updateCombatPolicy(action, reward, attempt.policyState, nextState)
+    end
 end
 
 local function seedRewardTotal(stats)
@@ -6628,6 +6733,29 @@ local function finalizeComboAttempt(comboAttempt)
         punishmentPenalty = math.max(punishmentPenalty, 0.08)
     end
     quality = math.clamp(quality - punishmentPenalty - readPenalty, 0, 1)
+
+    local policyReward = anyHit and 10 or -5
+    if completionRate >= 0.95 and cleanHit then
+        policyReward += 20
+    end
+    policyReward += math.clamp(damageRatio * 10, 0, 10)
+    if playerDamaged then
+        policyReward -= 15
+    end
+    if endHealth and endHealth <= 0 then
+        policyReward += 50
+    end
+    if comboAttempt.policyAction == "PUNISH"
+        and os.clock() - (tonumber(state.lastSuccessfulBlockAt) or -math.huge) <= 2.5 then
+        policyReward += 8
+    end
+    if state.updateCombatEmotion then
+        state.updateCombatEmotion(playerDamaged and "PUNISHED" or cleanHit and "COMBO_SUCCESS" or anyHit and "HIT" or "COMBO_DROP")
+    end
+    if state.updateCombatPolicy then
+        local nextState = state.getCombatStateVector(comboAttempt.target, state.distTo(comboAttempt.target), state.threatConfidence or 0)
+        state.updateCombatPolicy(comboAttempt.policyAction or "ATTACK", policyReward, comboAttempt.policyState, nextState)
+    end
 
     local combo = comboAttempt.combo
     local targetIsNPC = state.isNPCTarget(comboAttempt.target)
@@ -11259,7 +11387,27 @@ local function loadLearnedCombos()
 
                 if type(savedLoss.policies) == "table" then
                     for name, value in pairs(state.lossLearning.policies) do
-                        state.lossLearning.policies[name] = math.clamp(tonumber(savedLoss.policies[name]) or value, 0, 8)
+                        if type(value) == "number" then
+                            state.lossLearning.policies[name] = math.clamp(tonumber(savedLoss.policies[name]) or value, 0, 8)
+                        end
+                    end
+
+                    local savedPolicy = savedLoss.policies.combatPolicy
+                    local policy = state.lossLearning.policies.combatPolicy
+                    if type(savedPolicy) == "table" and type(policy) == "table" then
+                        policy.samples = math.max(0, tonumber(savedPolicy.samples) or 0)
+                        local savedActionWeights = type(savedPolicy.actionWeights) == "table" and savedPolicy.actionWeights or {}
+                        local savedActionCounts = type(savedPolicy.actionCounts) == "table" and savedPolicy.actionCounts or {}
+                        local savedValueWeights = type(savedPolicy.valueWeights) == "table" and savedPolicy.valueWeights or {}
+                        for name, value in pairs(policy.actionWeights) do
+                            policy.actionWeights[name] = math.clamp(tonumber(savedActionWeights[name]) or value, -2, 2)
+                        end
+                        for name, value in pairs(policy.actionCounts) do
+                            policy.actionCounts[name] = math.max(0, tonumber(savedActionCounts[name]) or value)
+                        end
+                        for name, value in pairs(policy.valueWeights) do
+                            policy.valueWeights[name] = math.clamp(tonumber(savedValueWeights[name]) or value, -2, 2)
+                        end
                     end
                 end
             end
@@ -12825,6 +12973,13 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             local score = meanReward + ucb
                 + (math.clamp(tonumber(learnedScore) or 0, -10, 10) * 0.004)
                 + stateAffinity * config.adaptiveStateScoreWeight
+            local actionWeights = state.lossLearning.policies.combatPolicy.actionWeights
+            score += math.clamp(tonumber(actionWeights.ATTACK) or 0, -2, 2) * 0.035
+            if state.currentPolicyAction == "PUNISH" then
+                score += combo.tacticalRole == "PUNISH" and 0.14 or -0.025
+            elseif state.currentPolicyAction == "DEFEND" then
+                score -= 0.075
+            end
 
             if combo.characterStyle and combo.characterStyle == characterStyle then
                 score += 0.12
@@ -14063,6 +14218,32 @@ local function startRecordedCombo(combo, target, index)
         return false
     end
 
+    local comboStartAt = os.clock()
+    restoreCameraLock(target)
+    if state.comboChainTarget ~= target or comboStartAt > state.comboChainUntil then
+        state.comboChainTarget = target
+        state.comboChainStartedAt = comboStartAt
+        state.comboChainUntil = comboStartAt + config.comboChainDuration
+        state.comboChainCount = 0
+    end
+    state.comboChainCount += 1
+    state.comboCameraYawOffset = state.chooseComboCameraYaw(target)
+    state.nextComboCameraYawOffset = state.comboCameraYawOffset >= 0 and -1 or 1
+    state.comboCameraYawTarget = target
+    state.setShiftLock(true)
+    local camera = Workspace.CurrentCamera
+    local ownRoot = state.getRoot(localPlayer.Character)
+    local targetRoot = state.getRoot(target.Character)
+    if camera and ownRoot and targetRoot then
+        local aimPosition = state.getPredictedTargetPosition(target, 0.12, true) or targetRoot.Position
+        local desired = state.getYawedCameraFrame(camera, aimPosition, state.comboCameraYawOffset)
+        camera.CFrame = desired
+        local look = Vector3.new(desired.LookVector.X, 0, desired.LookVector.Z)
+        if look.Magnitude > 0.05 then
+            ownRoot.CFrame = CFrame.lookAt(ownRoot.Position, ownRoot.Position + look.Unit)
+        end
+    end
+
     state.busy = true
     state.comboTarget = target
     state.noteCombatActivity()
@@ -14113,6 +14294,8 @@ local function startRecordedCombo(combo, target, index)
         plannedAttackCount = plannedAttackCount,
         target = target,
         context = state.getLearningContext(target),
+        policyState = state.getCombatStateVector(target, comboStartDistance, state.threatConfidence or 0),
+        policyAction = combo.tacticalRole == "PUNISH" and "PUNISH" or state.currentPolicyAction == "PUNISH" and "PUNISH" or "ATTACK",
         startDistance = comboStartDistance,
         startTargetHealth = state.getHealth(target),
         startPlayerHealth = state.getHumanoid(localPlayer.Character) and state.getHumanoid(localPlayer.Character).Health or nil,
@@ -14334,6 +14517,53 @@ local function startRecordedCombo(combo, target, index)
             state.lastComboEnd = os.clock()
             state.nextComboAllowedAt = os.clock() + config.comboEndCooldown
             state.log("COMBO END | " .. combo.name)
+
+            local chainNow = os.clock()
+            local chainDistance = state.distTo(target)
+            local chainCombatState = state.getOpponentCombatState(target, chainDistance)
+            local recentConfirmedHit = state.lastConfirmedDamageCharacter == target.Character
+                and chainNow - (tonumber(state.lastConfirmedDamageAt) or 0) <= config.comboChainRecentHitGrace
+            local targetStillPinned = targetIsStunned(target)
+                or chainCombatState == "STUNNED"
+                or chainCombatState == "DOWNED"
+                or chainCombatState == "AIRBORNE"
+                or chainCombatState == "RECOVERING"
+                or chainCombatState == "GUARD_RECOVERY"
+            local canContinueChain = state.comboChainTarget == target
+                and chainNow < state.comboChainUntil
+                and state.comboChainCount < config.comboChainMaxSequences
+                and state.targetAlive(target)
+                and recentConfirmedHit
+                and targetStillPinned
+                and chainDistance <= config.attackRange + 2.5
+                and state.hasLineOfSight(target)
+                and (tonumber(comboAttempt.misses) or 0) <= 1
+                and not state.isLocalRagdolled()
+                and not state.isLocalRagdollRecovering()
+
+            if canContinueChain then
+                local nextCombo, nextIndex = getNextCombo(target, chainDistance)
+                if nextCombo then
+                    state.nextComboAllowedAt = os.clock()
+                    if startRecordedCombo(nextCombo, target, nextIndex) then
+                        state.log(string.format(
+                            "COMBO CHAIN | %s -> %s | elapsed=%.2fs",
+                            combo.name,
+                            nextCombo.name,
+                            chainNow - state.comboChainStartedAt
+                        ))
+                        return
+                    end
+                end
+            end
+
+            state.comboChainTarget = nil
+            state.comboChainStartedAt = 0
+            state.comboChainUntil = 0
+            state.comboChainCount = 0
+            state.comboCameraYawTarget = nil
+            state.comboCameraYawOffset = 0
+            state.setShiftLock(false)
         end
     end)
 
@@ -15873,6 +16103,14 @@ chooseDodgeDirection = function(target, sideOnly)
             local nextDistance = nextOffset.Magnitude
             local score = math.min(clearance, config.dodgeTravelDistance) / config.dodgeTravelDistance * 0.45
             score += math.clamp((nextDistance - toward.Magnitude) * 0.14, -1.1, 1.1)
+            local escapeScore = math.clamp((nextDistance - toward.Magnitude) / math.max(config.dodgeTravelDistance, 1), -1, 1)
+            local collisionRisk = 1 - math.clamp(clearance / math.max(config.dodgeTravelDistance, 1), 0, 1)
+            local punishOpportunity = targetVelocity.Magnitude > 0.5
+                and math.max(0, candidate.vector:Dot(targetVelocity.Unit)) or 0
+            score += escapeScore * (incomingAttack and 0.55 or 0.12)
+                + punishOpportunity * (incomingAttack and 0.06 or 0.18)
+                - collisionRisk * 0.35
+            score += math.clamp(tonumber(state.lossLearning.policies.combatPolicy.actionWeights.DASH) or 0, -2, 2) * 0.035
 
             local nextAlignment = -1
             if targetLook.Magnitude > 0.05 and nextDistance > 0.05 then
@@ -16516,6 +16754,15 @@ local function getTacticalAggression(target, humanoid, distance)
     local combatState = state.getOpponentCombatState(target, distance)
     local observedTempo = state.getObservedTempoScale()
     aggression += math.clamp((observedTempo - 1) * 0.45, -0.06, 0.06)
+    local emotion = state.combatEmotion
+    aggression += ((tonumber(emotion.aggression) or 0.5) - 0.5) * 0.10
+        + ((tonumber(emotion.flow) or 0.35) - 0.35) * 0.08
+        - ((tonumber(emotion.caution) or 0.5) - 0.5) * 0.12
+    if state.currentPolicyAction == "ATTACK" or state.currentPolicyAction == "PUNISH" then
+        aggression += 0.025
+    elseif state.currentPolicyAction == "DEFEND" then
+        aggression -= 0.045
+    end
 
     if personality == "AGGRESSIVE" then
         aggression += 0.14
@@ -16618,6 +16865,240 @@ state.updateCombatPersonality = function(target, humanoid, distance, threatConfi
     state.lastUIUpdate = 0
     state.log("AUTO PERSONALITY | " .. nextPersonality .. " | " .. reason)
     return nextPersonality
+end
+
+state.updateCombatEmotion = function(event)
+    local emotion = state.combatEmotion
+    local now = os.clock()
+    local elapsed = math.clamp(now - (tonumber(emotion.lastUpdate) or now), 0, 5)
+    local decay = 1 - math.exp(-elapsed * 0.22)
+    emotion.arousal = (tonumber(emotion.arousal) or 0.28) + (0.28 - (tonumber(emotion.arousal) or 0.28)) * decay
+    emotion.confidence = (tonumber(emotion.confidence) or 0.50) + (0.50 - (tonumber(emotion.confidence) or 0.50)) * decay
+    emotion.aggression = (tonumber(emotion.aggression) or 0.50) + (0.50 - (tonumber(emotion.aggression) or 0.50)) * decay
+    emotion.caution = (tonumber(emotion.caution) or 0.50) + (0.50 - (tonumber(emotion.caution) or 0.50)) * decay
+    emotion.frustration = (tonumber(emotion.frustration) or 0) + (0 - (tonumber(emotion.frustration) or 0)) * decay
+    emotion.flow = (tonumber(emotion.flow) or 0.35) + (0.35 - (tonumber(emotion.flow) or 0.35)) * decay
+
+    if event == "HIT" then
+        emotion.confidence += 0.04
+        emotion.aggression += 0.02
+        emotion.flow += 0.03
+    elseif event == "COMBO_SUCCESS" then
+        emotion.confidence += 0.08
+        emotion.flow += 0.12
+        emotion.frustration -= 0.08
+        emotion.caution -= 0.03
+    elseif event == "COMBO_DROP" then
+        emotion.confidence -= 0.08
+        emotion.frustration += 0.14
+        emotion.flow -= 0.15
+        emotion.caution += 0.06
+    elseif event == "PUNISHED" then
+        emotion.caution += 0.12
+        emotion.aggression -= 0.07
+        emotion.frustration += 0.05
+        emotion.arousal += 0.08
+        emotion.confidence -= 0.04
+    elseif event == "BLOCK_SUCCESS" then
+        emotion.confidence += 0.03
+        emotion.caution -= 0.03
+        emotion.flow += 0.05
+    elseif event == "BLOCK_FAILED" then
+        emotion.caution += 0.08
+        emotion.frustration += 0.06
+        emotion.arousal += 0.05
+    elseif event == "DODGE_SUCCESS" then
+        emotion.confidence += 0.04
+        emotion.flow += 0.06
+        emotion.caution -= 0.02
+    elseif event == "DODGE_FAILED" then
+        emotion.caution += 0.06
+        emotion.frustration += 0.04
+    elseif event == "DAMAGE_TAKEN" then
+        emotion.arousal += 0.10
+        emotion.caution += 0.10
+        emotion.confidence -= 0.03
+    end
+
+    emotion.arousal = math.clamp(emotion.arousal, 0, 1)
+    emotion.confidence = math.clamp(emotion.confidence, 0, 1)
+    emotion.aggression = math.clamp(emotion.aggression, 0, 1)
+    emotion.caution = math.clamp(emotion.caution, 0, 1)
+    emotion.frustration = math.clamp(emotion.frustration, 0, 1)
+    emotion.flow = math.clamp(emotion.flow, 0, 1)
+    emotion.lastUpdate = now
+end
+
+state.getCombatStateVector = function(target, distance, threatConfidence)
+    local now = os.clock()
+    local humanoid = state.getHumanoid(localPlayer.Character)
+    local targetHumanoid = target and state.getHumanoid(target.Character)
+    local root = state.getRoot(localPlayer.Character)
+    local targetRoot = target and state.getRoot(target.Character)
+    local profileKey = target and state.getTargetProfileKey(target)
+    local profile = profileKey and state.opponentProfiles[profileKey]
+    local combatState = target and state.getOpponentCombatState(target, distance or state.distTo(target)) or "UNAVAILABLE"
+    local distanceValue = tonumber(distance) or (target and state.distTo(target)) or config.engageDistance
+    local selfHealth = humanoid and humanoid.MaxHealth > 0 and humanoid.Health / humanoid.MaxHealth or 1
+    local enemyHealth = targetHumanoid and targetHumanoid.MaxHealth > 0 and targetHumanoid.Health / targetHumanoid.MaxHealth or 1
+    local tracking = target and state.getTargetTracking(target)
+    local targetVelocity = tracking and tracking.velocity or targetRoot and targetRoot.AssemblyLinearVelocity or Vector3.zero
+    local direction = root and targetRoot and Vector3.new(targetRoot.Position.X - root.Position.X, 0, targetRoot.Position.Z - root.Position.Z) or Vector3.zero
+    local closing = 0
+    if direction.Magnitude > 0.05 then
+        closing = math.clamp(-Vector3.new(targetVelocity.X, 0, targetVelocity.Z):Dot(direction.Unit) / 18, -1, 1)
+    end
+
+    local predictionConfidence = 0
+    if target then
+        local _, confidence = state.getPredictedOpponentAttack(target)
+        predictionConfidence = math.clamp(tonumber(confidence) or 0, 0, 1)
+    end
+    local selfVelocity = root and Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z) or Vector3.zero
+    local flatTargetVelocity = Vector3.new(targetVelocity.X, 0, targetVelocity.Z)
+    local targetFacingUs = 0
+    if targetRoot and direction.Magnitude > 0.05 then
+        local targetLook = Vector3.new(targetRoot.CFrame.LookVector.X, 0, targetRoot.CFrame.LookVector.Z)
+        if targetLook.Magnitude > 0.05 then
+            targetFacingUs = targetLook.Unit:Dot(-direction.Unit) >= 0.30 and 1 or 0
+        end
+    end
+    local localCharacter = localPlayer.Character
+    local localComboStage = tonumber(localCharacter and localCharacter:GetAttribute("Combo")) or 0
+    local targetComboStage = tonumber(target and target.Character and target.Character:GetAttribute("Combo")) or 0
+    local lastActionAge = math.clamp((now - (tonumber(state.lastAttackActionAt) or now)) / 3, 0, 1)
+
+    local vulnerable = combatState == "RECOVERING" or combatState == "GUARD_RECOVERY"
+        or combatState == "STUNNED" or combatState == "DOWNED" or combatState == "AIRBORNE"
+        or now <= state.counterOpportunityUntil
+    local skillReady = false
+    for slot = 1, 4 do
+        if state.isCharacterSkillAllowed(slot, false) and now >= (tonumber(state.cooldowns[slot]) or 0) then
+            skillReady = true
+            break
+        end
+    end
+
+    return {
+        bias = 1,
+        selfHealth = math.clamp(selfHealth, 0, 1),
+        enemyLowHealth = 1 - math.clamp(enemyHealth, 0, 1),
+        distanceAdvantage = 1 - math.clamp(math.abs(distanceValue - config.attackRange * 0.65) / math.max(config.engageDistance, 1), 0, 1),
+        targetVulnerable = vulnerable and 1 or 0,
+        incomingThreat = math.max(math.clamp(tonumber(threatConfidence) or state.threatConfidence or 0, 0, 1), state.targetAttacking and 0.72 or 0, predictionConfidence * 0.78),
+        enemyAggression = math.clamp(tonumber(profile and profile.attackFrequency) or 0, 0, 1),
+        enemyBlocking = math.clamp(tonumber(profile and profile.blocking) or 0, 0, 1),
+        enemyDashing = math.clamp(tonumber(profile and profile.dodging) or 0, 0, 1),
+        enemyRetreating = math.clamp(tonumber(profile and profile.retreating) or 0, 0, 1),
+        closing = closing,
+        ownDashReady = now >= (tonumber(state.dashReadyAt) or 0) and 1 or 0,
+        ownSkillReady = skillReady and 1 or 0,
+        lineOfSight = target and state.hasLineOfSight(target) and 1 or 0,
+        targetBlocking = state.targetBlocking and 1 or 0,
+        selfSpeed = math.clamp(selfVelocity.Magnitude / 24, 0, 1),
+        enemySpeed = math.clamp(flatTargetVelocity.Magnitude / 24, 0, 1),
+        targetFacingUs = targetFacingUs,
+        targetDodging = state.targetDodging and now <= state.targetDodgeUntil and 1 or 0,
+        localComboStage = math.clamp(localComboStage / 4, 0, 1),
+        targetComboStage = math.clamp(targetComboStage / 4, 0, 1),
+        lastActionAge = lastActionAge,
+    }
+end
+
+state.estimateCombatValue = function(features)
+    local policy = state.lossLearning.policies.combatPolicy
+    local weights = policy.valueWeights
+    local value = 0
+    for name, feature in pairs(features or {}) do
+        value += (tonumber(weights[name]) or 0) * (tonumber(feature) or 0)
+    end
+    return math.clamp(value, -1, 1)
+end
+
+state.updateCombatPolicy = function(action, reward, previousFeatures, nextFeatures)
+    local policy = state.lossLearning.policies.combatPolicy
+    local actions = policy.actionWeights
+    local valueWeights = policy.valueWeights
+    local features = type(previousFeatures) == "table" and previousFeatures or nextFeatures or {bias = 1}
+    local nextState = type(nextFeatures) == "table" and nextFeatures or features
+    local previousValue = state.estimateCombatValue(features)
+    local nextValue = state.estimateCombatValue(nextState)
+    local scaledReward = math.clamp((tonumber(reward) or 0) / 25, -1.2, 2)
+    local advantage = math.clamp(scaledReward + 0.86 * nextValue - previousValue, -1.5, 1.5)
+
+    for name, feature in pairs(features) do
+        valueWeights[name] = math.clamp((tonumber(valueWeights[name]) or 0) + 0.018 * advantage * (tonumber(feature) or 0), -2, 2)
+    end
+
+    action = actions[action] ~= nil and action or "ATTACK"
+    actions[action] = math.clamp((tonumber(actions[action]) or 0) + 0.045 * advantage, -2, 2)
+    policy.actionCounts[action] = (tonumber(policy.actionCounts[action]) or 0) + 1
+    policy.samples = (tonumber(policy.samples) or 0) + 1
+
+    if scaledReward >= 0.55 then
+        state.updateCombatEmotion(action == "DEFEND" and "BLOCK_SUCCESS" or "COMBO_SUCCESS")
+    elseif scaledReward <= -0.35 then
+        state.updateCombatEmotion("COMBO_DROP")
+    end
+    scheduleFeedbackSave()
+end
+
+state.evaluateCombatPolicy = function(target, distance, threatConfidence)
+    state.updateCombatEmotion()
+    local features = state.getCombatStateVector(target, distance, threatConfidence)
+    local policy = state.lossLearning.policies.combatPolicy
+    local weights = policy.actionWeights
+    local emotion = state.combatEmotion
+    local scores = {
+        ATTACK = 0.12 + features.targetVulnerable * 0.46 + features.distanceAdvantage * 0.18
+            + features.enemyLowHealth * 0.08 + features.closing * 0.06 - features.incomingThreat * 0.42
+            - features.enemyBlocking * 0.14 - features.targetDodging * 0.10
+            + (emotion.aggression - 0.5) * 0.18 + (emotion.flow - 0.35) * 0.10,
+        PUNISH = 0.08 + features.targetVulnerable * 0.62 + features.enemyAggression * 0.10
+            + features.targetFacingUs * 0.03 + (emotion.confidence - 0.5) * 0.10,
+        DEFEND = -0.08 + features.incomingThreat * 0.68 + features.enemyAggression * 0.14
+            + (1 - features.selfHealth) * 0.24 + emotion.caution * 0.12 + emotion.arousal * 0.06,
+        DASH = -0.18 + features.incomingThreat * 0.42 + (1 - features.selfHealth) * 0.16
+            + (1 - features.ownDashReady) * -0.22 + features.enemyDashing * 0.08,
+        REPOSITION = 0.05 + (1 - features.distanceAdvantage) * 0.28 + features.enemyDashing * 0.12
+            + features.enemyRetreating * 0.12 - features.incomingThreat * 0.08,
+    }
+
+    scores.PUNISH += os.clock() <= state.counterOpportunityUntil and 0.18 or 0
+    for name, score in pairs(scores) do
+        scores[name] = score + (tonumber(weights[name]) or 0)
+    end
+
+    local maximum = -math.huge
+    for _, score in pairs(scores) do
+        if score > maximum then maximum = score end
+    end
+
+    local probabilities = {}
+    local total = 0
+    for name, score in pairs(scores) do
+        local probability = math.exp(math.clamp((score - maximum) / 0.62, -8, 0))
+        probabilities[name] = probability
+        total += probability
+    end
+    local selected
+    local selectedProbability = -1
+    for name, probability in pairs(probabilities) do
+        probability /= math.max(total, 0.0001)
+        probabilities[name] = probability
+        if probability > selectedProbability then
+            selected = name
+            selectedProbability = probability
+        end
+    end
+
+    state.currentPolicyAction = selected or "ATTACK"
+    state.currentPolicyScores = probabilities
+    state.currentPolicyFeatures = features
+    state.currentPolicyReason = string.format("%s policy %.0f%% | threat %.0f%% | target=%s",
+        state.currentPolicyAction, selectedProbability * 100, features.incomingThreat * 100,
+        tostring(state.opponentStrategy or "unknown"))
+    return state.currentPolicyAction, probabilities, features
 end
 
 local function tryBaitOpponent(target, distance, playerMoving)
@@ -18239,6 +18720,11 @@ local function tickAI(target, distance)
 
     state.threatConfidence = threatConfidence
     state.threatReason = threatReason
+    state.evaluateCombatPolicy(target, distance, threatConfidence)
+    if state.currentPolicyAction == "DEFEND" and state.targetAttacking == true and distance <= config.blockRange then
+        threatConfidence = math.clamp(threatConfidence + 0.035, 0, 1)
+        state.threatConfidence = threatConfidence
+    end
     state.updateCombatPersonality(target, humanoid, distance, threatConfidence)
 
     if not playerMoving and state.tryUseTrashCan(target, distance, false) then
@@ -18781,6 +19267,83 @@ state.setCameraLock = function(enabled)
     state.log(state.cameraLock and "CAMERA LOCK ENABLED" or "CAMERA LOCK DISABLED")
 end
 
+state.setShiftLock = function(enabled)
+    enabled = enabled == true
+    if enabled == state.shiftLockEnabled then return enabled end
+
+    if enabled then
+        local humanoid = state.getHumanoid(localPlayer.Character)
+        if not humanoid then return false end
+        state.shiftLockRestore = {
+            humanoid = humanoid,
+            autoRotate = humanoid.AutoRotate,
+            cameraOffset = humanoid.CameraOffset,
+            mouseBehavior = UserInputService.MouseBehavior,
+        }
+        humanoid.AutoRotate = false
+        humanoid.CameraOffset = Vector3.new(1.75, 0, 0)
+        pcall(function()
+            UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+        end)
+        state.shiftLockEnabled = true
+        return true
+    end
+
+    local restore = state.shiftLockRestore
+    if restore then
+        local humanoid = restore.humanoid
+        if humanoid and humanoid.Parent then
+            humanoid.AutoRotate = restore.autoRotate ~= false
+            humanoid.CameraOffset = restore.cameraOffset or Vector3.zero
+        end
+        pcall(function()
+            UserInputService.MouseBehavior = restore.mouseBehavior or Enum.MouseBehavior.Default
+        end)
+    end
+    state.shiftLockRestore = nil
+    state.shiftLockEnabled = false
+    return true
+end
+
+state.getYawedCameraFrame = function(camera, aimPosition, yawDegrees)
+    local cameraPosition = camera.CFrame.Position
+    local offset = aimPosition - cameraPosition
+    local flatOffset = Vector3.new(offset.X, 0, offset.Z)
+    if flatOffset.Magnitude < 0.05 then
+        return CFrame.lookAt(cameraPosition, aimPosition)
+    end
+
+    local rotation = CFrame.fromAxisAngle(Vector3.yAxis, math.rad(tonumber(yawDegrees) or 0))
+    local rotatedOffset = rotation:VectorToWorldSpace(flatOffset)
+    local rotatedAim = cameraPosition + Vector3.new(rotatedOffset.X, offset.Y, rotatedOffset.Z)
+    return CFrame.lookAt(cameraPosition, rotatedAim)
+end
+
+state.chooseComboCameraYaw = function(target)
+    local root = state.getRoot(localPlayer.Character)
+    local targetRoot = target and state.getRoot(target.Character)
+    if not root or not targetRoot then return config.comboCameraYawDegrees * state.nextComboCameraYawOffset end
+
+    local toward = Vector3.new(targetRoot.Position.X - root.Position.X, 0, targetRoot.Position.Z - root.Position.Z)
+    if toward.Magnitude < 0.05 then return config.comboCameraYawDegrees * state.nextComboCameraYawOffset end
+    local right = Vector3.new(-toward.Unit.Z, 0, toward.Unit.X)
+    local tracking = state.getTargetTracking(target)
+    local velocity = tracking and tracking.velocity or targetRoot.AssemblyLinearVelocity
+    local lateralSpeed = Vector3.new(velocity.X, 0, velocity.Z):Dot(right)
+    local profile = state.opponentProfiles[state.getTargetProfileKey(target)]
+    local movementState = tostring(profile and (profile.predictedMovementState or profile.movementLastState) or "UNKNOWN")
+
+    if math.abs(lateralSpeed) >= 1.1 then
+        return lateralSpeed > 0 and config.comboCameraYawDegrees or -config.comboCameraYawDegrees
+    elseif movementState == "STRAFE_RIGHT" then
+        return config.comboCameraYawDegrees
+    elseif movementState == "STRAFE_LEFT" then
+        return -config.comboCameraYawDegrees
+    end
+
+    return config.comboCameraYawDegrees * state.nextComboCameraYawOffset
+end
+
 state.hardTraining.recordEvent = function(action, extra)
     local training = state.hardTraining
     if not training.recording or #training.events >= config.maxRecordEvents then return end
@@ -18796,6 +19359,7 @@ state.hardTraining.recordEvent = function(action, extra)
         facing = root and {root.CFrame.LookVector.X, root.CFrame.LookVector.Y, root.CFrame.LookVector.Z} or nil,
         cameraLook = camera and {camera.CFrame.LookVector.X, camera.CFrame.LookVector.Y, camera.CFrame.LookVector.Z} or nil,
         cameraLock = state.cameraLock,
+        shiftLock = state.shiftLockEnabled or UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter,
     }
 
     if extra then
@@ -18833,6 +19397,7 @@ state.hardTraining.stopPlayback = function(reason)
     end
 
     releaseInjected()
+    if state.setShiftLock then state.setShiftLock(false) end
     local humanoid = state.getHumanoid(localPlayer.Character)
     if humanoid and not state.isLocalRagdolled() and not state.isLocalRagdollRecovering() then humanoid:Move(Vector3.zero, false) end
     table.clear(training.heldMovement)
@@ -18956,7 +19521,11 @@ state.hardTraining.play = function()
                 training.heldMovement[event.key] = nil
             elseif action == "CameraLock" then
                 state.setCameraLock(event.enabled == true)
-            elseif action == "JumpDown" or action == "JumpUp" then
+            end
+            if type(event.shiftLock) == "boolean" then
+                state.setShiftLock(event.shiftLock)
+            end
+            if action == "JumpDown" or action == "JumpUp" then
                 executeComboAction({action = action}, playbackTarget, comboToken, "Hard Training", comboContext)
             elseif action == "Skill" then
                 executeComboAction({action = "Skill", slot = event.slot, fastFollowup = true}, playbackTarget, comboToken, "Hard Training", comboContext)
@@ -20457,18 +21026,24 @@ state.cameraBindSuccess = pcall(function()
             local navigation = state.navigation
             local dashTarget = state.dashTarget
             local activeTarget = state.busy and state.comboTarget or state.target
+            local comboCameraActive = state.busy
+                and state.comboCameraYawTarget == activeTarget
+                and math.abs(tonumber(state.comboCameraYawOffset) or 0) > 0.1
+            if state.shiftLockEnabled and not comboCameraActive and not state.busy then
+                state.setShiftLock(false)
+            end
             local cameraLockSuppressed = now < state.cameraLockPauseUntil
                 and (not state.cameraLockPauseTarget or state.cameraLockPauseTarget == activeTarget or state.cameraLockPauseTarget == dashTarget)
-            if cameraLockSuppressed or state.destroyed or state.hardTraining.recording
+            if cameraLockSuppressed and not comboCameraActive or state.destroyed or state.hardTraining.recording
                 or state.isLocalRagdolled() or state.isLocalRagdollRecovering() then return end
             local dashTrackingActive = now <= state.dashTrackingUntil and state.targetAlive(dashTarget)
             local runSteeringActive = config.autoRun and state.sprintHeld and state.approaching
                 and (state.navigationMode == "DIRECT" or state.navigationMode == "PATHFINDING" or state.navigationMode == "COMPUTING")
-            if not state.cameraLock and not runSteeringActive and not dashTrackingActive then return end
+            if not state.cameraLock and not runSteeringActive and not dashTrackingActive and not comboCameraActive then return end
             if not dashTrackingActive and now - state.lastCameraUpdate < 0.015 then return end
             state.lastCameraUpdate = now
 
-            if now < state.manualCameraUntil and not dashTrackingActive then return end
+            if now < state.manualCameraUntil and not dashTrackingActive and not comboCameraActive then return end
 
             local camera = Workspace.CurrentCamera
             if not camera then return end
@@ -20504,11 +21079,23 @@ state.cameraBindSuccess = pcall(function()
                 aimPosition = state.getPredictedTargetPosition(target, 0.14, true) or targetRoot.Position
             end
 
-            local desired = CFrame.lookAt(camera.CFrame.Position, aimPosition)
+            local desired
+            if comboCameraActive and not dashTrackingActive and not runSteeringActive then
+                desired = state.getYawedCameraFrame(camera, aimPosition, state.comboCameraYawOffset)
+            else
+                desired = CFrame.lookAt(camera.CFrame.Position, aimPosition)
+            end
             local frameDelta = math.clamp(tonumber(deltaTime) or 1 / 60, 1 / 240, 1 / 20)
             local trackingSpeed = dashTrackingActive and config.dashCameraTrackSpeed or config.cameraTrackSpeed
             local alpha = 1 - math.exp(-trackingSpeed * frameDelta)
             camera.CFrame = camera.CFrame:Lerp(desired, alpha)
+            if comboCameraActive and state.shiftLockEnabled then
+                local ownRoot = state.getRoot(localPlayer.Character)
+                local cameraLook = Vector3.new(camera.CFrame.LookVector.X, 0, camera.CFrame.LookVector.Z)
+                if ownRoot and cameraLook.Magnitude > 0.05 then
+                    ownRoot.CFrame = CFrame.lookAt(ownRoot.Position, ownRoot.Position + cameraLook.Unit)
+                end
+            end
         end
     )
 end)
