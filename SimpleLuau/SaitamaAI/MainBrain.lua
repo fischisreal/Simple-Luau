@@ -189,6 +189,8 @@ local config = {
     ultimateScanInterval = 0.50,
     m1FollowupGap = 0.16,
     skillFollowupGap = 0.16,
+    comboSkillFollowupMax = 0.28,
+    comboSkillFollowupConfirmed = 0.07,
     m1MinimumInterval = 0.18,
     m1FallbackInterval = 0.23,
     stunComboGap = 0.035,
@@ -433,7 +435,10 @@ local config = {
     directObstacleJumpDistance = 4,
     stuckCheckInterval = 1.25,
     stuckDistanceThreshold = 0.35,
-    noPathRetry = 0.75,
+    noPathRetry = 1.5,
+    noPathRetryMax = 6,
+    pathFailureLogInterval = 8,
+    pathFailureGoalResetDistance = 10,
 }
 
 local keyCodes = {
@@ -655,6 +660,9 @@ local state = {
     localRagdollCacheAt = 0,
     localRagdollCacheValue = false,
     localRagdollCacheReason = "not ragdolled",
+    localRagdollWasActive = false,
+    localRagdollRecoveryUntil = 0,
+    localRagdollControlPaused = false,
     lastAnySkillAt = -math.huge,
     lastSkillAttemptAt = -math.huge,
     lastStandaloneSkillSlot = nil,
@@ -926,7 +934,9 @@ local state = {
     lastComboEnd = 0,
 
     injectedKeys = {},
+    injectedKeyBackend = {},
     injectedMouseDown = false,
+    injectedMouseBackend = nil,
     mouseClickFallback = false,
     lastAIMouseAt = -math.huge,
 
@@ -966,6 +976,10 @@ local state = {
         lastProgressCheck = 0,
         lastProgressPosition = nil,
         failedUntil = 0,
+        pathFailureCount = 0,
+        failedTargetId = nil,
+        lastFailedGoal = nil,
+        lastFailureLogAt = -math.huge,
         lastJumpIndex = nil,
         lastJumpAt = -math.huge,
     },
@@ -1503,7 +1517,9 @@ function state.isLocalRagdolled()
     if humanoid then
         local humanoidState = humanoid:GetState()
         if humanoid.PlatformStand or humanoidState == Enum.HumanoidStateType.Physics
-            or humanoidState == Enum.HumanoidStateType.Ragdoll then
+            or humanoidState == Enum.HumanoidStateType.Ragdoll
+            or humanoidState == Enum.HumanoidStateType.FallingDown then
+            state.localRagdollWasActive = true
             state.localRagdollCacheCharacter = character
             state.localRagdollCacheAt = now
             state.localRagdollCacheValue = true
@@ -1525,6 +1541,7 @@ function state.isLocalRagdolled()
     for name, value in pairs(character:GetAttributes()) do
         local lowered = tostring(name):lower()
         if (lowered:find("ragdoll", 1, true) or lowered:find("knocked", 1, true) or lowered:find("downed", 1, true)) and active(value) then
+            state.localRagdollWasActive = true
             state.localRagdollCacheCharacter = character
             state.localRagdollCacheAt = now
             state.localRagdollCacheValue = true
@@ -1538,6 +1555,7 @@ function state.isLocalRagdolled()
         if (lowered:find("ragdoll", 1, true) or lowered:find("knocked", 1, true) or lowered:find("downed", 1, true))
             and (object:IsA("BoolValue") or object:IsA("NumberValue") or object:IsA("IntValue") or object:IsA("StringValue"))
             and active(object.Value) then
+            state.localRagdollWasActive = true
             state.localRagdollCacheCharacter = character
             state.localRagdollCacheAt = now
             state.localRagdollCacheValue = true
@@ -1546,11 +1564,39 @@ function state.isLocalRagdolled()
         end
     end
 
+    if state.localRagdollWasActive then
+        state.localRagdollWasActive = false
+        state.localRagdollRecoveryUntil = now + 0.18
+    end
+
     state.localRagdollCacheCharacter = character
     state.localRagdollCacheAt = now
     state.localRagdollCacheValue = false
     state.localRagdollCacheReason = "not ragdolled"
     return false, "not ragdolled"
+end
+
+function state.isLocalRagdollRecovering()
+    local character = localPlayer.Character
+    local humanoid = state.getHumanoid(character)
+    if not humanoid then return false end
+
+    local now = os.clock()
+    if humanoid:GetState() == Enum.HumanoidStateType.GettingUp then
+        state.localRagdollRecoveryUntil = now + 0.18
+        return true
+    end
+
+    if state.localRagdollRecoveryUntil <= 0 then return false end
+    if now < state.localRagdollRecoveryUntil then return true end
+
+    local root = state.getRoot(character)
+    if humanoid.FloorMaterial == Enum.Material.Air or root and root.CFrame.UpVector.Y < 0.75 then
+        return true
+    end
+
+    state.localRagdollRecoveryUntil = 0
+    return false
 end
 
 function state.getLocalM1Ready()
@@ -3056,7 +3102,7 @@ local function restoreCameraLock(target)
 end
 
 function state.faceTarget(target, requestedLeadTime)
-    if manualMovementActive() or cameraLockPausedFor(target) then return end
+    if manualMovementActive() or cameraLockPausedFor(target) or state.isLocalRagdolled() or state.isLocalRagdollRecovering() then return end
 
     local myRoot = state.getRoot(localPlayer.Character)
     local targetRoot = target and state.getRoot(target.Character)
@@ -5018,7 +5064,10 @@ end
 
 local function sendKey(name, down, force)
     local key = Enum.KeyCode[name]
-    if not key then return false end
+    if not key then
+        state.lastInputError = "unknown key " .. tostring(name)
+        return false
+    end
 
     local currentlyDown = state.injectedKeys[name] == true
     if currentlyDown == down and not force then
@@ -5026,50 +5075,68 @@ local function sendKey(name, down, force)
     end
 
     state.lastAIKeyAt[name] = os.clock()
+    local code = keyCodes[name]
+    local backend = not down and state.injectedKeyBackend[name] or nil
 
-    if virtualInputManager then
+    if not down and backend == "VIM" and virtualInputManager then
+        local success = pcall(function()
+            virtualInputManager:SendKeyEvent(false, key, false, game)
+        end)
+        if success then
+            state.injectedKeys[name] = nil
+            state.injectedKeyBackend[name] = nil
+            return true
+        end
+    elseif not down and backend == "KEYDOWN" and code and keyup then
+        local success = pcall(keyup, code)
+        if success then
+            state.injectedKeys[name] = nil
+            state.injectedKeyBackend[name] = nil
+            return true
+        end
+    elseif not down and backend == "KEYPRESS" and code and keyrelease then
+        local success = pcall(keyrelease, code)
+        if success then
+            state.injectedKeys[name] = nil
+            state.injectedKeyBackend[name] = nil
+            return true
+        end
+    end
+
+    if virtualInputManager and (down or backend ~= "VIM") then
         local success = pcall(function()
             virtualInputManager:SendKeyEvent(down, key, false, game)
         end)
-
         if success then
             state.injectedKeys[name] = down or nil
+            state.injectedKeyBackend[name] = down and "VIM" or nil
             return true
         end
     end
 
-    local code = keyCodes[name]
-
-    if code and keydown and keyup then
+    if code and keydown and keyup and (down or backend ~= "KEYDOWN") then
         local success = pcall(function()
-            if down then
-                keydown(code)
-            else
-                keyup(code)
-            end
+            if down then keydown(code) else keyup(code) end
         end)
-
         if success then
             state.injectedKeys[name] = down or nil
+            state.injectedKeyBackend[name] = down and "KEYDOWN" or nil
             return true
         end
     end
 
-    if code and keypress and keyrelease then
+    if code and keypress and keyrelease and (down or backend ~= "KEYPRESS") then
         local success = pcall(function()
-            if down then
-                keypress(code)
-            else
-                keyrelease(code)
-            end
+            if down then keypress(code) else keyrelease(code) end
         end)
-
         if success then
             state.injectedKeys[name] = down or nil
+            state.injectedKeyBackend[name] = down and "KEYPRESS" or nil
             return true
         end
     end
 
+    state.lastInputError = (down and "no supported key input method for " or "could not release key ") .. tostring(name)
     return false
 end
 
@@ -5144,25 +5211,55 @@ local function startAutoRun()
 end
 
 local function tapKey(name)
+    state.lastInputError = nil
     if not sendKey(name, true) then
         return false
     end
 
     task.wait(config.inputTapTime)
-    return sendKey(name, false)
+    if not sendKey(name, false, true) then
+        state.lastInputError = state.lastInputError or ("could not release " .. tostring(name))
+        return false
+    end
+    return true
 end
 
 local function sendMouse(down)
     local mouse = localPlayer:GetMouse()
     if down then state.lastAIMouseAt = os.clock() end
 
-    if virtualInputManager then
+    if not down and state.mouseClickFallback then
+        state.mouseClickFallback = false
+        state.injectedMouseBackend = nil
+        return true
+    end
+
+    local backend = not down and state.injectedMouseBackend or nil
+    if not down and backend == "VIM" and virtualInputManager then
+        local success = pcall(function()
+            virtualInputManager:SendMouseButtonEvent(mouse.X, mouse.Y, 0, false, game, 0)
+        end)
+        if success then
+            state.injectedMouseDown = false
+            state.injectedMouseBackend = nil
+            return true
+        end
+    elseif not down and backend == "PRESS" and mouse1release then
+        local success = pcall(mouse1release)
+        if success then
+            state.injectedMouseDown = false
+            state.injectedMouseBackend = nil
+            return true
+        end
+    end
+
+    if virtualInputManager and (down or backend ~= "VIM") then
         local success = pcall(function()
             virtualInputManager:SendMouseButtonEvent(mouse.X, mouse.Y, 0, down, game, 0)
         end)
-
         if success then
             state.injectedMouseDown = down
+            state.injectedMouseBackend = down and "VIM" or nil
             state.mouseClickFallback = false
             return true
         end
@@ -5172,14 +5269,16 @@ local function sendMouse(down)
         local success = pcall(mouse1press)
         if success then
             state.injectedMouseDown = true
+            state.injectedMouseBackend = "PRESS"
             return true
         end
     end
 
-    if not down and mouse1release and state.injectedMouseDown then
+    if not down and mouse1release and state.injectedMouseDown and backend ~= "PRESS" then
         local success = pcall(mouse1release)
         if success then
             state.injectedMouseDown = false
+            state.injectedMouseBackend = nil
             return true
         end
     end
@@ -5188,19 +5287,17 @@ local function sendMouse(down)
         local success = pcall(mouse1click)
         if success then
             state.mouseClickFallback = true
+            state.injectedMouseBackend = "CLICK"
             return true
         end
     end
 
-    if not down and state.mouseClickFallback then
-        state.mouseClickFallback = false
-        return true
-    end
-
+    state.lastInputError = down and "no supported mouse input method" or "could not release mouse input"
     return false
 end
 
 local function tapMouse()
+    state.lastInputError = nil
     if not sendMouse(true) then return false end
 
     local releaseAt = os.clock() + config.inputTapTime
@@ -5216,7 +5313,11 @@ local function tapMouse()
         task.wait(config.inputTapTime)
     end
 
-    return sendMouse(false)
+    if not sendMouse(false) then
+        state.lastInputError = state.lastInputError or "could not release mouse input"
+        return false
+    end
+    return true
 end
 
 local function releaseInjected()
@@ -5238,7 +5339,7 @@ local function releaseInjected()
     end
 
     for _, name in ipairs(keys) do
-        sendKey(name, false)
+        sendKey(name, false, true)
     end
 
     if state.injectedMouseDown or state.mouseClickFallback then
@@ -5443,11 +5544,18 @@ local function requestPath(target)
         return false
     end
 
+    local goal = desiredPathGoal(target, myRoot, targetRoot)
+    local targetId = state.getTargetId(target)
+    if navigation.failedTargetId == targetId and now < navigation.failedUntil then
+        if not navigation.lastFailedGoal or (goal - navigation.lastFailedGoal).Magnitude < config.pathFailureGoalResetDistance then
+            return false
+        end
+    end
+
     if now - navigation.lastCompute < config.pathRecomputeInterval then
         return false
     end
 
-    local goal = desiredPathGoal(target, myRoot, targetRoot)
     navigation.lastCompute = now
     navigation.token += 1
     navigation.computing = true
@@ -5488,8 +5596,17 @@ local function requestPath(target)
         if not createSuccess or not path then
             if token == navigation.token then
                 navigation.computing = false
-                navigation.failedUntil = os.clock() + config.noPathRetry
-                state.log("PATH FAILED | could not create path")
+                if navigation.failedTargetId ~= navigation.targetUserId then navigation.pathFailureCount = 0 end
+                navigation.failedTargetId = navigation.targetUserId
+                navigation.lastFailedGoal = goal
+                navigation.pathFailureCount = math.min((navigation.pathFailureCount or 0) + 1, 5)
+                local retryDelay = math.min(config.noPathRetry * (2 ^ math.min(navigation.pathFailureCount - 1, 3)), config.noPathRetryMax)
+                navigation.failedUntil = os.clock() + retryDelay
+                navigation.blocked = false
+                if os.clock() - (navigation.lastFailureLogAt or -math.huge) >= config.pathFailureLogInterval then
+                    navigation.lastFailureLogAt = os.clock()
+                    state.log("PATH FAILED | could not create path | retry in " .. string.format("%.1f", retryDelay) .. "s")
+                end
             end
             return
         end
@@ -5512,17 +5629,24 @@ local function requestPath(target)
                 path:Destroy()
             end)
 
-            navigation.failedUntil = os.clock() + config.noPathRetry
+            if navigation.failedTargetId ~= navigation.targetUserId then navigation.pathFailureCount = 0 end
+            navigation.failedTargetId = navigation.targetUserId
+            navigation.lastFailedGoal = goal
+            navigation.pathFailureCount = math.min((navigation.pathFailureCount or 0) + 1, 5)
+            local retryDelay = math.min(config.noPathRetry * (2 ^ math.min(navigation.pathFailureCount - 1, 3)), config.noPathRetryMax)
+            navigation.failedUntil = os.clock() + retryDelay
+            navigation.blocked = false
 
             if state.hasLineOfSight(target) then
                 navigation.forcePath = false
+            else
+                state.unreachableTargets[state.getTargetId(target)] = os.clock() + math.max(2.5, retryDelay)
             end
 
-            if not state.hasLineOfSight(target) then
-                state.unreachableTargets[state.getTargetId(target)] = os.clock() + 2.5
+            if os.clock() - (navigation.lastFailureLogAt or -math.huge) >= config.pathFailureLogInterval then
+                navigation.lastFailureLogAt = os.clock()
+                state.log("PATH FAILED | no walkable route to " .. target.Name .. " | retry in " .. string.format("%.1f", retryDelay) .. "s")
             end
-
-            state.log("PATH FAILED | no walkable route to " .. target.Name)
             return
         end
 
@@ -5532,9 +5656,17 @@ local function requestPath(target)
             pcall(function()
                 path:Destroy()
             end)
-            navigation.failedUntil = os.clock() + config.noPathRetry
-            if state.hasLineOfSight(target) then
-                navigation.forcePath = false
+            if navigation.failedTargetId ~= navigation.targetUserId then navigation.pathFailureCount = 0 end
+            navigation.failedTargetId = navigation.targetUserId
+            navigation.lastFailedGoal = goal
+            navigation.pathFailureCount = math.min((navigation.pathFailureCount or 0) + 1, 5)
+            local retryDelay = math.min(config.noPathRetry * (2 ^ math.min(navigation.pathFailureCount - 1, 3)), config.noPathRetryMax)
+            navigation.failedUntil = os.clock() + retryDelay
+            navigation.blocked = false
+            if state.hasLineOfSight(target) then navigation.forcePath = false end
+            if os.clock() - (navigation.lastFailureLogAt or -math.huge) >= config.pathFailureLogInterval then
+                navigation.lastFailureLogAt = os.clock()
+                state.log("PATH FAILED | empty waypoint result | retry in " .. string.format("%.1f", retryDelay) .. "s")
             end
             return
         end
@@ -5546,6 +5678,9 @@ local function requestPath(target)
         navigation.blocked = false
         navigation.forcePath = false
         navigation.failedUntil = 0
+        navigation.pathFailureCount = 0
+        navigation.failedTargetId = nil
+        navigation.lastFailedGoal = nil
         navigation.lastProgressCheck = os.clock()
         navigation.lastProgressPosition = myRoot.Position
         navigation.lastMoveCommand = 0
@@ -5612,6 +5747,10 @@ local function walkToward(target)
         navigation.computing = false
         clearPath()
         navigation.forcePath = false
+        navigation.failedUntil = 0
+        navigation.pathFailureCount = 0
+        navigation.failedTargetId = nil
+        navigation.lastFailedGoal = nil
     end
 
     if state.hasLineOfSight(target) and not navigation.forcePath then
@@ -5686,6 +5825,13 @@ local function walkToward(target)
     local waypoint = navigation.waypoints[navigation.waypointIndex]
 
     if not navigation.path or navigation.computing or not waypoint or navigation.blocked then
+        if not navigation.path and not navigation.computing and now < navigation.failedUntil then
+            stopAutoRun()
+            state.navigationMode = "PATH RETRY"
+            state.lastDecision = "waiting for a viable route"
+            return
+        end
+
         if navigation.computing and targetDistance > config.autoRunStopDistance then
             startAutoRun()
         elseif state.sprintHeld and targetDistance <= config.autoRunStopDistance then
@@ -13307,7 +13453,8 @@ tryGenerateCombo = function()
 end
 
 local function comboShouldContinue(token, target)
-    if state.destroyed or not state.enabled or state.recording or state.hardTraining.recording then
+    if state.destroyed or not state.enabled or state.recording or state.hardTraining.recording
+        or state.isLocalRagdolled() or state.isLocalRagdollRecovering() then
         return false
     end
 
@@ -13481,7 +13628,7 @@ local function waitForM1Ready(token, target, timeout)
     local ready = state.getLocalM1Ready()
     local minimumInterval = ready == nil and config.m1MinimumInterval or 0.12
     local minimumReadyAt = state.lastM1InputAt + minimumInterval
-    local fallbackDelay = ready == nil and config.m1FallbackInterval or math.max(config.m1FallbackInterval, 0.34)
+    local fallbackDelay = config.m1FallbackInterval
     local fallbackReadyAt = math.max(minimumReadyAt, state.lastM1InputAt + fallbackDelay)
     local deadline = os.clock() + (timeout or config.m1ReadyTimeout)
 
@@ -13627,6 +13774,7 @@ end
 
 local function executeComboAction(action, target, token, comboName, comboContext)
     if not comboShouldContinue(token, target) then
+        state.lastComboActionFailure = "COMBO INTERRUPTED | target, character state, or combo token changed"
         return false
     end
 
@@ -13678,7 +13826,7 @@ local function executeComboAction(action, target, token, comboName, comboContext
         end
 
         if state.targetBlocking == true and not state.isBehindGuard(target) and not targetIsStunned(target) then
-            state.log("COMBO INTERRUPTED | target guarding from the front; switching to rear-angle guard-break decision")
+            state.lastComboActionFailure = "COMBO INTERRUPTED | target guarding from the front"
             return false
         end
 
@@ -13724,7 +13872,7 @@ local function executeComboAction(action, target, token, comboName, comboContext
                 sendKey("Space", false)
             end
 
-            state.log("M1 INPUT FAILED")
+            state.lastComboActionFailure = "COMBO INPUT FAILED | M1 | " .. tostring(state.lastInputError or "mouse input was rejected")
             return false
         end
 
@@ -13752,13 +13900,13 @@ local function executeComboAction(action, target, token, comboName, comboContext
         local readyAt = state.cooldowns[slot]
 
         if type(readyAt) ~= "number" then
-            state.log("SKILL SKIPPED | invalid cooldown slot " .. tostring(slot))
+            state.lastComboActionFailure = "COMBO ACTION REJECTED | invalid cooldown slot " .. tostring(slot)
             return false
         end
 
         if comboContext.ultimateOnly then
             if not state.isSaitamaUltimateActive() or state.ultimateMoveUsedSlots[slot] then
-                state.log("ULTIMATE MOVE SKIPPED | slot " .. tostring(slot) .. " is unavailable in the current ultimate")
+                state.lastComboActionFailure = "COMBO ACTION REJECTED | ultimate slot " .. tostring(slot) .. " is unavailable"
                 return false
             end
         elseif os.clock() < readyAt then
@@ -13779,7 +13927,7 @@ local function executeComboAction(action, target, token, comboName, comboContext
 
         if not tapKey(key) then
             cancelAttackCheck(attackCheck)
-            state.log("SKILL INPUT FAILED | slot " .. slot)
+            state.lastComboActionFailure = "COMBO INPUT FAILED | Skill " .. tostring(slot) .. " | " .. tostring(state.lastInputError or "key input was rejected")
             return false
         end
 
@@ -13800,11 +13948,6 @@ local function executeComboAction(action, target, token, comboName, comboContext
             comboContext.uppercutDone = false
             comboContext.uppercutArmed = false
         end
-        if not action.fastFollowup then
-            local tempoScale = state.getObservedTempoScale()
-            task.wait(math.clamp(config.skillFollowupGap / tempoScale, 0.11, 0.24))
-        end
-
     elseif action.action == "JumpDown" then
         if comboContext.finisherType == "DOWNSLAM" and comboContext.m1Count >= config.downslamM1Count then
             local armed = prepareDownslam(token, target, comboContext)
@@ -13815,6 +13958,10 @@ local function executeComboAction(action, target, token, comboName, comboContext
         end
 
         comboContext.uppercutArmed = sendKey("Space", true)
+        if not comboContext.uppercutArmed then
+            state.lastComboActionFailure = "COMBO INPUT FAILED | Space | " .. tostring(state.lastInputError or "jump input was rejected")
+            return false
+        end
 
         if comboContext.uppercutArmed and not waitForLocalFlag("HoldingSpace", true, token, target, 0.14) then
             sendKey("Space", false)
@@ -14113,8 +14260,15 @@ local function startRecordedCombo(combo, target, index)
 
             if previousActionWasSkill and not action.fastFollowup then
                 local styleDelays = config.skillFollowupDelays[state.getLocalCharacterStyle()]
-                local skillDelay = styleDelays and styleDelays[previousSkillSlot]
-                replayGap = math.max(replayGap, tonumber(skillDelay) or config.skillFollowupGap)
+                local skillDelay = tonumber(styleDelays and styleDelays[previousSkillSlot]) or config.skillFollowupGap
+                local recentSkillHit = state.lastConfirmedDamageCharacter == target.Character
+                    and os.clock() - (tonumber(state.lastConfirmedDamageAt) or 0) <= config.recentHitStunGrace
+                if recentSkillHit or (tonumber(comboAttempt.currentStunChain) or 0) > 0 then
+                    skillDelay = math.min(skillDelay, config.comboSkillFollowupConfirmed)
+                else
+                    skillDelay = math.min(skillDelay, config.comboSkillFollowupMax)
+                end
+                replayGap = math.max(replayGap, skillDelay)
             end
 
             scheduledTime += replayGap
@@ -14146,8 +14300,9 @@ local function startRecordedCombo(combo, target, index)
                 state.faceTarget(target)
             end
 
+            state.lastComboActionFailure = nil
             if not executeComboAction(action, target, token, combo.name, comboContext) then
-                state.log("COMBO INPUT FAILED")
+                state.log(state.lastComboActionFailure or ("COMBO ACTION ABORTED | " .. tostring(action.action)))
                 break
             end
         end
@@ -15013,7 +15168,8 @@ end
 
 state.tryUseTrashCan = function(target, distance, allowPickup)
     if not config.trashCanEnabled or state.busy or state.dashing or state.recording
-        or state.behaviorLearningActive or manualMovementActive() or not state.targetAlive(target) then
+        or state.behaviorLearningActive or manualMovementActive() or state.isLocalRagdolled()
+        or state.isLocalRagdollRecovering() or not state.targetAlive(target) then
         return false
     end
     if state.trashCanActionBusy then return true end
@@ -15060,6 +15216,10 @@ state.tryUseTrashCan = function(target, distance, allowPickup)
         state.combatMode = "TRASH CAN THROW"
         state.lastDecision = "throwing the carried trash can at the current target"
         task.spawn(function()
+            if state.isLocalRagdolled() or state.isLocalRagdollRecovering() then
+                state.trashCanActionBusy = false
+                return
+            end
             local sent = tapMouse()
             task.wait(0.35)
             local stillHolding = state.getHeldTrashCan()
@@ -15113,6 +15273,10 @@ state.tryUseTrashCan = function(target, distance, allowPickup)
     state.combatMode = "TRASH CAN PICKUP"
     state.lastDecision = "picking up a nearby trash can while the opponent is outside immediate attack range"
     task.spawn(function()
+        if state.isLocalRagdolled() or state.isLocalRagdollRecovering() then
+            state.trashCanActionBusy = false
+            return
+        end
         local currentRoot = state.getRoot(localPlayer.Character)
         if currentRoot and trashCan.part and trashCan.part.Parent then
             local toCan = Vector3.new(trashCan.position.X - currentRoot.Position.X, 0, trashCan.position.Z - currentRoot.Position.Z)
@@ -17559,6 +17723,29 @@ local function tickAI(target, distance)
         return
     end
 
+    if state.isLocalRagdolled() and not state.localRagdollControlPaused then
+        state.localRagdollControlPaused = true
+        state.comboToken += 1
+        state.busy = false
+        state.comboTarget = nil
+        state.dashSequence += 1
+        state.dashing = false
+        state.dashIntent = nil
+        state.dashTarget = nil
+        state.dashDirection = nil
+        state.dashTrackingUntil = 0
+        state.navigation.token += 1
+        state.navigation.computing = false
+        clearPath()
+        state.navigation.forcePath = false
+        state.navigation.lastMoveCommand = 0
+        state.approaching = false
+        state.navigationMode = "NONE"
+        stopAutoRun(true)
+        releaseInjected()
+        restoreCameraLock()
+    end
+
     if not target or not state.targetAlive(target) then
         stopApproaching()
         stopAutoRun(true)
@@ -17594,16 +17781,6 @@ local function tickAI(target, distance)
     local now = os.clock()
     local labTarget = config.comboLabEnabled and state.comboLab.enabled and config.comboLabNpcOnly and state.isNPCTarget(target)
 
-    if state.handleSaitamaDeathCounterBait(target, distance, humanoid, root, now) then
-        updateFeedbackUI()
-        return
-    end
-
-    if state.evasiveTarget and (state.evasiveTarget ~= target or now > state.evasiveReassessUntil) then
-        state.evasiveTarget = nil
-        state.evasiveReassessUntil = 0
-    end
-
     if state.isLocalRagdolled() then
         if tryDashEvasive(target) then
             updateFeedbackUI()
@@ -17615,6 +17792,29 @@ local function tickAI(target, distance)
             updateFeedbackUI()
         end
         return
+    end
+
+    if state.isLocalRagdollRecovering() then
+        state.combatMode = "RECOVERING"
+        state.lastDecision = "waiting for ragdoll recovery to finish and the character to become grounded"
+        updateFeedbackUI()
+        return
+    end
+
+    if state.localRagdollControlPaused then
+        state.localRagdollControlPaused = false
+        humanoid:Move(Vector3.zero, false)
+        humanoid:MoveTo(root.Position)
+    end
+
+    if state.handleSaitamaDeathCounterBait(target, distance, humanoid, root, now) then
+        updateFeedbackUI()
+        return
+    end
+
+    if state.evasiveTarget and (state.evasiveTarget ~= target or now > state.evasiveReassessUntil) then
+        state.evasiveTarget = nil
+        state.evasiveReassessUntil = 0
     end
 
     if state.isNPCTarget(target) then
@@ -18621,7 +18821,7 @@ state.hardTraining.startRecording = function()
     state.log("HARD TRAINING | recording started; press T again to finish")
 end
 
-state.hardTraining.stopPlayback = function()
+state.hardTraining.stopPlayback = function(reason)
     local training = state.hardTraining
     if not training.playing then return end
 
@@ -18634,14 +18834,15 @@ state.hardTraining.stopPlayback = function()
 
     releaseInjected()
     local humanoid = state.getHumanoid(localPlayer.Character)
-    if humanoid then humanoid:Move(Vector3.zero, false) end
-    for key in pairs(training.heldMovement) do
-        training.heldMovement[key] = nil
-    end
+    if humanoid and not state.isLocalRagdolled() and not state.isLocalRagdollRecovering() then humanoid:Move(Vector3.zero, false) end
+    table.clear(training.heldMovement)
 
     state.busy = false
     state.comboTarget = nil
-    state.log("HARD TRAINING | playback stopped")
+    training.mode = #training.events > 0 and "READY" or "EMPTY"
+    state.log(reason == "ragdolled"
+        and "HARD TRAINING | playback stopped because the character was ragdolled"
+        or "HARD TRAINING | playback stopped")
 end
 
 state.hardTraining.stopRecording = function()
@@ -18656,6 +18857,11 @@ end
 
 state.hardTraining.play = function()
     local training = state.hardTraining
+    if state.isLocalRagdolled() or state.isLocalRagdollRecovering() then
+        state.log("HARD TRAINING | replay cannot start during ragdoll recovery")
+        return
+    end
+
     if training.playing or #training.events == 0 then
         if #training.events == 0 then state.log("HARD TRAINING | no recording available") end
         return
@@ -18695,7 +18901,15 @@ state.hardTraining.play = function()
 
     training.heldMovement = {}
     training.moveConnection = RunService.Heartbeat:Connect(function()
-        if not training.playing or training.token ~= token or not state.targetAlive(playbackTarget) then return end
+        if not training.playing or training.token ~= token then return end
+        if state.isLocalRagdolled() or state.isLocalRagdollRecovering() then
+            state.hardTraining.stopPlayback("ragdolled")
+            return
+        end
+        if not state.targetAlive(playbackTarget) then
+            state.hardTraining.stopPlayback("target lost")
+            return
+        end
 
         local humanoid = state.getHumanoid(localPlayer.Character)
         local root = state.getRoot(localPlayer.Character)
@@ -18715,7 +18929,6 @@ state.hardTraining.play = function()
 
         if movement.Magnitude > 1 then movement = movement.Unit end
         humanoid:Move(movement, false)
-        if not state.dashing then state.faceTarget(playbackTarget) end
     end)
 
     state.log("HARD TRAINING | adaptive combat replay started against " .. playbackTarget.Name)
@@ -18903,13 +19116,15 @@ state.stopObservedBehaviorPlayback = function(reason)
     sendKey("F", false)
     releaseInjected()
     local humanoid = state.getHumanoid(localPlayer.Character)
-    if humanoid then humanoid:Move(Vector3.zero, false) end
+    if humanoid and not state.isLocalRagdolled() and not state.isLocalRagdollRecovering() then humanoid:Move(Vector3.zero, false) end
     state.busy = false
     state.comboTarget = nil
     state.lastComboEnd = os.clock()
     state.nextComboAllowedAt = math.max(state.nextComboAllowedAt, os.clock() + config.comboEndCooldown)
     playback.automatic = false
-    state.log("OBSERVED COMBO REPLAY STOPPED")
+    state.log(reason == "ragdolled"
+        and "OBSERVED COMBO REPLAY STOPPED | character ragdolled; inputs released"
+        or "OBSERVED COMBO REPLAY STOPPED")
 end
 
 state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, requestedProfile, automatic, sequenceKey)
@@ -18932,6 +19147,10 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
     local target = requestedTarget or state.target
     if not state.targetAlive(target) then
         state.log("OBSERVED COMBO REPLAY SKIPPED | select a target first")
+        return false
+    end
+    if state.isLocalRagdolled() or state.isLocalRagdollRecovering() then
+        state.log("OBSERVED COMBO REPLAY SKIPPED | character is recovering")
         return false
     end
 
@@ -19003,7 +19222,15 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
     }
 
     playback.moveConnection = RunService.Heartbeat:Connect(function()
-        if not playback.playing or playback.token ~= playbackToken or not state.enabled or not state.targetAlive(target) then return end
+        if not playback.playing or playback.token ~= playbackToken then return end
+        if state.isLocalRagdolled() or state.isLocalRagdollRecovering() then
+            state.stopObservedBehaviorPlayback("ragdolled")
+            return
+        end
+        if not state.enabled or not state.targetAlive(target) then
+            state.stopObservedBehaviorPlayback("target lost")
+            return
+        end
 
         local humanoid = state.getHumanoid(localPlayer.Character)
         local root = state.getRoot(localPlayer.Character)
@@ -19027,11 +19254,6 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
         local direction = toward * movement.forward + right * movement.right
         if direction.Magnitude > 1 then direction = direction.Unit end
         humanoid:Move(direction, false)
-        if not state.dashing then
-            local yaw = tonumber(movement.bodyYawOffset) or 0
-            local facing = toward * math.cos(yaw) + right * math.sin(yaw)
-            root.CFrame = CFrame.lookAt(root.Position, root.Position + facing)
-        end
     end)
 
     state.log(string.format("OBSERVED COMBO REPLAY STARTED | source=%s | damage=%.0f%% | actions=%d", tostring(profile.playerName or "Saitama player"), (tonumber(sequence.damagePercent) or 0) * 100, #events))
@@ -19083,7 +19305,7 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
                     local healthBefore = state.getHealth(target)
                     local confirmedAt = state.lastConfirmedDamageAt
                     executeComboAction({action = "M1", finisher = finisher}, target, comboToken, "Observed Combo", comboContext)
-                    local confirmUntil = os.clock() + 0.30
+                    local confirmUntil = os.clock() + 0.16
                     local confirmed = false
                     while os.clock() < confirmUntil and playback.playing and playback.token == playbackToken
                         and comboShouldContinue(comboToken, target) do
@@ -19093,7 +19315,7 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
                             confirmed = true
                             break
                         end
-                        task.wait(0.025)
+                        task.wait(0.015)
                     end
                     if not confirmed and state.targetAlive(target) then
                         local currentDistance = state.distTo(target)
@@ -19112,7 +19334,7 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
                             local healthBefore = state.getHealth(target)
                             local confirmedAt = state.lastConfirmedDamageAt
                             executeComboAction({action = "M1"}, target, comboToken, "Observed Combo", comboContext)
-                            local confirmUntil = os.clock() + 0.28
+                            local confirmUntil = os.clock() + 0.16
                             while os.clock() < confirmUntil and playback.playing and playback.token == playbackToken
                                 and comboShouldContinue(comboToken, target) do
                                 local healthNow = state.getHealth(target)
@@ -19120,7 +19342,7 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
                                     or (state.lastConfirmedDamageCharacter == target.Character and state.lastConfirmedDamageAt > confirmedAt) then
                                     break
                                 end
-                                task.wait(0.025)
+                                task.wait(0.015)
                             end
                         else
                             completed = false
@@ -19128,7 +19350,6 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
                         end
                     else
                         executeComboAction({action = "Skill", slot = slot, fastFollowup = true}, target, comboToken, "Observed Combo", comboContext)
-                        task.wait(0.06)
                     end
                 elseif event.action == "DASH" then
                     local direction = event.direction or "Forward"
@@ -20238,7 +20459,8 @@ state.cameraBindSuccess = pcall(function()
             local activeTarget = state.busy and state.comboTarget or state.target
             local cameraLockSuppressed = now < state.cameraLockPauseUntil
                 and (not state.cameraLockPauseTarget or state.cameraLockPauseTarget == activeTarget or state.cameraLockPauseTarget == dashTarget)
-            if cameraLockSuppressed or state.destroyed or state.hardTraining.recording then return end
+            if cameraLockSuppressed or state.destroyed or state.hardTraining.recording
+                or state.isLocalRagdolled() or state.isLocalRagdollRecovering() then return end
             local dashTrackingActive = now <= state.dashTrackingUntil and state.targetAlive(dashTarget)
             local runSteeringActive = config.autoRun and state.sprintHeld and state.approaching
                 and (state.navigationMode == "DIRECT" or state.navigationMode == "PATHFINDING" or state.navigationMode == "COMPUTING")
