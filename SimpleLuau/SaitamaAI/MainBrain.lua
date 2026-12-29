@@ -77,7 +77,8 @@ local config = {
     providedRunId = 7815618175,
     ollamaEnabled = true,
     ollamaUrl = "http://127.0.0.1:11434/api/chat",
-    ollamaModel = "gemma3:1b",
+    ollamaModel = type(environment.SaitamaAIOllamaModel) == "string"
+        and environment.SaitamaAIOllamaModel ~= "" and environment.SaitamaAIOllamaModel or "gemma3:1b",
     ollamaUpdateInterval = 3.5,
     ollamaDecisionLifetime = 5.5,
     ollamaRequestTimeout = 8.0,
@@ -868,6 +869,11 @@ local state = {
     ollamaTimedOutRequestId = nil,
     ollamaRequestStartedAt = 0,
     ollamaHistory = {},
+    ollamaHealthCheckBusy = false,
+    ollamaHealthCheckId = 0,
+    ollamaHealthCheckTimedOutId = nil,
+    ollamaModelAvailable = nil,
+    ollamaAvailableModels = {},
     ollamaStatus = "CONNECTING",
     ollamaTransport = "NONE",
     ollamaAction = nil,
@@ -1179,7 +1185,143 @@ local function getRequestFunction()
     return nil, "NONE"
 end
 
-local function getOllamaStatus()
+-- Verify from inside the executor that the local Ollama API is reachable and
+-- that the configured model is installed. This is separate from combat polling.
+state.testOllamaConnection = function()
+    if state.destroyed or not config.ollamaEnabled then
+        return false, "Ollama is disabled"
+    end
+    if state.ollamaHealthCheckBusy then
+        return false, "Ollama connection check is already running"
+    end
+
+    local requestFunction, requestName = getRequestFunction()
+    if not requestFunction then
+        state.ollamaStatus = "NO HTTP"
+        state.ollamaLastError = "Executor does not expose request/http_request/http.request"
+        state.ollamaModelAvailable = false
+        if updateFeedbackUI then updateFeedbackUI() end
+        return false, state.ollamaLastError
+    end
+
+    local tagsUrl = tostring(config.ollamaUrl):gsub("/api/chat/?$", "/api/tags")
+    if tagsUrl == tostring(config.ollamaUrl) then
+        state.ollamaStatus = "CONFIG ERROR"
+        state.ollamaLastError = "ollamaUrl must end with /api/chat so the script can derive /api/tags"
+        state.ollamaModelAvailable = nil
+        if updateFeedbackUI then updateFeedbackUI() end
+        return false, state.ollamaLastError
+    end
+
+    state.ollamaHealthCheckId += 1
+    local checkId = state.ollamaHealthCheckId
+    state.ollamaHealthCheckBusy = true
+    state.ollamaHealthCheckTimedOutId = nil
+    state.ollamaStatus = "CHECKING"
+    state.ollamaTransport = requestName
+    state.ollamaLastError = ""
+    state.lastUIUpdate = 0
+
+    task.delay(6, function()
+        if state.destroyed or state.ollamaHealthCheckId ~= checkId
+            or not state.ollamaHealthCheckBusy then
+            return
+        end
+        state.ollamaHealthCheckBusy = false
+        state.ollamaHealthCheckTimedOutId = checkId
+        state.ollamaStatus = "CHECK TIMEOUT"
+        state.ollamaLastError = "Ollama /api/tags did not respond within 6 seconds"
+        state.lastUIUpdate = 0
+        if updateFeedbackUI then updateFeedbackUI() end
+    end)
+
+    task.spawn(function()
+        local callSuccess, response = pcall(requestFunction, {
+            Url = tagsUrl,
+            Method = "GET",
+            Headers = { ["Content-Type"] = "application/json" },
+        })
+
+        if state.destroyed or state.ollamaHealthCheckId ~= checkId
+            or state.ollamaHealthCheckTimedOutId == checkId then
+            return
+        end
+        state.ollamaHealthCheckBusy = false
+
+        if not callSuccess or type(response) ~= "table" then
+            state.ollamaStatus = "ERROR"
+            state.ollamaModelAvailable = false
+            state.ollamaLastError = tostring(response or "Ollama health check failed"):gsub("[%c]", " "):sub(1, 220)
+            state.lastUIUpdate = 0
+            if updateFeedbackUI then updateFeedbackUI() end
+            return
+        end
+
+        local statusCode = tonumber(response.StatusCode or response.Status or response.status_code)
+        local responseBody = tostring(response.Body or response.body or "")
+        if response.Success == false or (statusCode and (statusCode < 200 or statusCode >= 300)) then
+            state.ollamaStatus = "ERROR"
+            state.ollamaModelAvailable = false
+            state.ollamaLastError = "Ollama /api/tags HTTP " .. tostring(statusCode or "error") .. ": " .. responseBody:sub(1, 160)
+            state.lastUIUpdate = 0
+            if updateFeedbackUI then updateFeedbackUI() end
+            return
+        end
+        if not statusCode and response.Success ~= true then
+            state.ollamaStatus = "ERROR"
+            state.ollamaModelAvailable = false
+            state.ollamaLastError = "Executor did not provide an HTTP success status for /api/tags"
+            state.lastUIUpdate = 0
+            if updateFeedbackUI then updateFeedbackUI() end
+            return
+        end
+
+        local decodeSuccess, payload = pcall(function()
+            return HttpService:JSONDecode(responseBody)
+        end)
+        if not decodeSuccess or type(payload) ~= "table" or type(payload.models) ~= "table" then
+            state.ollamaStatus = "ERROR"
+            state.ollamaModelAvailable = false
+            state.ollamaLastError = "Ollama /api/tags returned unreadable JSON or no models array"
+            state.lastUIUpdate = 0
+            if updateFeedbackUI then updateFeedbackUI() end
+            return
+        end
+
+        local installedNames = {}
+        local modelFound = false
+        for _, item in ipairs(payload.models) do
+            if type(item) == "table" then
+                local installedName = tostring(item.name or item.model or "")
+                if installedName ~= "" then
+                    table.insert(installedNames, installedName)
+                    if installedName == config.ollamaModel then
+                        modelFound = true
+                    end
+                end
+            end
+        end
+
+        state.ollamaAvailableModels = installedNames
+        state.ollamaModelAvailable = modelFound
+        if modelFound then
+            state.ollamaStatus = "READY"
+            state.ollamaLastError = ""
+            state.log("OLLAMA READY | API reachable | model installed=" .. config.ollamaModel .. " | transport=" .. requestName)
+        else
+            state.ollamaStatus = "MODEL MISSING"
+            state.ollamaLastError = "Configured model '" .. config.ollamaModel .. "' was not found. Installed: "
+                .. (#installedNames > 0 and table.concat(installedNames, ", ") or "none")
+            state.log("OLLAMA MODEL MISSING | " .. state.ollamaLastError)
+        end
+        state.lastUIUpdate = 0
+        if updateFeedbackUI then updateFeedbackUI() end
+    end)
+
+    return true, "Ollama connection check started"
+end
+
+state.getOllamaStatus = function()
     local active = config.ollamaEnabled
         and state.ollamaAction ~= nil
         and os.clock() <= state.ollamaDecisionExpiresAt
@@ -1190,7 +1332,9 @@ local function getOllamaStatus()
         url = config.ollamaUrl,
         status = state.ollamaStatus,
         transport = state.ollamaTransport,
-        busy = state.ollamaBusy or state.ollamaInFlight,
+        busy = state.ollamaBusy or state.ollamaInFlight or state.ollamaHealthCheckBusy,
+        modelAvailable = state.ollamaModelAvailable,
+        availableModels = state.ollamaAvailableModels,
         action = active and state.ollamaAction or nil,
         reason = active and state.ollamaReason or nil,
         requests = state.ollamaRequests,
@@ -1199,7 +1343,7 @@ local function getOllamaStatus()
     }
 end
 
-local function getWebhookStatus()
+state.getWebhookStatus = function()
     local requestFunction, requestName = getRequestFunction()
 
     return {
@@ -1216,8 +1360,8 @@ local function getWebhookStatus()
     }
 end
 
-local function printWebhookStatus()
-    local status = getWebhookStatus()
+state.printWebhookStatus = function()
+    local status = state.getWebhookStatus()
 
     print(string.format(
         "[Saitama v29.11.19] WEBHOOK | enabled=%s | configured=%s | transport=%s | pending=%d | sent=%d | failed=%d",
@@ -22392,7 +22536,12 @@ environment.SaitamaAIv29 = {
         if config.ollamaEnabled then
             state.ollamaStatus = "CONNECTING"
             state.ollamaLastError = ""
+            state.ollamaModelAvailable = nil
+            state.ollamaHealthCheckId += 1
+            state.ollamaHealthCheckBusy = false
         else
+            state.ollamaHealthCheckId += 1
+            state.ollamaHealthCheckBusy = false
             state.ollamaStatus = "DISABLED"
             state.ollamaAction = nil
             state.ollamaTargetId = nil
@@ -22401,6 +22550,9 @@ environment.SaitamaAIv29 = {
         state.log(config.ollamaEnabled and "OLLAMA AI ENABLED" or "OLLAMA AI DISABLED")
         state.lastUIUpdate = 0
         updateFeedbackUI()
+        if config.ollamaEnabled then
+            task.defer(function() state.testOllamaConnection() end)
+        end
         return config.ollamaEnabled
     end,
     SetOllamaModel = function(model)
@@ -22418,12 +22570,18 @@ environment.SaitamaAIv29 = {
         state.ollamaDecisionExpiresAt = 0
         state.ollamaStatus = "CONNECTING"
         state.ollamaLastError = ""
+        state.ollamaModelAvailable = nil
+        state.ollamaAvailableModels = {}
+        state.ollamaHealthCheckId += 1
+        state.ollamaHealthCheckBusy = false
         state.log("OLLAMA MODEL SET | " .. model)
         state.lastUIUpdate = 0
         updateFeedbackUI()
+        task.defer(function() state.testOllamaConnection() end)
         return config.ollamaModel
     end,
-    GetOllamaStatus = getOllamaStatus,
+    TestOllamaConnection = state.testOllamaConnection,
+    GetOllamaStatus = state.getOllamaStatus,
 
     Toggle = function()
         state.enabled = not state.enabled
@@ -23024,8 +23182,8 @@ environment.SaitamaAIv29 = {
     DisableWebhook = disableWebhook,
     SendLossReport = sendCurrentLossReport,
     TestWebhook = testWebhook,
-    GetWebhookStatus = getWebhookStatus,
-    PrintWebhookStatus = printWebhookStatus,
+    GetWebhookStatus = state.getWebhookStatus,
+    PrintWebhookStatus = state.printWebhookStatus,
     SetWebhookVerbose = function(enabled)
         config.webhookLossReportsOnly = not (enabled == true)
         return not config.webhookLossReportsOnly
@@ -23132,6 +23290,13 @@ state.log("ATTACK LEARNING: PER-MOVE + PER-COMBO HIT RATES, DAMAGE, PARTIAL REWA
 state.log("DAMAGE-ANIMATION LEARNING: separate JSON profile; damaging animation IDs trigger learned side-dash avoidance | file=" .. config.damageThreatSaveFile)
 state.log("ADAPTIVE POLICY: opponent-specific combo results, anti-repeat route selection, variable footwork, and context-aware M1 strings")
 state.log("OLLAMA AI: " .. tostring(config.ollamaEnabled) .. " | model=" .. config.ollamaModel .. " | endpoint=" .. config.ollamaUrl .. " | strategic decisions update every " .. tostring(config.ollamaUpdateInterval) .. "s")
+if config.ollamaEnabled then
+    task.defer(function()
+        if not state.destroyed then
+            state.testOllamaConnection()
+        end
+    end)
+end
 state.log("GITHUB BACKUP: throttled repository Contents API sync | local plaintext token file=" .. config.githubTokenFile .. " | remote data folder=" .. config.githubDataFolder)
 state.log("ADAPTIVE TIMING: adjusts only when attack was attempted within plausible range and line of sight")
 state.log("COMBO LAB: offensive skill extensions only; side-dash mutations removed and generic M1 fallback disabled")
