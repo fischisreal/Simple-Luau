@@ -77,14 +77,16 @@ local config = {
     providedRunId = 7815618175,
     ollamaEnabled = true,
     ollamaUrl = "http://127.0.0.1:11434/api/chat",
+    ollamaBridgeUrl = "http://127.0.0.1:8765",
     ollamaModel = type(environment.SaitamaAIOllamaModel) == "string"
         and environment.SaitamaAIOllamaModel ~= "" and environment.SaitamaAIOllamaModel or "gemma3:1b",
-    -- Low-contention settings for a 4-core laptop CPU. Strategic requests are
-    -- intentionally infrequent; fast reflexes remain in the local Luau system.
-    ollamaUpdateInterval = 9.0,
-    ollamaDecisionLifetime = 10.5,
-    ollamaRequestTimeout = 14.0,
-    ollamaHistoryLimit = 8,
+    -- Roblox talks only to the fast localhost bridge. The bridge performs the
+    -- slower Ollama inference on a Python worker thread.
+    ollamaUpdateInterval = 10.0,
+    ollamaDecisionLifetime = 12.0,
+    ollamaRequestTimeout = 22.0,
+    ollamaBridgePollInterval = 0.80,
+    ollamaHistoryLimit = 6,
     ollamaActionCooldown = 2.25,
     webhookUrl = type(environment.SaitamaAIWebhookUrl) == "string" and environment.SaitamaAIWebhookUrl or (function()
         if type(readfile) ~= "function" then return "" end
@@ -874,6 +876,12 @@ local state = {
     ollamaHealthCheckBusy = false,
     ollamaHealthCheckId = 0,
     ollamaHealthCheckTimedOutId = nil,
+    ollamaBridgeAvailable = nil,
+    ollamaBridgeWorkerBusy = false,
+    ollamaPendingRequestId = nil,
+    ollamaPendingTargetId = nil,
+    ollamaPendingSince = 0,
+    ollamaNextPollAt = 0,
     ollamaModelAvailable = nil,
     ollamaAvailableModels = {},
     ollamaStatus = "CONNECTING",
@@ -1195,23 +1203,15 @@ state.testOllamaConnection = function()
         return false, "Ollama is disabled"
     end
     if state.ollamaHealthCheckBusy then
-        return false, "Ollama connection check is already running"
+        return false, "Ollama bridge check is already running"
     end
 
     local requestFunction, requestName = getRequestFunction()
     if not requestFunction then
         state.ollamaStatus = "NO HTTP"
         state.ollamaLastError = "Executor does not expose request/http_request/http.request"
+        state.ollamaBridgeAvailable = false
         state.ollamaModelAvailable = false
-        if updateFeedbackUI then updateFeedbackUI() end
-        return false, state.ollamaLastError
-    end
-
-    local tagsUrl = tostring(config.ollamaUrl):gsub("/api/chat/?$", "/api/tags")
-    if tagsUrl == tostring(config.ollamaUrl) then
-        state.ollamaStatus = "CONFIG ERROR"
-        state.ollamaLastError = "ollamaUrl must end with /api/chat so the script can derive /api/tags"
-        state.ollamaModelAvailable = nil
         if updateFeedbackUI then updateFeedbackUI() end
         return false, state.ollamaLastError
     end
@@ -1220,27 +1220,28 @@ state.testOllamaConnection = function()
     local checkId = state.ollamaHealthCheckId
     state.ollamaHealthCheckBusy = true
     state.ollamaHealthCheckTimedOutId = nil
-    state.ollamaStatus = "CHECKING"
-    state.ollamaTransport = requestName
+    state.ollamaStatus = "BRIDGE CHECK"
+    state.ollamaTransport = requestName .. " -> localhost bridge"
     state.ollamaLastError = ""
     state.lastUIUpdate = 0
 
-    task.delay(6, function()
+    task.delay(4, function()
         if state.destroyed or state.ollamaHealthCheckId ~= checkId
             or not state.ollamaHealthCheckBusy then
             return
         end
         state.ollamaHealthCheckBusy = false
         state.ollamaHealthCheckTimedOutId = checkId
-        state.ollamaStatus = "CHECK TIMEOUT"
-        state.ollamaLastError = "Ollama /api/tags did not respond within 6 seconds"
+        state.ollamaBridgeAvailable = false
+        state.ollamaStatus = "BRIDGE TIMEOUT"
+        state.ollamaLastError = "Local bridge did not respond at " .. config.ollamaBridgeUrl
         state.lastUIUpdate = 0
         if updateFeedbackUI then updateFeedbackUI() end
     end)
 
     task.spawn(function()
         local callSuccess, response = pcall(requestFunction, {
-            Url = tagsUrl,
+            Url = config.ollamaBridgeUrl .. "/health?model=" .. config.ollamaModel,
             Method = "GET",
             Headers = { ["Content-Type"] = "application/json" },
         })
@@ -1252,9 +1253,11 @@ state.testOllamaConnection = function()
         state.ollamaHealthCheckBusy = false
 
         if not callSuccess or type(response) ~= "table" then
-            state.ollamaStatus = "ERROR"
+            state.ollamaBridgeAvailable = false
             state.ollamaModelAvailable = false
-            state.ollamaLastError = tostring(response or "Ollama health check failed"):gsub("[%c]", " "):sub(1, 220)
+            state.ollamaStatus = "BRIDGE OFFLINE"
+            state.ollamaLastError = tostring(response or "Local bridge request failed")
+                :gsub("[%c]", " "):sub(1, 220)
             state.lastUIUpdate = 0
             if updateFeedbackUI then updateFeedbackUI() end
             return
@@ -1263,17 +1266,11 @@ state.testOllamaConnection = function()
         local statusCode = tonumber(response.StatusCode or response.Status or response.status_code)
         local responseBody = tostring(response.Body or response.body or "")
         if response.Success == false or (statusCode and (statusCode < 200 or statusCode >= 300)) then
-            state.ollamaStatus = "ERROR"
+            state.ollamaBridgeAvailable = false
             state.ollamaModelAvailable = false
-            state.ollamaLastError = "Ollama /api/tags HTTP " .. tostring(statusCode or "error") .. ": " .. responseBody:sub(1, 160)
-            state.lastUIUpdate = 0
-            if updateFeedbackUI then updateFeedbackUI() end
-            return
-        end
-        if not statusCode and response.Success ~= true then
-            state.ollamaStatus = "ERROR"
-            state.ollamaModelAvailable = false
-            state.ollamaLastError = "Executor did not provide an HTTP success status for /api/tags"
+            state.ollamaStatus = "BRIDGE OFFLINE"
+            state.ollamaLastError = "Bridge HTTP " .. tostring(statusCode or "error")
+                .. ": " .. responseBody:sub(1, 160)
             state.lastUIUpdate = 0
             if updateFeedbackUI then updateFeedbackUI() end
             return
@@ -1282,46 +1279,38 @@ state.testOllamaConnection = function()
         local decodeSuccess, payload = pcall(function()
             return HttpService:JSONDecode(responseBody)
         end)
-        if not decodeSuccess or type(payload) ~= "table" or type(payload.models) ~= "table" then
-            state.ollamaStatus = "ERROR"
+        if not decodeSuccess or type(payload) ~= "table" or payload.ok ~= true then
+            state.ollamaBridgeAvailable = false
             state.ollamaModelAvailable = false
-            state.ollamaLastError = "Ollama /api/tags returned unreadable JSON or no models array"
+            state.ollamaStatus = "BRIDGE ERROR"
+            state.ollamaLastError = "Local bridge returned invalid health JSON"
             state.lastUIUpdate = 0
             if updateFeedbackUI then updateFeedbackUI() end
             return
         end
 
-        local installedNames = {}
-        local modelFound = false
-        for _, item in ipairs(payload.models) do
-            if type(item) == "table" then
-                local installedName = tostring(item.name or item.model or "")
-                if installedName ~= "" then
-                    table.insert(installedNames, installedName)
-                    if installedName == config.ollamaModel then
-                        modelFound = true
-                    end
-                end
-            end
-        end
+        state.ollamaBridgeAvailable = true
+        state.ollamaBridgeWorkerBusy = payload.worker_busy == true
+        state.ollamaAvailableModels = type(payload.available_models) == "table" and payload.available_models or {}
+        state.ollamaModelAvailable = payload.model_available == true
 
-        state.ollamaAvailableModels = installedNames
-        state.ollamaModelAvailable = modelFound
-        if modelFound then
+        if payload.ollama_reachable == true and state.ollamaModelAvailable then
             state.ollamaStatus = "READY"
             state.ollamaLastError = ""
-            state.log("OLLAMA READY | API reachable | model installed=" .. config.ollamaModel .. " | transport=" .. requestName)
-        else
+            state.log("OLLAMA READY | local bridge connected | model installed=" .. config.ollamaModel)
+        elseif payload.ollama_reachable == true then
             state.ollamaStatus = "MODEL MISSING"
             state.ollamaLastError = "Configured model '" .. config.ollamaModel .. "' was not found. Installed: "
-                .. (#installedNames > 0 and table.concat(installedNames, ", ") or "none")
-            state.log("OLLAMA MODEL MISSING | " .. state.ollamaLastError)
+                .. (#state.ollamaAvailableModels > 0 and table.concat(state.ollamaAvailableModels, ", ") or "none")
+        else
+            state.ollamaStatus = "OLLAMA OFFLINE"
+            state.ollamaLastError = tostring(payload.ollama_error or "Bridge is running but cannot reach Ollama")
         end
         state.lastUIUpdate = 0
         if updateFeedbackUI then updateFeedbackUI() end
     end)
 
-    return true, "Ollama connection check started"
+    return true, "Local bridge connection check started"
 end
 
 state.getOllamaStatus = function()
@@ -1333,6 +1322,10 @@ state.getOllamaStatus = function()
         enabled = config.ollamaEnabled,
         model = config.ollamaModel,
         url = config.ollamaUrl,
+        bridgeUrl = config.ollamaBridgeUrl,
+        bridgeAvailable = state.ollamaBridgeAvailable,
+        bridgeWorkerBusy = state.ollamaBridgeWorkerBusy,
+        pendingRequestId = state.ollamaPendingRequestId,
         status = state.ollamaStatus,
         transport = state.ollamaTransport,
         busy = state.ollamaBusy or state.ollamaInFlight or state.ollamaHealthCheckBusy,
@@ -17513,12 +17506,181 @@ state.isOpponentVulnerable = function(now)
 end
 
 local function requestOllamaDecision(target, distance, threatConfidence, features, ruleAction)
-    if not config.ollamaEnabled or state.ollamaBusy or state.ollamaInFlight
-        or not target or not state.targetAlive(target) then
+    if not config.ollamaEnabled or not target or not state.targetAlive(target) then
         return
     end
 
     local now = os.clock()
+    local pendingId = state.ollamaPendingRequestId
+
+    -- Poll only the localhost bridge at a low rate. The actual Ollama generation
+    -- is performed by its Python worker and never runs inside the Roblox client.
+    if pendingId ~= nil then
+        if now - (tonumber(state.ollamaPendingSince) or now) >= config.ollamaRequestTimeout
+            and state.ollamaTimedOutRequestId ~= pendingId then
+            state.ollamaTimedOutRequestId = pendingId
+            state.ollamaStatus = "TIMEOUT"
+            state.ollamaLastError = string.format(
+                "Model decision exceeded %.1fs; local combat policy remains active",
+                config.ollamaRequestTimeout
+            )
+            state.ollamaFailures += 1
+            state.lastUIUpdate = 0
+        end
+
+        if state.ollamaInFlight or now < (tonumber(state.ollamaNextPollAt) or 0) then
+            return
+        end
+
+        local pollFunction, pollName = getRequestFunction()
+        if not pollFunction then
+            state.ollamaStatus = "NO HTTP"
+            state.ollamaLastError = "Executor HTTP request function became unavailable"
+            state.ollamaNextPollAt = now + 2
+            return
+        end
+
+        state.ollamaInFlight = true
+        state.ollamaInFlightRequestId = pendingId
+        state.ollamaNextPollAt = now + config.ollamaBridgePollInterval
+        state.ollamaTransport = pollName .. " -> localhost bridge"
+        local pollTargetId = state.ollamaPendingTargetId
+
+        task.spawn(function()
+            local callSuccess, response = pcall(pollFunction, {
+                Url = config.ollamaBridgeUrl .. "/decision?request_id=" .. tostring(pendingId),
+                Method = "GET",
+                Headers = { ["Content-Type"] = "application/json" },
+            })
+
+            if state.ollamaInFlightRequestId == pendingId then
+                state.ollamaInFlight = false
+                state.ollamaInFlightRequestId = nil
+            end
+            if state.destroyed or state.ollamaPendingRequestId ~= pendingId then
+                return
+            end
+
+            if not callSuccess or type(response) ~= "table" then
+                state.ollamaStatus = "BRIDGE ERROR"
+                state.ollamaLastError = tostring(response or "Local bridge poll failed")
+                    :gsub("[%c]", " "):sub(1, 220)
+                state.ollamaNextPollAt = os.clock() + 2
+                state.lastUIUpdate = 0
+                return
+            end
+
+            local statusCode = tonumber(response.StatusCode or response.Status or response.status_code)
+            local responseBody = tostring(response.Body or response.body or "")
+            if response.Success == false or (statusCode and (statusCode < 200 or statusCode >= 300)) then
+                state.ollamaStatus = "BRIDGE ERROR"
+                state.ollamaLastError = "Bridge poll HTTP " .. tostring(statusCode or "error")
+                    .. ": " .. responseBody:sub(1, 160)
+                state.ollamaNextPollAt = os.clock() + 2
+                state.lastUIUpdate = 0
+                return
+            end
+
+            local decodeSuccess, result = pcall(function()
+                return HttpService:JSONDecode(responseBody)
+            end)
+            if not decodeSuccess or type(result) ~= "table" then
+                state.ollamaStatus = "BRIDGE ERROR"
+                state.ollamaLastError = "Local bridge returned invalid decision JSON"
+                state.ollamaNextPollAt = os.clock() + 2
+                state.lastUIUpdate = 0
+                return
+            end
+
+            state.ollamaBridgeWorkerBusy = result.busy == true
+            if result.ready ~= true then
+                if state.ollamaTimedOutRequestId ~= pendingId then
+                    state.ollamaStatus = "THINKING"
+                    state.ollamaLastError = ""
+                end
+                state.lastUIUpdate = 0
+                return
+            end
+
+            local wasTimedOut = state.ollamaTimedOutRequestId == pendingId
+            state.ollamaPendingRequestId = nil
+            state.ollamaPendingTargetId = nil
+            state.ollamaPendingSince = 0
+            state.ollamaBusy = false
+            state.ollamaTimedOutRequestId = nil
+            state.ollamaBridgeWorkerBusy = false
+            state.ollamaLastLatency = math.max(0, os.clock() - (tonumber(state.ollamaRequestStartedAt) or os.clock()))
+
+            if wasTimedOut then
+                state.ollamaStatus = "TIMEOUT"
+                state.lastUIUpdate = 0
+                return
+            end
+
+            if result.ok ~= true then
+                state.ollamaStatus = "ERROR"
+                state.ollamaLastError = tostring(result.error or "Ollama worker failed")
+                    :gsub("[%c]", " "):sub(1, 240)
+                state.ollamaFailures += 1
+                state.lastUIUpdate = 0
+                return
+            end
+
+            if tonumber(result.request_id) ~= tonumber(pendingId)
+                or tostring(result.target_id or "") ~= tostring(pollTargetId or "")
+                or tostring(pollTargetId or "") ~= tostring(state.getTargetId(target)) then
+                state.ollamaStatus = "STALE"
+                state.ollamaLastError = "Discarded decision for an old request or opponent"
+                state.lastUIUpdate = 0
+                return
+            end
+
+            local action = string.upper(tostring(result.action or "")):gsub("[^A-Z_]", "")
+            if not state.ollamaActionSet[action] then
+                state.ollamaStatus = "ERROR"
+                state.ollamaLastError = "Bridge returned an unsupported action"
+                state.ollamaFailures += 1
+                state.lastUIUpdate = 0
+                return
+            end
+
+            local reason = tostring(result.reason or "model decision"):gsub("[%c]", " ")
+            reason = reason:match("^%s*(.-)%s*$") or "model decision"
+            if #reason > 100 then reason = reason:sub(1, 100) end
+
+            if os.clock() - (tonumber(state.ollamaRequestStartedAt) or os.clock()) > config.ollamaDecisionLifetime then
+                state.ollamaStatus = "STALE"
+                state.ollamaLastError = "Decision arrived after its combat snapshot expired"
+                state.ollamaFailures += 1
+                state.lastUIUpdate = 0
+                return
+            end
+
+            local safeFallback = tostring(ruleAction or state.currentPolicyAction or "ATTACK")
+            if not state.ollamaActionSet[safeFallback] then safeFallback = "ATTACK" end
+            if action == "PUNISH" and not state.isOpponentVulnerable(os.clock()) then
+                action = safeFallback
+                reason = "no punish window; using the local policy"
+            elseif action == "DEFEND" and state.targetAttacking ~= true then
+                action = safeFallback
+                reason = "no confirmed attack cue; using the local policy"
+            end
+
+            state.ollamaAction = action
+            state.ollamaReason = reason
+            state.ollamaTargetId = pollTargetId
+            state.ollamaDecisionExpiresAt = os.clock() + config.ollamaDecisionLifetime
+            state.ollamaLastResponseAt = os.clock()
+            state.ollamaLastError = ""
+            state.ollamaStatus = "ONLINE"
+            state.lastUIUpdate = 0
+        end)
+        return
+    end
+
+    if state.ollamaBusy or state.ollamaInFlight then
+        return
+    end
     if now - state.ollamaLastRequestAt < config.ollamaUpdateInterval then
         return
     end
@@ -17530,7 +17692,7 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
         state.ollamaLastError = "Executor does not expose request/http_request/http.request"
         if not state.ollamaWarned then
             state.ollamaWarned = true
-            state.log("OLLAMA UNAVAILABLE | executor does not expose an HTTP request function")
+            state.log("OLLAMA BRIDGE UNAVAILABLE | executor has no HTTP request function")
         end
         return
     end
@@ -17599,9 +17761,9 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
         predictedAttackKind = tostring(predictedInfo and predictedInfo.animationKind or "UNKNOWN"),
         predictedAttackConfidence = math.floor((tonumber(predictedConfidence) or 0) * 100 + 0.5),
         incomingThreatPercent = math.floor((tonumber(threatConfidence) or 0) * 100 + 0.5),
-        threatReason = tostring(state.threatReason or "none"):gsub("[%c]", " "):sub(1, 120),
+        threatReason = tostring(state.threatReason or "none"):gsub("[%c]", " "):sub(1, 100),
         opponentStrategy = tostring(state.opponentStrategy or "UNKNOWN"),
-        opponentStrategyReason = tostring(state.opponentStrategyReason or "none"):gsub("[%c]", " "):sub(1, 100),
+        opponentStrategyReason = tostring(state.opponentStrategyReason or "none"):gsub("[%c]", " "):sub(1, 90),
         opponentProfile = {
             attackFrequency = tonumber(profile and profile.attackFrequency) or 0,
             blocking = tonumber(profile and profile.blocking) or 0,
@@ -17638,15 +17800,13 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
                 required = {"action", "reason"},
                 additionalProperties = false,
             },
-            -- Keep the model resident and limit CPU concurrency so Roblox has
-            -- CPU time available. The response only needs a compact action JSON.
-            keep_alive = "30m",
+            keep_alive = "10m",
             options = {
                 temperature = 0.0,
-                num_predict = 32,
+                num_predict = 24,
                 num_ctx = 1024,
-                num_batch = 32,
-                num_thread = 2,
+                num_batch = 16,
+                num_thread = 1,
             },
             messages = {
                 {
@@ -17668,33 +17828,45 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
         return
     end
 
-    state.ollamaBusy = true
-    state.ollamaInFlight = true
     state.ollamaRequestId += 1
-    state.ollamaInFlightRequestId = state.ollamaRequestId
-    state.ollamaRequestStartedAt = now
-    state.ollamaTimedOutRequestId = nil
-    state.ollamaStatus = "THINKING"
-    state.ollamaTransport = requestName
-    state.ollamaRequests += 1
-
     local requestId = state.ollamaRequestId
     local targetId = state.getTargetId(target)
+    local envelopeSuccess, envelopeBody = pcall(function()
+        return HttpService:JSONEncode({
+            request_id = requestId,
+            target_id = tostring(targetId),
+            payload = requestBody,
+        })
+    end)
+    if not envelopeSuccess then
+        state.ollamaStatus = "ERROR"
+        state.ollamaLastError = "Bridge envelope encoding failed: " .. tostring(envelopeBody)
+        state.ollamaFailures += 1
+        return
+    end
 
-    -- The executor's request function may not support a timeout parameter. This
-    -- watchdog expires the decision and leaves the in-flight lock in place until
-    -- that call actually returns, preventing an accumulation of hung requests.
+    state.ollamaBusy = true
+    state.ollamaInFlight = true
+    state.ollamaInFlightRequestId = requestId
+    state.ollamaPendingRequestId = requestId
+    state.ollamaPendingTargetId = tostring(targetId)
+    state.ollamaPendingSince = now
+    state.ollamaRequestStartedAt = now
+    state.ollamaNextPollAt = now + 0.55
+    state.ollamaTimedOutRequestId = nil
+    state.ollamaStatus = "SUBMITTING"
+    state.ollamaTransport = requestName .. " -> localhost bridge"
+    state.ollamaRequests += 1
+
     task.delay(config.ollamaRequestTimeout, function()
-        if state.destroyed or requestId ~= state.ollamaRequestId
-            or state.ollamaInFlightRequestId ~= requestId or not state.ollamaInFlight then
+        if state.destroyed or state.ollamaPendingRequestId ~= requestId
+            or state.ollamaTimedOutRequestId == requestId then
             return
         end
-
-        state.ollamaBusy = false
         state.ollamaTimedOutRequestId = requestId
         state.ollamaStatus = "TIMEOUT"
         state.ollamaLastError = string.format(
-            "Ollama request exceeded %.1fs; continuing with the local combat policy",
+            "Ollama worker exceeded %.1fs; combat continues on the local policy",
             config.ollamaRequestTimeout
         )
         state.ollamaFailures += 1
@@ -17704,113 +17876,68 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
 
     task.spawn(function()
         local callSuccess, response = pcall(requestFunction, {
-            Url = config.ollamaUrl,
+            Url = config.ollamaBridgeUrl .. "/submit",
             Method = "POST",
             Headers = { ["Content-Type"] = "application/json" },
-            Body = requestBody,
+            Body = envelopeBody,
         })
 
         if state.ollamaInFlightRequestId == requestId then
             state.ollamaInFlight = false
             state.ollamaInFlightRequestId = nil
-            state.ollamaLastLatency = math.max(0, os.clock() - (tonumber(state.ollamaRequestStartedAt) or os.clock()))
         end
-        if state.destroyed or requestId ~= state.ollamaRequestId then
+        if state.destroyed or state.ollamaPendingRequestId ~= requestId then
             return
-        end
-        if state.ollamaTimedOutRequestId == requestId then
-            -- Discard a late answer: it is stale and must not drive combat.
-            state.lastUIUpdate = 0
-            return
-        end
-
-        state.ollamaBusy = false
-
-        local function failOllama(message)
-            state.ollamaStatus = "ERROR"
-            state.ollamaLastError = tostring(message or "Ollama request failed"):gsub("[%c]", " "):sub(1, 240)
-            state.ollamaFailures += 1
-            state.lastUIUpdate = 0
         end
 
         if not callSuccess or type(response) ~= "table" then
-            failOllama(response or "Ollama request failed")
+            state.ollamaBusy = false
+            state.ollamaPendingRequestId = nil
+            state.ollamaPendingTargetId = nil
+            state.ollamaPendingSince = 0
+            state.ollamaStatus = "BRIDGE OFFLINE"
+            state.ollamaLastError = tostring(response or "Could not submit to local bridge")
+                :gsub("[%c]", " "):sub(1, 220)
+            state.ollamaFailures += 1
+            state.lastUIUpdate = 0
             return
         end
 
         local statusCode = tonumber(response.StatusCode or response.Status or response.status_code)
         local responseBody = tostring(response.Body or response.body or "")
         if response.Success == false or (statusCode and (statusCode < 200 or statusCode >= 300)) then
-            failOllama("Ollama HTTP " .. tostring(statusCode or "error") .. ": " .. responseBody:sub(1, 160))
-            return
-        end
-        if not statusCode and response.Success ~= true then
-            failOllama("Executor did not provide an HTTP success status")
-            return
-        end
-
-        local decodeSuccess, decoded = pcall(function()
-            return HttpService:JSONDecode(responseBody)
-        end)
-        if not decodeSuccess or type(decoded) ~= "table" or type(decoded.message) ~= "table"
-            or type(decoded.message.content) ~= "string" then
-            failOllama("Ollama returned an unreadable chat response")
-            return
-        end
-
-        local parseSuccess, decision = pcall(function()
-            return HttpService:JSONDecode(decoded.message.content)
-        end)
-        if not parseSuccess or type(decision) ~= "table" then
-            failOllama("Ollama response did not contain valid decision JSON")
-            return
-        end
-
-        local action = string.upper(tostring(decision.action or "")):gsub("[^A-Z_]", "")
-        if not state.ollamaActionSet[action] then
-            failOllama("Ollama returned an unsupported action")
-            return
-        end
-
-        local reason = tostring(decision.reason or "model decision"):gsub("[%c]", " ")
-        reason = reason:match("^%s*(.-)%s*$") or "model decision"
-        if #reason > 100 then
-            reason = reason:sub(1, 100)
-        end
-
-        -- Reject strategically invalid defensive actions before they become
-        -- active. The normal rule policy remains the fallback for that response.
-        local vulnerableAtRequest = snapshot.targetState == "RECOVERING"
-            or snapshot.targetState == "GUARD_RECOVERY"
-            or snapshot.targetState == "STUNNED"
-            or snapshot.targetState == "DOWNED"
-            or snapshot.targetState == "AIRBORNE"
-            or snapshot.counterOpportunity == true
-        if action == "PUNISH" and not vulnerableAtRequest then
-            action = tostring(ruleAction or "ATTACK")
-            if not state.ollamaActionSet[action] then action = "ATTACK" end
-            reason = "no punish window; using the local policy"
-        elseif action == "DEFEND" and snapshot.targetAttacking ~= true then
-            action = tostring(ruleAction or "ATTACK")
-            if not state.ollamaActionSet[action] then action = "ATTACK" end
-            reason = "no confirmed attack cue; using the local policy"
-        end
-
-        if os.clock() - (tonumber(state.ollamaRequestStartedAt) or os.clock()) > config.ollamaDecisionLifetime then
-            state.ollamaStatus = "STALE"
-            state.ollamaLastError = "Ollama response arrived after its combat snapshot expired"
+            state.ollamaBusy = false
+            state.ollamaPendingRequestId = nil
+            state.ollamaPendingTargetId = nil
+            state.ollamaPendingSince = 0
+            state.ollamaStatus = statusCode == 409 and "BRIDGE BUSY" or "BRIDGE ERROR"
+            state.ollamaLastError = "Bridge submit HTTP " .. tostring(statusCode or "error")
+                .. ": " .. responseBody:sub(1, 180)
             state.ollamaFailures += 1
             state.lastUIUpdate = 0
             return
         end
 
-        state.ollamaAction = action
-        state.ollamaReason = reason
-        state.ollamaTargetId = targetId
-        state.ollamaDecisionExpiresAt = os.clock() + config.ollamaDecisionLifetime
-        state.ollamaLastResponseAt = os.clock()
-        state.ollamaLastError = ""
-        state.ollamaStatus = "ONLINE"
+        local decodeSuccess, payload = pcall(function()
+            return HttpService:JSONDecode(responseBody)
+        end)
+        if not decodeSuccess or type(payload) ~= "table" or payload.accepted ~= true then
+            state.ollamaBusy = false
+            state.ollamaPendingRequestId = nil
+            state.ollamaPendingTargetId = nil
+            state.ollamaPendingSince = 0
+            state.ollamaStatus = "BRIDGE ERROR"
+            state.ollamaLastError = tostring(type(payload) == "table" and payload.error or "Bridge rejected the request")
+            state.ollamaFailures += 1
+            state.lastUIUpdate = 0
+            return
+        end
+
+        state.ollamaBridgeWorkerBusy = true
+        if state.ollamaTimedOutRequestId ~= requestId then
+            state.ollamaStatus = "THINKING"
+            state.ollamaLastError = ""
+        end
         state.lastUIUpdate = 0
     end)
 end
@@ -22542,6 +22669,9 @@ environment.SaitamaAIv29 = {
         state.ollamaBusy = false
         state.ollamaInFlight = false
         state.ollamaInFlightRequestId = nil
+        state.ollamaPendingRequestId = nil
+        state.ollamaPendingTargetId = nil
+        state.ollamaPendingSince = 0
         state.ollamaTimedOutRequestId = nil
         state.ollamaLastRequestAt = -math.huge
         if config.ollamaEnabled then
@@ -22574,6 +22704,9 @@ environment.SaitamaAIv29 = {
         state.ollamaBusy = false
         state.ollamaInFlight = false
         state.ollamaInFlightRequestId = nil
+        state.ollamaPendingRequestId = nil
+        state.ollamaPendingTargetId = nil
+        state.ollamaPendingSince = 0
         state.ollamaTimedOutRequestId = nil
         state.ollamaLastRequestAt = -math.huge
         state.ollamaAction = nil
@@ -23300,7 +23433,7 @@ state.log("TACTICAL DEBUG PANEL ENABLED | movement intent + threat confidence + 
 state.log("ATTACK LEARNING: PER-MOVE + PER-COMBO HIT RATES, DAMAGE, PARTIAL REWARDS, AND CONTEXT")
 state.log("DAMAGE-ANIMATION LEARNING: separate JSON profile; damaging animation IDs trigger learned side-dash avoidance | file=" .. config.damageThreatSaveFile)
 state.log("ADAPTIVE POLICY: opponent-specific combo results, anti-repeat route selection, variable footwork, and context-aware M1 strings")
-state.log("OLLAMA AI: " .. tostring(config.ollamaEnabled) .. " | model=" .. config.ollamaModel .. " | endpoint=" .. config.ollamaUrl .. " | strategic decisions update every " .. tostring(config.ollamaUpdateInterval) .. "s | CPU threads=2 | compact JSON")
+state.log("OLLAMA AI: " .. tostring(config.ollamaEnabled) .. " | model=" .. config.ollamaModel .. " | endpoint=" .. config.ollamaUrl .. " | strategic decisions update every " .. tostring(config.ollamaUpdateInterval) .. "s | CPU threads=1 via local bridge | compact JSON")
 if config.ollamaEnabled then
     task.defer(function()
         if not state.destroyed then
