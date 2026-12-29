@@ -718,6 +718,8 @@ local state = {
         startedAt = nil,
         matchId = nil,
         startCameraLock = false,
+        targetPlayer = nil,
+        targetModel = nil,
         token = 0,
         heldMovement = {},
         moveConnection = nil,
@@ -19533,10 +19535,17 @@ state.hardTraining.recordEvent = function(action, extra)
     local root = state.getRoot(character)
     local humanoid = state.getHumanoid(character)
     local camera = Workspace.CurrentCamera
-    local target = state.targetAlive(state.target) and state.target
+    local targetModel = training.targetModel
+    if targetModel and (not targetModel.Parent or not state.getHumanoid(targetModel)
+        or state.getHumanoid(targetModel).Health <= 0) then
+        training.targetModel = nil
+        targetModel = nil
+    end
+    local target = not targetModel and (state.targetAlive(state.target) and state.target
         or state.targetAlive(state.cachedTarget) and state.cachedTarget
-        or nil
-    local targetCharacter = target and target.Character
+        or state.targetAlive(training.targetPlayer) and training.targetPlayer
+        or nil) or nil
+    local targetCharacter = targetModel or target and target.Character
     local targetRoot = state.getRoot(targetCharacter)
     local targetHumanoid = state.getHumanoid(targetCharacter)
     local selfVelocity = root and root.AssemblyLinearVelocity or Vector3.zero
@@ -19586,7 +19595,11 @@ state.hardTraining.recordEvent = function(action, extra)
         self_ragdolled = state.isLocalRagdolled(),
         self_blocking = getLocalBlockingState() == true or selfCombat and selfCombat.blocking == true,
         self_grounded = humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air,
-        enemy_stunned = target ~= nil and targetIsStunned(target) or false,
+        enemy_stunned = target and targetIsStunned(target) == true
+            or targetCharacter ~= nil and state.inspectCharacterSignal(targetCharacter, {
+                "stunned", "isstunned", "hitstun", "hitstunned", "stagger", "staggered", "incapacitated"
+            }) == true
+            or false,
         enemy_ragdolled = targetCharacter ~= nil and (
             targetCharacter:GetAttribute("Ragdolled") == true
             or targetCharacter:GetAttribute("Ragdoll") == true
@@ -19613,6 +19626,31 @@ state.hardTraining.recordEvent = function(action, extra)
     table.insert(training.events, event)
 end
 
+state.hardTraining.findDummyTarget = function()
+    local root = state.getRoot(localPlayer.Character)
+    if not root then return nil end
+
+    local bestModel
+    local bestDistance = config.maxSearch or 120
+
+    for _, descendant in ipairs(Workspace:GetDescendants()) do
+        if descendant:IsA("Model") and descendant ~= localPlayer.Character
+            and not Players:GetPlayerFromCharacter(descendant) then
+            local targetHumanoid = state.getHumanoid(descendant)
+            local targetRoot = state.getRoot(descendant)
+            if targetHumanoid and targetHumanoid.Health > 0 and targetRoot then
+                local distance = (targetRoot.Position - root.Position).Magnitude
+                if distance < bestDistance then
+                    bestModel = descendant
+                    bestDistance = distance
+                end
+            end
+        end
+    end
+
+    return bestModel
+end
+
 state.hardTraining.startRecording = function()
     local training = state.hardTraining
     if training.playing then return end
@@ -19622,10 +19660,18 @@ state.hardTraining.startRecording = function()
     training.startedAt = os.clock()
     training.matchId = tostring(os.time())
     training.startCameraLock = state.cameraLock
+    training.targetModel = state.hardTraining.findDummyTarget()
+    training.targetPlayer = not training.targetModel and (state.targetAlive(state.target) and state.target
+        or state.targetAlive(state.cachedTarget) and state.cachedTarget
+        or nil) or nil
     training.recording = true
     training.mode = "RECORDING"
     training.heldMovement = {}
-    state.log("HARD TRAINING | recording started; press T again to finish")
+
+    local targetName = training.targetPlayer and training.targetPlayer.Name
+        or training.targetModel and training.targetModel.Name
+        or "none found"
+    state.log("HARD TRAINING | recording started; target=" .. targetName .. "; press T again to finish")
 end
 
 state.hardTraining.stopPlayback = function(reason)
@@ -19698,7 +19744,7 @@ state.hardTraining.stopRecording = function()
         state.log("TRAINING DATA NOT EXPORTED | executor writefile unavailable")
     end
 
-    state.log(string.format("HARD TRAINING | recording stopped; events=%d; press T to replay", #training.events))
+    state.log(string.format("HARD TRAINING | recording stopped; events=%d; data exported if supported; press T to record again", #training.events))
 end
 
 state.hardTraining.play = function()
@@ -20275,10 +20321,8 @@ state.hardTraining.toggle = function()
         state.hardTraining.stopRecording()
     elseif training.playing then
         state.hardTraining.stopPlayback()
-    elseif training.mode == "EMPTY" then
-        state.hardTraining.startRecording()
     else
-        state.hardTraining.play()
+        state.hardTraining.startRecording()
     end
 end
 
