@@ -75,6 +75,12 @@ end
 
 local config = {
     providedRunId = 7815618175,
+    ollamaEnabled = true,
+    ollamaUrl = "http://127.0.0.1:11434/api/chat",
+    ollamaModel = "gemma3:1b",
+    ollamaUpdateInterval = 3.5,
+    ollamaDecisionLifetime = 5.5,
+    ollamaActionCooldown = 1.65,
     webhookUrl = type(environment.SaitamaAIWebhookUrl) == "string" and environment.SaitamaAIWebhookUrl or (function()
         if type(readfile) ~= "function" then return "" end
         local ok, saved = pcall(readfile, "SaitamaAI_DiscordWebhook.txt")
@@ -850,6 +856,21 @@ local state = {
     currentPolicyScores = {},
     currentPolicyReason = "balanced neutral play",
     currentPolicyFeatures = nil,
+    ollamaBusy = false,
+    ollamaStatus = "CONNECTING",
+    ollamaTransport = "NONE",
+    ollamaAction = nil,
+    ollamaReason = "waiting for model decision",
+    ollamaTargetId = nil,
+    ollamaDecisionExpiresAt = 0,
+    ollamaLastRequestAt = -math.huge,
+    ollamaLastResponseAt = 0,
+    ollamaLastExecutedAt = 0,
+    ollamaRequestId = 0,
+    ollamaRequests = 0,
+    ollamaFailures = 0,
+    ollamaLastError = "",
+    ollamaWarned = false,
     shiftLockEnabled = false,
     shiftLockRestore = nil,
     lastAttackMissAt = 0,
@@ -1145,6 +1166,26 @@ local function getRequestFunction()
     end
 
     return nil, "NONE"
+end
+
+local function getOllamaStatus()
+    local active = config.ollamaEnabled
+        and state.ollamaAction ~= nil
+        and os.clock() <= state.ollamaDecisionExpiresAt
+
+    return {
+        enabled = config.ollamaEnabled,
+        model = config.ollamaModel,
+        url = config.ollamaUrl,
+        status = state.ollamaStatus,
+        transport = state.ollamaTransport,
+        busy = state.ollamaBusy,
+        action = active and state.ollamaAction or nil,
+        reason = active and state.ollamaReason or nil,
+        requests = state.ollamaRequests,
+        failures = state.ollamaFailures,
+        lastError = state.ollamaLastError,
+    }
 end
 
 local function getWebhookStatus()
@@ -4956,7 +4997,13 @@ updateFeedbackUI = function()
     end
 
     if state.decisionLabel then
-        state.decisionLabel.Text = state.lastDecision or "Waiting for a combat decision"
+        local ollamaText = "OFF"
+        if config.ollamaEnabled then
+            local active = state.ollamaAction ~= nil and now <= state.ollamaDecisionExpiresAt
+                and state.ollamaTargetId == (state.target and state.getTargetId(state.target))
+            ollamaText = tostring(state.ollamaStatus) .. " · " .. (active and state.ollamaAction or "RULE FALLBACK")
+        end
+        state.decisionLabel.Text = (state.lastDecision or "Waiting for a combat decision") .. "\nOLLAMA " .. ollamaText
     end
 
     if state.statusLabel then
@@ -17233,6 +17280,210 @@ state.updateCombatPolicy = function(action, reward, previousFeatures, nextFeatur
     scheduleFeedbackSave()
 end
 
+local function requestOllamaDecision(target, distance, threatConfidence, features, ruleAction)
+    if not config.ollamaEnabled or state.ollamaBusy or not target or not state.targetAlive(target) then
+        return
+    end
+
+    local now = os.clock()
+    if now - state.ollamaLastRequestAt < config.ollamaUpdateInterval then return end
+
+    local requestFunction, requestName = getRequestFunction()
+    if not requestFunction then
+        state.ollamaStatus = "NO HTTP"
+        state.ollamaLastError = "Executor does not expose request/http_request"
+        state.ollamaLastRequestAt = now
+        if not state.ollamaWarned then
+            state.ollamaWarned = true
+            state.log("OLLAMA UNAVAILABLE | executor does not expose an HTTP request function")
+        end
+        return
+    end
+
+    local profileKey = state.getTargetProfileKey(target)
+    local profile = profileKey and state.opponentProfiles[profileKey]
+    local targetHumanoid = state.getHumanoid(target.Character)
+    local localHumanoid = state.getHumanoid(localPlayer.Character)
+    local readySkills = {}
+
+    for slot = 1, 4 do
+        if state.isCharacterSkillAllowed(slot, false) and now >= (tonumber(state.cooldowns[slot]) or 0) then
+            table.insert(readySkills, slot)
+        end
+    end
+
+    local featureSnapshot = {}
+    for name, value in pairs(features or {}) do
+        if type(value) == "number" then
+            featureSnapshot[name] = math.floor(value * 1000 + 0.5) / 1000
+        end
+    end
+
+    local snapshot = {
+        targetType = state.getTargetType(target),
+        distance = math.floor((tonumber(distance) or 0) * 10 + 0.5) / 10,
+        selfHealth = localHumanoid and localHumanoid.MaxHealth > 0
+            and math.floor(localHumanoid.Health / localHumanoid.MaxHealth * 100 + 0.5) or 100,
+        targetHealth = targetHumanoid and targetHumanoid.MaxHealth > 0
+            and math.floor(targetHumanoid.Health / targetHumanoid.MaxHealth * 100 + 0.5) or 100,
+        targetState = tostring(state.combatState or "UNKNOWN"),
+        targetAttacking = state.targetAttacking == true,
+        targetBlocking = state.targetBlocking == true,
+        targetDodging = state.targetDodging == true,
+        incomingThreat = math.floor((tonumber(threatConfidence) or 0) * 100 + 0.5),
+        threatReason = tostring(state.threatReason or "none"):sub(1, 100),
+        opponentStrategy = tostring(state.opponentStrategy or "UNKNOWN"),
+        opponentAttackFrequency = tonumber(profile and profile.attackFrequency) or 0,
+        opponentBlocking = tonumber(profile and profile.blocking) or 0,
+        opponentRetreating = tonumber(profile and profile.retreating) or 0,
+        dashReady = now >= state.dashReadyAt,
+        availableSkills = readySkills,
+        counterOpportunity = now <= state.counterOpportunityUntil,
+        ruleSuggestion = tostring(ruleAction or "ATTACK"),
+        features = featureSnapshot,
+    }
+
+    state.ollamaLastRequestAt = now
+
+    local encodeSuccess, requestBody = pcall(function()
+        return HttpService:JSONEncode({
+            model = config.ollamaModel,
+            stream = false,
+            format = {
+                type = "object",
+                properties = {
+                    action = {
+                        type = "string",
+                        enum = {"ATTACK", "PUNISH", "DEFEND", "DASH", "REPOSITION"},
+                    },
+                    reason = {type = "string"},
+                },
+                required = {"action", "reason"},
+                additionalProperties = false,
+            },
+            keep_alive = "5m",
+            options = {
+                temperature = 0.1,
+                num_predict = 48,
+                num_ctx = 2048,
+            },
+            messages = {
+                {
+                    role = "system",
+                    content = "You are the tactical decision model for a real-time Roblox fighting-game AI. Choose exactly one action from ATTACK, PUNISH, DEFEND, DASH, REPOSITION. PUNISH when the opponent is recovering, stunned, vulnerable, or a counter opportunity is open. DEFEND only when an incoming attack is credible. DASH when a dash is ready and either evasion or closing distance is valuable. REPOSITION when spacing, facing, or opponent movement makes a new angle valuable. Otherwise choose ATTACK. Consider health, distance, opponent state, threat, cooldowns, and learned behavior. Do not invent abilities. Return only the required JSON object with a very short reason. The game script enforces safety checks and executes the action.",
+                },
+                {
+                    role = "user",
+                    content = HttpService:JSONEncode(snapshot),
+                },
+            },
+        })
+    end)
+
+    if not encodeSuccess then
+        state.ollamaStatus = "ERROR"
+        state.ollamaLastError = "Request JSON encoding failed: " .. tostring(requestBody)
+        state.ollamaFailures += 1
+        return
+    end
+
+    state.ollamaBusy = true
+    state.ollamaStatus = "THINKING"
+    state.ollamaTransport = requestName
+    state.ollamaLastRequestAt = now
+    state.ollamaRequestId += 1
+    state.ollamaRequests += 1
+
+    local requestId = state.ollamaRequestId
+    local targetId = state.getTargetId(target)
+
+    task.spawn(function()
+        local callSuccess, response = pcall(requestFunction, {
+            Url = config.ollamaUrl,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json",
+            },
+            Body = requestBody,
+        })
+
+        if state.destroyed or requestId ~= state.ollamaRequestId then return end
+        state.ollamaBusy = false
+
+        if not callSuccess or type(response) ~= "table" then
+            state.ollamaStatus = "ERROR"
+            state.ollamaLastError = tostring(response or "Ollama request failed")
+            state.ollamaFailures += 1
+            return
+        end
+
+        local statusCode = tonumber(response.StatusCode or response.Status or response.status_code)
+        local responseBody = tostring(response.Body or response.body or "")
+        if response.Success == false or statusCode and (statusCode < 200 or statusCode >= 300) then
+            state.ollamaStatus = "ERROR"
+            state.ollamaLastError = "Ollama HTTP " .. tostring(statusCode or "error") .. ": " .. responseBody:sub(1, 180)
+            state.ollamaFailures += 1
+            return
+        end
+
+        if not statusCode and response.Success ~= true then
+            state.ollamaStatus = "ERROR"
+            state.ollamaLastError = "Executor did not provide an HTTP success status"
+            state.ollamaFailures += 1
+            return
+        end
+
+        local decodeSuccess, decoded = pcall(function()
+            return HttpService:JSONDecode(responseBody)
+        end)
+        if not decodeSuccess or type(decoded) ~= "table" or type(decoded.message) ~= "table"
+            or type(decoded.message.content) ~= "string" then
+            state.ollamaStatus = "ERROR"
+            state.ollamaLastError = "Ollama returned an unreadable chat response"
+            state.ollamaFailures += 1
+            return
+        end
+
+        local parseSuccess, decision = pcall(function()
+            return HttpService:JSONDecode(decoded.message.content)
+        end)
+        if not parseSuccess or type(decision) ~= "table" then
+            state.ollamaStatus = "ERROR"
+            state.ollamaLastError = "Ollama response did not contain valid decision JSON"
+            state.ollamaFailures += 1
+            return
+        end
+
+        local action = string.upper(tostring(decision.action or "")):gsub("[^A-Z_]", "")
+        local allowedActions = {
+            ATTACK = true,
+            PUNISH = true,
+            DEFEND = true,
+            DASH = true,
+            REPOSITION = true,
+        }
+        if not allowedActions[action] then
+            state.ollamaStatus = "ERROR"
+            state.ollamaLastError = "Ollama returned an unsupported action"
+            state.ollamaFailures += 1
+            return
+        end
+
+        local reason = tostring(decision.reason or "model decision"):gsub("[%c]", " ")
+        reason = reason:match("^%s*(.-)%s*$") or "model decision"
+        if #reason > 100 then reason = reason:sub(1, 100) end
+
+        state.ollamaAction = action
+        state.ollamaReason = reason
+        state.ollamaTargetId = targetId
+        state.ollamaDecisionExpiresAt = os.clock() + config.ollamaDecisionLifetime
+        state.ollamaLastResponseAt = os.clock()
+        state.ollamaLastError = ""
+        state.ollamaStatus = "ONLINE"
+        state.lastUIUpdate = 0
+    end)
+end
+
 state.evaluateCombatPolicy = function(target, distance, threatConfidence)
     state.updateCombatEmotion()
     local features = state.getCombatStateVector(target, distance, threatConfidence)
@@ -17282,12 +17533,28 @@ state.evaluateCombatPolicy = function(target, distance, threatConfidence)
         end
     end
 
+    local ruleAction = selected or "ATTACK"
+    requestOllamaDecision(target, distance, threatConfidence, features, ruleAction)
+
+    local ollamaActive = config.ollamaEnabled
+        and state.ollamaAction ~= nil
+        and os.clock() <= state.ollamaDecisionExpiresAt
+        and state.ollamaTargetId == state.getTargetId(target)
+    if ollamaActive then
+        selected = state.ollamaAction
+        selectedProbability = math.max(selectedProbability, 0.95)
+    end
+
     state.currentPolicyAction = selected or "ATTACK"
     state.currentPolicyScores = probabilities
     state.currentPolicyFeatures = features
-    state.currentPolicyReason = string.format("%s policy %.0f%% | threat %.0f%% | target=%s",
-        state.currentPolicyAction, selectedProbability * 100, features.incomingThreat * 100,
-        tostring(state.opponentStrategy or "unknown"))
+    if ollamaActive then
+        state.currentPolicyReason = string.format("OLLAMA %s | %s", state.currentPolicyAction, state.ollamaReason)
+    else
+        state.currentPolicyReason = string.format("%s policy %.0f%% | threat %.0f%% | target=%s",
+            state.currentPolicyAction, selectedProbability * 100, features.incomingThreat * 100,
+            tostring(state.opponentStrategy or "unknown"))
+    end
     return state.currentPolicyAction, probabilities, features
 end
 
@@ -18928,8 +19195,16 @@ local function tickAI(target, distance)
     state.threatConfidence = threatConfidence
     state.threatReason = threatReason
     state.evaluateCombatPolicy(target, distance, threatConfidence)
+    local ollamaDecisionActive = config.ollamaEnabled
+        and state.ollamaAction ~= nil
+        and now <= state.ollamaDecisionExpiresAt
+        and state.ollamaTargetId == state.getTargetId(target)
     if state.currentPolicyAction == "DEFEND" and state.targetAttacking == true and distance <= config.blockRange then
-        threatConfidence = math.clamp(threatConfidence + 0.035, 0, 1)
+        if ollamaDecisionActive and state.ollamaAction == "DEFEND" then
+            threatConfidence = math.max(threatConfidence, config.threatBlockThreshold)
+        else
+            threatConfidence = math.clamp(threatConfidence + 0.035, 0, 1)
+        end
         state.threatConfidence = threatConfidence
     end
     state.updateCombatPersonality(target, humanoid, distance, threatConfidence)
@@ -18983,6 +19258,40 @@ local function tickAI(target, distance)
         end
         updateFeedbackUI()
         return
+    end
+
+    if ollamaDecisionActive and not playerMoving and not state.busy and not state.dashing
+        and now - state.ollamaLastExecutedAt >= config.ollamaActionCooldown then
+        if state.ollamaAction == "DASH" and now >= state.dashReadyAt and distance <= config.dashMax then
+            local direction
+            if state.targetAttacking == true or threatConfidence >= 0.45 then
+                direction = chooseDodgeDirection(target)
+            elseif distance > config.engageDistance + 1 and state.hasLineOfSight(target) then
+                direction = "Forward"
+            else
+                direction = chooseDodgeDirection(target, true) or chooseDodgeDirection(target)
+            end
+
+            if direction and sendDash(direction, target, "OLLAMA") then
+                state.ollamaLastExecutedAt = now
+                state.lastDodgeDirection = direction
+                state.combatMode = "OLLAMA DASH"
+                state.lastDecision = "Ollama chose " .. string.lower(state.ollamaAction) .. ": " .. state.ollamaReason
+                updateFeedbackUI()
+                return
+            end
+        elseif state.ollamaAction == "REPOSITION" and now >= state.dashReadyAt
+            and distance >= 4 and distance <= config.dashMax then
+            local direction = chooseDodgeDirection(target, true)
+            if direction and sendDash(direction, target, "OLLAMA_REPOSITION") then
+                state.ollamaLastExecutedAt = now
+                state.lastDodgeDirection = direction
+                state.combatMode = "OLLAMA REPOSITION"
+                state.lastDecision = "Ollama chose reposition: " .. state.ollamaReason
+                updateFeedbackUI()
+                return
+            end
+        end
     end
 
     if state.localHealthPercent <= config.criticalHealthPercent * 100
@@ -20207,6 +20516,8 @@ state.destroyScript = function()
     saveBehaviorProfiles()
     saveDamageThreatAnimations()
     state.destroyed = true
+    state.ollamaRequestId += 1
+    state.ollamaBusy = false
     cancelAutomation()
     saveLearnedCombos()
 
@@ -21685,8 +21996,45 @@ state.printCombatBrainReport = function()
 end
 
 environment.SaitamaAIv29 = {
-    Version = "29.11.19",
+    Version = "29.11.19-ollama",
     State = state,
+    SetOllamaEnabled = function(enabled)
+        config.ollamaEnabled = enabled == true
+        state.ollamaRequestId += 1
+        state.ollamaBusy = false
+        state.ollamaLastRequestAt = -math.huge
+        if config.ollamaEnabled then
+            state.ollamaStatus = "CONNECTING"
+            state.ollamaLastError = ""
+        else
+            state.ollamaStatus = "DISABLED"
+            state.ollamaAction = nil
+            state.ollamaTargetId = nil
+            state.ollamaDecisionExpiresAt = 0
+        end
+        state.log(config.ollamaEnabled and "OLLAMA AI ENABLED" or "OLLAMA AI DISABLED")
+        state.lastUIUpdate = 0
+        updateFeedbackUI()
+        return config.ollamaEnabled
+    end,
+    SetOllamaModel = function(model)
+        model = tostring(model or ""):match("^%s*(.-)%s*$")
+        if model == "" then return false end
+        config.ollamaModel = model
+        state.ollamaRequestId += 1
+        state.ollamaBusy = false
+        state.ollamaLastRequestAt = -math.huge
+        state.ollamaAction = nil
+        state.ollamaTargetId = nil
+        state.ollamaDecisionExpiresAt = 0
+        state.ollamaStatus = "CONNECTING"
+        state.ollamaLastError = ""
+        state.log("OLLAMA MODEL SET | " .. model)
+        state.lastUIUpdate = 0
+        updateFeedbackUI()
+        return config.ollamaModel
+    end,
+    GetOllamaStatus = getOllamaStatus,
 
     Toggle = function()
         state.enabled = not state.enabled
@@ -22394,6 +22742,7 @@ state.log("TACTICAL DEBUG PANEL ENABLED | movement intent + threat confidence + 
 state.log("ATTACK LEARNING: PER-MOVE + PER-COMBO HIT RATES, DAMAGE, PARTIAL REWARDS, AND CONTEXT")
 state.log("DAMAGE-ANIMATION LEARNING: separate JSON profile; damaging animation IDs trigger learned side-dash avoidance | file=" .. config.damageThreatSaveFile)
 state.log("ADAPTIVE POLICY: opponent-specific combo results, anti-repeat route selection, variable footwork, and context-aware M1 strings")
+state.log("OLLAMA AI: " .. tostring(config.ollamaEnabled) .. " | model=" .. config.ollamaModel .. " | endpoint=" .. config.ollamaUrl .. " | strategic decisions update every " .. tostring(config.ollamaUpdateInterval) .. "s")
 state.log("GITHUB BACKUP: throttled repository Contents API sync | local plaintext token file=" .. config.githubTokenFile .. " | remote data folder=" .. config.githubDataFolder)
 state.log("ADAPTIVE TIMING: adjusts only when attack was attempted within plausible range and line of sight")
 state.log("COMBO LAB: offensive skill extensions only; side-dash mutations removed and generic M1 fallback disabled")
