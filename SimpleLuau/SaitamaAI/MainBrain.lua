@@ -102,7 +102,6 @@ local config = {
     githubCombatQuietPeriod = 8,
     githubSyncRetryDelay = 30,
     githubSyncStateFile = "SaitamaAI_GitHubSyncState.json",
-    trainingDataFile = "SaitamaAI_TrainingData.json",
     legacyFiles = {
         "SaitamaAIv27_AdaptiveLab_learned_combos.json",
         "SaitamaAIv26_ComboLab_learned_combos.json",
@@ -716,10 +715,7 @@ local state = {
         playing = false,
         events = {},
         startedAt = nil,
-        matchId = nil,
         startCameraLock = false,
-        targetPlayer = nil,
-        targetModel = nil,
         token = 0,
         heldMovement = {},
         moveConnection = nil,
@@ -19533,88 +19529,15 @@ state.hardTraining.recordEvent = function(action, extra)
     local now = os.clock()
     local character = localPlayer.Character
     local root = state.getRoot(character)
-    local humanoid = state.getHumanoid(character)
     local camera = Workspace.CurrentCamera
-    local targetModel = training.targetModel
-    if targetModel and (not targetModel.Parent or not state.getHumanoid(targetModel)
-        or state.getHumanoid(targetModel).Health <= 0) then
-        training.targetModel = nil
-        targetModel = nil
-    end
-    local target = not targetModel and (state.targetAlive(state.target) and state.target
-        or state.targetAlive(state.cachedTarget) and state.cachedTarget
-        or state.targetAlive(training.targetPlayer) and training.targetPlayer
-        or nil) or nil
-    local targetCharacter = targetModel or target and target.Character
-    local targetRoot = state.getRoot(targetCharacter)
-    local targetHumanoid = state.getHumanoid(targetCharacter)
-    local selfVelocity = root and root.AssemblyLinearVelocity or Vector3.zero
-    local enemyVelocity = targetRoot and targetRoot.AssemblyLinearVelocity or Vector3.zero
-    local relativePosition = root and targetRoot and targetRoot.Position - root.Position or Vector3.zero
-    local selfCombat = state.getCharacterCombatStats(character)
-    local enemyCombat = state.getCharacterCombatStats(targetCharacter)
-    local enemyAction = target and state.getPredictedOpponentAttack(target) or nil
-    local selfStunned = state.inspectCharacterSignal(character, {
-        "stunned", "isstunned", "hitstun", "hitstunned", "stagger", "staggered", "incapacitated"
-    })
-    local actionLabel = action
-
-    if action == "Skill" then
-        actionLabel = "Skill" .. tostring(extra and extra.slot or "")
-    elseif action == "Dash" then
-        actionLabel = "Dash_" .. tostring(extra and extra.direction or "Forward")
-    elseif action == "MoveDown" or action == "MoveUp" or action == "KeyDown" or action == "KeyUp" then
-        actionLabel = action .. "_" .. tostring(extra and (extra.key or extra.name) or "")
-    end
-
     local event = {
         at = now - training.startedAt,
         action = action,
-        actionLabel = actionLabel,
         position = root and {root.Position.X, root.Position.Y, root.Position.Z} or nil,
         facing = root and {root.CFrame.LookVector.X, root.CFrame.LookVector.Y, root.CFrame.LookVector.Z} or nil,
         cameraLook = camera and {camera.CFrame.LookVector.X, camera.CFrame.LookVector.Y, camera.CFrame.LookVector.Z} or nil,
         cameraLock = state.cameraLock,
         shiftLock = state.shiftLockEnabled or UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter,
-        match_id = training.matchId,
-        step = #training.events + 1,
-        time = now - training.startedAt,
-        self_vx = selfVelocity.X,
-        self_vy = selfVelocity.Y,
-        self_vz = selfVelocity.Z,
-        enemy_dx = relativePosition.X,
-        enemy_dy = relativePosition.Y,
-        enemy_dz = relativePosition.Z,
-        enemy_vx = enemyVelocity.X,
-        enemy_vy = enemyVelocity.Y,
-        enemy_vz = enemyVelocity.Z,
-        distance = root and targetRoot and (targetRoot.Position - root.Position).Magnitude or 0,
-        self_health = humanoid and humanoid.Health or 0,
-        enemy_health = targetHumanoid and targetHumanoid.Health or 0,
-        self_stunned = selfStunned == true,
-        self_ragdolled = state.isLocalRagdolled(),
-        self_blocking = getLocalBlockingState() == true or selfCombat and selfCombat.blocking == true,
-        self_grounded = humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air,
-        enemy_stunned = target and targetIsStunned(target) == true
-            or targetCharacter ~= nil and state.inspectCharacterSignal(targetCharacter, {
-                "stunned", "isstunned", "hitstun", "hitstunned", "stagger", "staggered", "incapacitated"
-            }) == true
-            or false,
-        enemy_ragdolled = targetCharacter ~= nil and (
-            targetCharacter:GetAttribute("Ragdolled") == true
-            or targetCharacter:GetAttribute("Ragdoll") == true
-        ),
-        enemy_blocking = enemyCombat ~= nil and enemyCombat.blocking == true,
-        enemy_grounded = targetHumanoid ~= nil and targetHumanoid.FloorMaterial ~= Enum.Material.Air,
-        cooldown_1 = math.max(0, (tonumber(state.cooldowns[1]) or now) - now),
-        cooldown_2 = math.max(0, (tonumber(state.cooldowns[2]) or now) - now),
-        cooldown_3 = math.max(0, (tonumber(state.cooldowns[3]) or now) - now),
-        cooldown_4 = math.max(0, (tonumber(state.cooldowns[4]) or now) - now),
-        enemy_action = tostring(enemyAction or ""),
-        hit_confirmed = 0,
-        damage_dealt = 0,
-        damage_taken = 0,
-        reward = 0,
     }
 
     if extra then
@@ -19626,31 +19549,6 @@ state.hardTraining.recordEvent = function(action, extra)
     table.insert(training.events, event)
 end
 
-state.hardTraining.findDummyTarget = function()
-    local root = state.getRoot(localPlayer.Character)
-    if not root then return nil end
-
-    local bestModel
-    local bestDistance = config.maxSearch or 120
-
-    for _, descendant in ipairs(Workspace:GetDescendants()) do
-        if descendant:IsA("Model") and descendant ~= localPlayer.Character
-            and not Players:GetPlayerFromCharacter(descendant) then
-            local targetHumanoid = state.getHumanoid(descendant)
-            local targetRoot = state.getRoot(descendant)
-            if targetHumanoid and targetHumanoid.Health > 0 and targetRoot then
-                local distance = (targetRoot.Position - root.Position).Magnitude
-                if distance < bestDistance then
-                    bestModel = descendant
-                    bestDistance = distance
-                end
-            end
-        end
-    end
-
-    return bestModel
-end
-
 state.hardTraining.startRecording = function()
     local training = state.hardTraining
     if training.playing then return end
@@ -19658,20 +19556,11 @@ state.hardTraining.startRecording = function()
     cancelAutomation()
     training.events = {}
     training.startedAt = os.clock()
-    training.matchId = tostring(os.time())
     training.startCameraLock = state.cameraLock
-    training.targetModel = state.hardTraining.findDummyTarget()
-    training.targetPlayer = not training.targetModel and (state.targetAlive(state.target) and state.target
-        or state.targetAlive(state.cachedTarget) and state.cachedTarget
-        or nil) or nil
     training.recording = true
     training.mode = "RECORDING"
     training.heldMovement = {}
-
-    local targetName = training.targetPlayer and training.targetPlayer.Name
-        or training.targetModel and training.targetModel.Name
-        or "none found"
-    state.log("HARD TRAINING | recording started; target=" .. targetName .. "; press T again to finish")
+    state.log("HARD TRAINING | recording started; press T again to finish")
 end
 
 state.hardTraining.stopPlayback = function(reason)
@@ -19707,44 +19596,7 @@ state.hardTraining.stopRecording = function()
     training.recording = false
     training.startedAt = nil
     training.mode = #training.events > 0 and "READY" or "EMPTY"
-
-    if #training.events > 0 and type(writefile) == "function" then
-        local savedEvents = {}
-
-        if type(readfile) == "function" then
-            local readSuccess, contents = pcall(readfile, config.trainingDataFile)
-            if readSuccess and type(contents) == "string" and contents ~= "" then
-                local decodeSuccess, decoded = pcall(function()
-                    return HttpService:JSONDecode(contents)
-                end)
-                if decodeSuccess and type(decoded) == "table" then
-                    savedEvents = decoded
-                end
-            end
-        end
-
-        for _, event in ipairs(training.events) do
-            table.insert(savedEvents, event)
-        end
-
-        local encodeSuccess, contents = pcall(function()
-            return HttpService:JSONEncode(savedEvents)
-        end)
-        if encodeSuccess then
-            local writeSuccess = pcall(writefile, config.trainingDataFile, contents)
-            if writeSuccess then
-                state.log(string.format("TRAINING DATA EXPORTED | events=%d | total=%d | file=%s", #training.events, #savedEvents, config.trainingDataFile))
-            else
-                state.log("TRAINING DATA EXPORT FAILED | writefile failed")
-            end
-        else
-            state.log("TRAINING DATA EXPORT FAILED | JSON encoding failed")
-        end
-    elseif #training.events > 0 then
-        state.log("TRAINING DATA NOT EXPORTED | executor writefile unavailable")
-    end
-
-    state.log(string.format("HARD TRAINING | recording stopped; events=%d; data exported if supported; press T to record again", #training.events))
+    state.log(string.format("HARD TRAINING | recording saved in memory; events=%d; press T to replay", #training.events))
 end
 
 state.hardTraining.play = function()
@@ -20321,8 +20173,10 @@ state.hardTraining.toggle = function()
         state.hardTraining.stopRecording()
     elseif training.playing then
         state.hardTraining.stopPlayback()
-    else
+    elseif training.mode == "EMPTY" then
         state.hardTraining.startRecording()
+    else
+        state.hardTraining.play()
     end
 end
 
