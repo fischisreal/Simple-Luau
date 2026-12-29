@@ -83,8 +83,8 @@ local config = {
     -- Roblox talks only to the fast localhost bridge. The bridge performs the
     -- slower Ollama inference on a Python worker thread.
     ollamaUpdateInterval = 10.0,
-    ollamaDecisionLifetime = 12.0,
-    ollamaRequestTimeout = 22.0,
+    ollamaDecisionLifetime = 45.0,
+    ollamaRequestTimeout = 40.0,
     ollamaBridgePollInterval = 0.80,
     ollamaHistoryLimit = 6,
     ollamaActionCooldown = 2.25,
