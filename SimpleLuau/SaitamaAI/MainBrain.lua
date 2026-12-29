@@ -79,11 +79,13 @@ local config = {
     ollamaUrl = "http://127.0.0.1:11434/api/chat",
     ollamaModel = type(environment.SaitamaAIOllamaModel) == "string"
         and environment.SaitamaAIOllamaModel ~= "" and environment.SaitamaAIOllamaModel or "gemma3:1b",
-    ollamaUpdateInterval = 3.5,
-    ollamaDecisionLifetime = 5.5,
-    ollamaRequestTimeout = 8.0,
-    ollamaHistoryLimit = 12,
-    ollamaActionCooldown = 1.65,
+    -- Low-contention settings for a 4-core laptop CPU. Strategic requests are
+    -- intentionally infrequent; fast reflexes remain in the local Luau system.
+    ollamaUpdateInterval = 9.0,
+    ollamaDecisionLifetime = 10.5,
+    ollamaRequestTimeout = 14.0,
+    ollamaHistoryLimit = 8,
+    ollamaActionCooldown = 2.25,
     webhookUrl = type(environment.SaitamaAIWebhookUrl) == "string" and environment.SaitamaAIWebhookUrl or (function()
         if type(readfile) ~= "function" then return "" end
         local ok, saved = pcall(readfile, "SaitamaAI_DiscordWebhook.txt")
@@ -887,6 +889,7 @@ local state = {
     ollamaRequests = 0,
     ollamaFailures = 0,
     ollamaLastError = "",
+    ollamaLastLatency = nil,
     ollamaWarned = false,
     shiftLockEnabled = false,
     shiftLockRestore = nil,
@@ -1340,6 +1343,7 @@ state.getOllamaStatus = function()
         requests = state.ollamaRequests,
         failures = state.ollamaFailures,
         lastError = state.ollamaLastError,
+        latencySeconds = state.ollamaLastLatency,
     }
 end
 
@@ -17634,16 +17638,20 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
                 required = {"action", "reason"},
                 additionalProperties = false,
             },
-            keep_alive = "5m",
+            -- Keep the model resident and limit CPU concurrency so Roblox has
+            -- CPU time available. The response only needs a compact action JSON.
+            keep_alive = "30m",
             options = {
-                temperature = 0.1,
-                num_predict = 48,
-                num_ctx = 2048,
+                temperature = 0.0,
+                num_predict = 32,
+                num_ctx = 1024,
+                num_batch = 32,
+                num_thread = 2,
             },
             messages = {
                 {
                     role = "system",
-                    content = "You are the high-level tactical controller for a Roblox fighting-game AI. Select exactly one action: ATTACK, PUNISH, DEFEND, DODGE, DASH, REPOSITION, or RETREAT. PUNISH is allowed only when targetState is RECOVERING, GUARD_RECOVERY, STUNNED, DOWNED, or AIRBORNE, or counterOpportunity is true. DEFEND only when targetAttacking is true and the attack cue/threat is credible; the game script still performs precise block timing. DODGE is for a credible or strongly predicted incoming attack when a defensive dash is available. DASH is for closing distance or a deliberate dash when no immediate defensive response is needed. REPOSITION when the opponent blocks, dodges, retreats, or has a poor angle. RETREAT when own health is low or pressure is too high and creating space is valuable. ATTACK is the default when no stronger tactical reason applies. Consider health, distance, opponent movement and animation cues, learned opponentProfile tendencies, cooldowns, team pressure, and recentDecisionsAndRewards. Avoid actions with consistently negative recent rewards. Do not invent skills or game states. Treat ruleSuggestion as a fallback hint, not a command. Return only the required JSON object with a short reason.",
+                    content = "Choose one action: ATTACK, PUNISH, DEFEND, DODGE, DASH, REPOSITION, RETREAT. PUNISH only during RECOVERING, GUARD_RECOVERY, STUNNED, DOWNED, AIRBORNE, or an open counter opportunity. DEFEND only for a confirmed incoming attack; local code controls block timing. DODGE for a credible incoming threat. DASH to close distance. REPOSITION against blocking, dodging, retreating, or poor angles. RETREAT when health is low or pressure is high. Otherwise ATTACK. Consider health, distance, animation/movement cues, opponent tendencies, cooldowns, team pressure, and recent rewards. Do not invent abilities. Return only the required JSON with a very short reason.",
                 },
                 {
                     role = "user",
@@ -17665,6 +17673,7 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
     state.ollamaRequestId += 1
     state.ollamaInFlightRequestId = state.ollamaRequestId
     state.ollamaRequestStartedAt = now
+    state.ollamaTimedOutRequestId = nil
     state.ollamaStatus = "THINKING"
     state.ollamaTransport = requestName
     state.ollamaRequests += 1
@@ -17690,6 +17699,7 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
         )
         state.ollamaFailures += 1
         state.lastUIUpdate = 0
+        if updateFeedbackUI then updateFeedbackUI() end
     end)
 
     task.spawn(function()
@@ -17703,6 +17713,7 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
         if state.ollamaInFlightRequestId == requestId then
             state.ollamaInFlight = false
             state.ollamaInFlightRequestId = nil
+            state.ollamaLastLatency = math.max(0, os.clock() - (tonumber(state.ollamaRequestStartedAt) or os.clock()))
         end
         if state.destroyed or requestId ~= state.ollamaRequestId then
             return
@@ -23289,7 +23300,7 @@ state.log("TACTICAL DEBUG PANEL ENABLED | movement intent + threat confidence + 
 state.log("ATTACK LEARNING: PER-MOVE + PER-COMBO HIT RATES, DAMAGE, PARTIAL REWARDS, AND CONTEXT")
 state.log("DAMAGE-ANIMATION LEARNING: separate JSON profile; damaging animation IDs trigger learned side-dash avoidance | file=" .. config.damageThreatSaveFile)
 state.log("ADAPTIVE POLICY: opponent-specific combo results, anti-repeat route selection, variable footwork, and context-aware M1 strings")
-state.log("OLLAMA AI: " .. tostring(config.ollamaEnabled) .. " | model=" .. config.ollamaModel .. " | endpoint=" .. config.ollamaUrl .. " | strategic decisions update every " .. tostring(config.ollamaUpdateInterval) .. "s")
+state.log("OLLAMA AI: " .. tostring(config.ollamaEnabled) .. " | model=" .. config.ollamaModel .. " | endpoint=" .. config.ollamaUrl .. " | strategic decisions update every " .. tostring(config.ollamaUpdateInterval) .. "s | CPU threads=2 | compact JSON")
 if config.ollamaEnabled then
     task.defer(function()
         if not state.destroyed then
