@@ -229,7 +229,6 @@ local config = {
     comboChainDuration = 7.0,
     comboChainRecentHitGrace = 1.10,
     comboChainMaxSequences = 8,
-    comboCameraYawDegrees = 45,
     stunCacheInterval = 0.10,
     dashEvasiveCooldown = 30,
     dashEvasiveInputDuration = 0.18,
@@ -14227,16 +14226,15 @@ local function startRecordedCombo(combo, target, index)
         state.comboChainCount = 0
     end
     state.comboChainCount += 1
-    state.comboCameraYawOffset = state.chooseComboCameraYaw(target)
-    state.nextComboCameraYawOffset = state.comboCameraYawOffset >= 0 and -1 or 1
-    state.comboCameraYawTarget = target
+    state.comboCameraYawOffset = 0
+    state.comboCameraYawTarget = nil
     state.setShiftLock(true)
     local camera = Workspace.CurrentCamera
     local ownRoot = state.getRoot(localPlayer.Character)
     local targetRoot = state.getRoot(target.Character)
     if camera and ownRoot and targetRoot then
         local aimPosition = state.getPredictedTargetPosition(target, 0.12, true) or targetRoot.Position
-        local desired = state.getYawedCameraFrame(camera, aimPosition, state.comboCameraYawOffset)
+        local desired = CFrame.lookAt(camera.CFrame.Position, aimPosition)
         camera.CFrame = desired
         local look = Vector3.new(desired.LookVector.X, 0, desired.LookVector.Z)
         if look.Magnitude > 0.05 then
@@ -19305,44 +19303,7 @@ state.setShiftLock = function(enabled)
     return true
 end
 
-state.getYawedCameraFrame = function(camera, aimPosition, yawDegrees)
-    local cameraPosition = camera.CFrame.Position
-    local offset = aimPosition - cameraPosition
-    local flatOffset = Vector3.new(offset.X, 0, offset.Z)
-    if flatOffset.Magnitude < 0.05 then
-        return CFrame.lookAt(cameraPosition, aimPosition)
-    end
 
-    local rotation = CFrame.fromAxisAngle(Vector3.yAxis, math.rad(tonumber(yawDegrees) or 0))
-    local rotatedOffset = rotation:VectorToWorldSpace(flatOffset)
-    local rotatedAim = cameraPosition + Vector3.new(rotatedOffset.X, offset.Y, rotatedOffset.Z)
-    return CFrame.lookAt(cameraPosition, rotatedAim)
-end
-
-state.chooseComboCameraYaw = function(target)
-    local root = state.getRoot(localPlayer.Character)
-    local targetRoot = target and state.getRoot(target.Character)
-    if not root or not targetRoot then return config.comboCameraYawDegrees * state.nextComboCameraYawOffset end
-
-    local toward = Vector3.new(targetRoot.Position.X - root.Position.X, 0, targetRoot.Position.Z - root.Position.Z)
-    if toward.Magnitude < 0.05 then return config.comboCameraYawDegrees * state.nextComboCameraYawOffset end
-    local right = Vector3.new(-toward.Unit.Z, 0, toward.Unit.X)
-    local tracking = state.getTargetTracking(target)
-    local velocity = tracking and tracking.velocity or targetRoot.AssemblyLinearVelocity
-    local lateralSpeed = Vector3.new(velocity.X, 0, velocity.Z):Dot(right)
-    local profile = state.opponentProfiles[state.getTargetProfileKey(target)]
-    local movementState = tostring(profile and (profile.predictedMovementState or profile.movementLastState) or "UNKNOWN")
-
-    if math.abs(lateralSpeed) >= 1.1 then
-        return lateralSpeed > 0 and config.comboCameraYawDegrees or -config.comboCameraYawDegrees
-    elseif movementState == "STRAFE_RIGHT" then
-        return config.comboCameraYawDegrees
-    elseif movementState == "STRAFE_LEFT" then
-        return -config.comboCameraYawDegrees
-    end
-
-    return config.comboCameraYawDegrees * state.nextComboCameraYawOffset
-end
 
 state.hardTraining.recordEvent = function(action, extra)
     local training = state.hardTraining
@@ -21026,9 +20987,7 @@ state.cameraBindSuccess = pcall(function()
             local navigation = state.navigation
             local dashTarget = state.dashTarget
             local activeTarget = state.busy and state.comboTarget or state.target
-            local comboCameraActive = state.busy
-                and state.comboCameraYawTarget == activeTarget
-                and math.abs(tonumber(state.comboCameraYawOffset) or 0) > 0.1
+            local comboCameraActive = state.busy and state.comboTarget == activeTarget
             if state.shiftLockEnabled and not comboCameraActive and not state.busy then
                 state.setShiftLock(false)
             end
@@ -21080,11 +21039,7 @@ state.cameraBindSuccess = pcall(function()
             end
 
             local desired
-            if comboCameraActive and not dashTrackingActive and not runSteeringActive then
-                desired = state.getYawedCameraFrame(camera, aimPosition, state.comboCameraYawOffset)
-            else
-                desired = CFrame.lookAt(camera.CFrame.Position, aimPosition)
-            end
+            desired = CFrame.lookAt(camera.CFrame.Position, aimPosition)
             local frameDelta = math.clamp(tonumber(deltaTime) or 1 / 60, 1 / 240, 1 / 20)
             local trackingSpeed = dashTrackingActive and config.dashCameraTrackSpeed or config.cameraTrackSpeed
             local alpha = 1 - math.exp(-trackingSpeed * frameDelta)
