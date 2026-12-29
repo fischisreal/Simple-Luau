@@ -232,6 +232,7 @@ local config = {
     stunCacheInterval = 0.10,
     dashEvasiveCooldown = 30,
     dashEvasiveInputDuration = 0.18,
+    sideDashInputDuration = 0.22,
     dashEvasiveThreatRange = 18,
     attackImpactDefaultFraction = 0.52,
     attackCueStaleWindow = 0.24,
@@ -300,11 +301,13 @@ local config = {
     combatFootworkAngle = 0.46,
     combatFootworkSwitchInterval = 1.05,
     combatFootworkRadius = 2.0,
-    minimumM1BeforeComboSkill = 3,
+    minimumM1BeforeComboSkill = 2,
+    manualComboCaptureGap = 1.35,
+    busyWatchdogTimeout = 14,
     guardFlankMinimumRange = 3.2,
     guardFlankMaximumRange = 18,
-    guardFlankSideDistance = 4.4,
-    guardFlankRearDistance = 2.8,
+    guardFlankSideDistance = 5.2,
+    guardFlankRearDistance = 2.5,
     guardFlankRearArcDot = 0.16,
     guardFlankRouteTimeout = 3.2,
     guardFlankMoveInterval = 0.12,
@@ -517,7 +520,8 @@ local state = {
     lastNPCCount = -1,
     lastNPCTrainingSave = 0,
     busy = false,
-    dashing = false,
+    busySince = nil,
+    m1CloseTarget = nil,
     approaching = false,
     blockHeld = false,
     blockToken = 0,
@@ -673,6 +677,8 @@ local state = {
     localRagdollWasActive = false,
     localRagdollRecoveryUntil = 0,
     localRagdollControlPaused = false,
+    localRecoveryPunishPending = false,
+    localRecoveryPunishUntil = 0,
     lastAnySkillAt = -math.huge,
     lastSkillAttemptAt = -math.huge,
     lastStandaloneSkillSlot = nil,
@@ -702,6 +708,7 @@ local state = {
     recordedSpace = false,
     recordedActions = {},
     recordingStart = nil,
+    manualComboCapture = {actions = {}, startedAt = nil, lastActionAt = 0, target = nil, token = 0},
     lastRecordedDash = -math.huge,
     hardTraining = {
         recording = false,
@@ -5511,6 +5518,7 @@ end
 local function cancelAutomation()
     state.comboToken += 1
     state.busy = false
+    state.busySince = nil
     state.dashing = false
     state.dashSequence += 1
     state.dashIntent = nil
@@ -5918,9 +5926,32 @@ local function walkToward(target)
 
     if not navigation.path or navigation.computing or not waypoint or navigation.blocked then
         if not navigation.path and not navigation.computing and now < navigation.failedUntil then
-            stopAutoRun()
-            state.navigationMode = "PATH RETRY"
-            state.lastDecision = "waiting for a viable route"
+            local direction = Vector3.new(goal.X - myRoot.Position.X, 0, goal.Z - myRoot.Position.Z)
+            if direction.Magnitude > 0.1 and targetDistance > config.autoRunStopDistance then
+                local moveDirection = direction.Unit
+                local origin = myRoot.Position + Vector3.new(0, 1.1, 0)
+                local obstacle = state.raycastCollidable(origin, moveDirection * math.min(4.5, direction.Magnitude), target)
+                if obstacle then
+                    local side = Vector3.new(-moveDirection.Z, 0, moveDirection.X)
+                    local leftBlocked = state.raycastCollidable(origin, -side * 3.5, target) ~= nil
+                    local rightBlocked = state.raycastCollidable(origin, side * 3.5, target) ~= nil
+                    if not leftBlocked then
+                        moveDirection = -side
+                    elseif not rightBlocked then
+                        moveDirection = side
+                    end
+                end
+                humanoid:Move(moveDirection, false)
+                startAutoRun()
+                state.approaching = true
+                state.navigationMode = "DIRECT FALLBACK"
+                state.lastDecision = "path unavailable; moving directly while pathfinding retries"
+            else
+                humanoid:Move(Vector3.zero, false)
+                stopAutoRun()
+                state.navigationMode = "PATH RETRY"
+                state.lastDecision = "inside approach range; waiting for a viable route"
+            end
             return
         end
 
@@ -6387,14 +6418,19 @@ local function sendDash(direction, target, intent)
         suspendCameraLock(target, config.guardFlankCameraPause, dashIntent == "COMBO_FLANK" and "combo flank" or "guard flank")
     end
 
-    task.delay(0.18, function()
+    local dashInputDuration = 0.18
+    if direction == "Left" or direction == "Right" then
+        dashInputDuration = config.sideDashInputDuration
+    end
+
+    task.delay(dashInputDuration, function()
         if not state.destroyed and dashSequence == state.dashSequence then
             sendKey("Q", false)
             sendKey(directionKey, false)
         end
     end)
 
-    task.delay(0.32, function()
+    task.delay(math.max(0.32, dashInputDuration + 0.12), function()
         if dashSequence == state.dashSequence then
             state.dashing = false
         end
@@ -10886,6 +10922,7 @@ local function normalizeCombos(data)
             table.insert(combos, {
                 name = combo.name,
                 actions = actions,
+                manualRecorded = combo.manualRecorded == true,
                 retiredUntil = tonumber(combo.retiredUntil) or 0,
                 retirementCount = tonumber(combo.retirementCount) or 0,
                 tacticalRole = type(combo.tacticalRole) == "string" and combo.tacticalRole or nil,
@@ -11815,6 +11852,118 @@ local function finishRecording()
     state.recordedActions = {}
     state.recordingStart = nil
     saveLearnedCombos()
+end
+
+state.finishManualComboCapture = function()
+    local capture = state.manualComboCapture
+    capture.token += 1
+    local source = capture.actions
+    local trainingTarget = capture.target
+    capture.actions = {}
+    capture.startedAt = nil
+    capture.lastActionAt = 0
+    capture.target = nil
+
+    local actions = cleanActions(source)
+    if not actions then return end
+
+    state.learnedIndex += 1
+    local finisherType = detectRecordedFinisher(actions)
+
+    table.insert(state.learnedCombos, {
+        name = "Learned_" .. state.learnedIndex,
+        actions = actions,
+        manualRecorded = true,
+        characterStyle = state.getLocalCharacterStyle(),
+        score = 0,
+        playerScore = 0,
+        npcScore = 0,
+        playerAverageStunChain = 0,
+        playerStunChainSamples = 0,
+        npcAverageStunChain = 0,
+        npcStunChainSamples = 0,
+        labAverageStunChain = 0,
+        labStunChainSamples = 0,
+        good = 0,
+        bad = 0,
+        attempts = 0,
+        hits = 0,
+        misses = 0,
+        partial = 0,
+        damage = 0,
+        timingScale = 1,
+        timingSamples = 0,
+        timingGood = 0,
+        timingBad = 0,
+        generated = false,
+        finisherType = finisherType,
+        downslamCombo = finisherType == "DOWNSLAM",
+        parents = {},
+        actionStats = {},
+        playerActionStats = {},
+        npcActionStats = {},
+        labActionStats = {},
+        contextStats = {},
+        trainedAgainst = state.getTargetType(trainingTarget),
+        trainingTarget = trainingTarget and trainingTarget.Name or "Unknown",
+        npcAttempts = 0,
+        npcHits = 0,
+        npcDamage = 0,
+        rangeStats = {
+            CLOSE = {attempts = 0, hits = 0, damage = 0},
+            ENGAGE = {attempts = 0, hits = 0, damage = 0},
+            EXTENDED = {attempts = 0, hits = 0, damage = 0},
+        },
+    })
+
+    state.log(string.format(
+        "MANUAL COMBO LEARNED | Learned_%d | actions=%d | target=%s",
+        state.learnedIndex,
+        #actions,
+        trainingTarget and trainingTarget.Name or "Unknown"
+    ))
+    state.comboSelectionCache = nil
+    saveLearnedCombos()
+end
+
+state.captureManualComboAction = function(action, extra)
+    if state.recording or state.hardTraining.recording then return end
+
+    local target = state.targetAlive(state.target) and state.target or state.cachedTarget
+    if not state.targetAlive(target) or state.distTo(target) > config.maxComboDistance then return end
+
+    local now = os.clock()
+    local capture = state.manualComboCapture
+    if capture.startedAt and (capture.target ~= target or now - capture.lastActionAt > config.manualComboCaptureGap) then
+        state.finishManualComboCapture()
+    end
+
+    if not capture.startedAt then
+        capture.startedAt = now
+        capture.target = target
+    end
+
+    if #capture.actions >= config.maxRecordEvents then
+        state.finishManualComboCapture()
+        return
+    end
+
+    local event = {at = now - capture.startedAt, action = action}
+    if extra then
+        for key, value in pairs(extra) do
+            event[key] = value
+        end
+    end
+    table.insert(capture.actions, event)
+    capture.lastActionAt = now
+    capture.token += 1
+    local token = capture.token
+
+    task.delay(config.manualComboCaptureGap, function()
+        if not state.destroyed and capture.token == token then
+            state.finishManualComboCapture()
+        end
+    end)
 end
 
 local function startRecording()
@@ -12760,6 +12909,18 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
     local spentOpponentMoves = state.getOpponentSpentMoveCount(target)
     local styleDelays = config.skillFollowupDelays[characterStyle]
     local bypassSlots = animationDetection.blockBypassSlots[characterStyle] or {}
+    local readySkillInRange = false
+    if config.autoUseAvailableSkills then
+        for slot = 1, 4 do
+            local readyAt = tonumber(state.cooldowns[slot]) or 0
+            if state.isCharacterSkillAllowed(slot, false) and now >= readyAt
+                and distance <= state.getSkillMaxRange(slot) + 0.35
+                and (state.targetBlocking ~= true or bypassSlots[slot] == true) then
+                readySkillInRange = true
+                break
+            end
+        end
+    end
     local grounded = targetMode ~= "airborne"
     local prioritizeGroundedOnly = config.groundedComboEnabled and targetMode == "downed"
 
@@ -12872,7 +13033,7 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             candidateAllowed = false
         end
 
-        local fastSkillStarterAllowed = dashHitOnly or guardBreakOnly or combo.ultimateOnly
+        local fastSkillStarterAllowed = dashHitOnly or guardBreakOnly or combo.ultimateOnly or combo.manualRecorded == true
             or combo.tacticalRole == "GUARD_BREAK" and state.targetBlocking == true
             or combo.tacticalRole == "PUNISH" and (combatState == "RECOVERING"
                 or combatState == "GUARD_RECOVERY" or now <= state.counterOpportunityUntil)
@@ -12972,6 +13133,12 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
             local score = meanReward + ucb
                 + (math.clamp(tonumber(learnedScore) or 0, -10, 10) * 0.004)
                 + stateAffinity * config.adaptiveStateScoreWeight
+            if readySkillInRange then
+                score += hasSkill and 0.08 or -0.15
+            end
+            if combo.manualRecorded == true then
+                score += 0.14
+            end
             local actionWeights = state.lossLearning.policies.combatPolicy.actionWeights
             score += math.clamp(tonumber(actionWeights.ATTACK) or 0, -2, 2) * 0.035
             if state.currentPolicyAction == "PUNISH" then
@@ -13265,7 +13432,7 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
                 end
             end
 
-            local fastSkillStarterAllowed = dashHitOnly or combo.ultimateOnly
+            local fastSkillStarterAllowed = dashHitOnly or combo.ultimateOnly or combo.manualRecorded == true
                 or combo.tacticalRole == "GUARD_BREAK" and state.targetBlocking == true
                 or combo.tacticalRole == "PUNISH" and (combatState == "RECOVERING"
                     or combatState == "GUARD_RECOVERY" or now <= state.counterOpportunityUntil)
@@ -14243,6 +14410,7 @@ local function startRecordedCombo(combo, target, index)
     end
 
     state.busy = true
+    state.busySince = os.clock()
     state.comboTarget = target
     state.noteCombatActivity()
     state.comboToken += 1
@@ -14511,6 +14679,7 @@ local function startRecordedCombo(combo, target, index)
         if token == state.comboToken then
             releaseInjected()
             state.busy = false
+            state.busySince = nil
             state.comboTarget = nil
             state.lastComboEnd = os.clock()
             state.nextComboAllowedAt = os.clock() + config.comboEndCooldown
@@ -14828,6 +14997,7 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo, wallCom
         extensionCombo, extensionIndex = getImmediateM1Extension(target, state.distTo(target))
     end
     state.busy = true
+    state.busySince = os.clock()
     state.comboTarget = target
     state.noteCombatActivity()
     state.comboToken += 1
@@ -15055,6 +15225,7 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo, wallCom
             end
 
             state.busy = false
+            state.busySince = nil
             state.comboTarget = nil
             state.lastBasicAttack = os.clock()
             state.nextComboAllowedAt = extensionSelected and os.clock() or os.clock() + 0.12
@@ -16325,7 +16496,12 @@ local function tryDashEvasive(target)
     state.dashTrackingUntil = now + config.dashCameraFocusDuration
     state.emergencyDodgeReadyAt = math.max(state.emergencyDodgeReadyAt, now + 0.5)
 
-    task.delay(config.dashEvasiveInputDuration, function()
+    local dashInputDuration = config.dashEvasiveInputDuration
+    if direction == "Left" or direction == "Right" then
+        dashInputDuration = config.sideDashInputDuration
+    end
+
+    task.delay(dashInputDuration, function()
         if not state.destroyed and sequence == state.dashSequence then
             sendKey("Q", false)
             sendKey(directionKey, false)
@@ -16421,32 +16597,45 @@ local function emergencyDodge(target, threatConfidence)
 end
 
 local function startBlockBreaker(target)
-    if not config.autoUseAvailableSkills or state.busy or os.clock() < state.blockBreakerReadyAt then
+    local now = os.clock()
+    if not config.autoUseAvailableSkills or state.busy or now < state.blockBreakerReadyAt
+        or not state.targetAlive(target) or not state.hasLineOfSight(target) then
         return false
     end
 
+    local characterStyle = state.getLocalCharacterStyle()
+    local bypassSlots = animationDetection.blockBypassSlots[characterStyle] or {}
+    local preferredSlots = characterStyle == "SAITAMA" and {1, 3, 4}
+        or characterStyle == "HUNTER" and {1, 3}
+        or characterStyle == "CYBORG" and {2, 3}
+        or characterStyle == "SONIC" and {4}
+        or {}
+    local slotOrder = {}
+    local distance = state.distTo(target)
+    local hasReadyBypass = false
+
+    for _, slot in ipairs(preferredSlots) do
+        if bypassSlots[slot] then
+            table.insert(slotOrder, slot)
+            local readyAt = tonumber(state.cooldowns[slot]) or math.huge
+            if state.isCharacterSkillAllowed(slot, false) and now >= readyAt
+                and distance <= state.getSkillMaxRange(slot) + 0.35 then
+                hasReadyBypass = true
+            end
+        end
+    end
+
+    if not hasReadyBypass then return false end
+
     state.busy = true
+    state.busySince = os.clock()
     state.comboTarget = target
     state.comboToken += 1
 
     local token = state.comboToken
-    state.blockBreakerReadyAt = os.clock() + config.blockBreakerRetry
+    state.blockBreakerReadyAt = now + config.blockBreakerRetry
 
     task.spawn(function()
-        local characterStyle = state.getLocalCharacterStyle()
-        local bypassSlots = animationDetection.blockBypassSlots[characterStyle] or {}
-        local preferredSlots = characterStyle == "SAITAMA" and {1, 3, 4}
-            or characterStyle == "HUNTER" and {1, 3}
-            or characterStyle == "CYBORG" and {2, 3}
-            or characterStyle == "SONIC" and {4}
-            or {}
-        local slotOrder = {}
-        for _, slot in ipairs(preferredSlots) do
-            if bypassSlots[slot] then
-                table.insert(slotOrder, slot)
-            end
-        end
-
         local usedSkill = false
 
         for _, slot in ipairs(slotOrder) do
@@ -16454,7 +16643,7 @@ local function startBlockBreaker(target)
                 break
             end
 
-            if not state.hasLineOfSight(target) or state.distTo(target) > config.attackRange + 2 then
+            if not state.hasLineOfSight(target) then
                 break
             end
 
@@ -16486,6 +16675,7 @@ local function startBlockBreaker(target)
 
         if token == state.comboToken then
             state.busy = false
+            state.busySince = nil
             state.comboTarget = nil
             releaseInjected()
 
@@ -16555,7 +16745,7 @@ local function getAvailableSkill(target, distance)
         or state.preysPerilPunishTarget == target
         or state.evasiveTarget == target and now <= state.evasiveReassessUntil
         or state.isComboCommitted(target)
-    if not punishWindow and state.targetBlocking ~= true then
+    if not punishWindow and state.targetBlocking ~= true and state.targetAttacking == true then
         return nil
     end
     if now - state.lastAnySkillAt < config.skillUseInterval
@@ -16617,7 +16807,7 @@ local function getAvailableSkill(target, distance)
             local cooldownCost = math.clamp((tonumber(config.skillCooldowns[slot]) or 15) / 30, 0, 1)
 
             if combatState == "BLOCKING" then
-                score += (slot == 2 or slot == 4) and 0.08 or 0.025
+                score += bypassSlots[slot] and 0.10 or -0.10
             elseif combatState == "RECOVERING" then
                 score += 0.075
             elseif combatState == "RETREATING" and (slot == 1 or slot == 3) then
@@ -16637,8 +16827,8 @@ local function getAvailableSkill(target, distance)
                 score += 0.035
             end
 
-            if state.targetBlocking == true and (slot == 2 or slot == 4) then
-                score += 0.06
+            if state.targetBlocking == true and bypassSlots[slot] then
+                score += 0.08
             end
 
             local recentSkillSlots = opponentProfile and opponentProfile.recentSkillSlots or {}
@@ -16691,6 +16881,7 @@ local function startAvailableSkill(target, distance)
     local now = os.clock()
     state.lastSkillAttemptAt = now
     state.busy = true
+    state.busySince = os.clock()
     state.comboTarget = target
     state.comboToken += 1
 
@@ -16738,6 +16929,7 @@ local function startAvailableSkill(target, distance)
         if token == state.comboToken then
             releaseInjected()
             state.busy = false
+            state.busySince = nil
             state.comboTarget = nil
             state.nextComboAllowedAt = os.clock() + 0.10
         end
@@ -18203,9 +18395,12 @@ local function tickAI(target, distance)
     end
 
     if state.isLocalRagdolled() and not state.localRagdollControlPaused then
+        state.localRecoveryPunishPending = true
+        state.localRecoveryPunishUntil = os.clock() + 8
         state.localRagdollControlPaused = true
         state.comboToken += 1
         state.busy = false
+        state.busySince = nil
         state.comboTarget = nil
         state.dashSequence += 1
         state.dashing = false
@@ -18387,6 +18582,20 @@ local function tickAI(target, distance)
         state.attackCueUntil = 0
     end
     state.combatState = state.getOpponentCombatState(target, distance)
+
+    if state.localRecoveryPunishPending then
+        if now > state.localRecoveryPunishUntil or not state.targetAlive(target) then
+            state.localRecoveryPunishPending = false
+        elseif state.targetAttacking ~= true and state.targetBlocking ~= true
+            and distance <= config.maxComboDistance and state.hasLineOfSight(target) then
+            state.counterOpportunityUntil = math.max(state.counterOpportunityUntil, now + 0.9)
+            state.nextComboAllowedAt = math.min(state.nextComboAllowedAt, now)
+            state.evasiveTarget = target
+            state.evasiveReassessUntil = now + 0.75
+            state.localRecoveryPunishPending = false
+            state.lastDecision = "recovered from ragdoll; immediately taking the punish opportunity"
+        end
+    end
 
     local activeAttempt = state.activeComboAttempt
     if activeAttempt and not activeAttempt.closed and activeAttempt.target == target and activeAttempt.attempted > 0 then
@@ -18997,6 +19206,14 @@ local function tickAI(target, distance)
                 state.lastDecision = "closing distance before taking the opponent's side/rear guard angle"
             end
         else
+            if not labTarget and not playerMoving and state.targetBlocking == true
+                and not state.isBehindGuard(target) and startBlockBreaker(target) then
+                state.combatMode = "GUARD BREAK"
+                state.lastDecision = "using a ready character-specific bypass move before side-dashing around the guard"
+                updateFeedbackUI()
+                return
+            end
+
             state.faceTarget(target)
 
             if state.isBehindGuard(target) then
@@ -19364,6 +19581,7 @@ state.hardTraining.stopPlayback = function(reason)
     table.clear(training.heldMovement)
 
     state.busy = false
+    state.busySince = nil
     state.comboTarget = nil
     training.mode = #training.events > 0 and "READY" or "EMPTY"
     state.log(reason == "ragdolled"
@@ -19409,6 +19627,7 @@ state.hardTraining.play = function()
     local comboToken = state.comboToken + 1
     state.comboToken = comboToken
     state.busy = true
+    state.busySince = os.clock()
     state.comboTarget = playbackTarget
     state.setCameraLock(training.startCameraLock)
     state.faceTarget(playbackTarget)
@@ -19648,6 +19867,7 @@ state.stopObservedBehaviorPlayback = function(reason)
     local humanoid = state.getHumanoid(localPlayer.Character)
     if humanoid and not state.isLocalRagdolled() and not state.isLocalRagdollRecovering() then humanoid:Move(Vector3.zero, false) end
     state.busy = false
+    state.busySince = nil
     state.comboTarget = nil
     state.lastComboEnd = os.clock()
     state.nextComboAllowedAt = math.max(state.nextComboAllowedAt, os.clock() + config.comboEndCooldown)
@@ -19734,6 +19954,7 @@ state.playObservedBehaviorCombo = function(requestedTarget, requestedSequence, r
     local comboToken = state.comboToken + 1
     state.comboToken = comboToken
     state.busy = true
+    state.busySince = os.clock()
     state.comboTarget = target
     state.noteCombatActivity()
     state.faceTarget(target)
@@ -20833,6 +21054,17 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
             local slot = skillSlots[name]
             state.cooldowns[slot] = os.clock() + config.skillCooldowns[slot]
             state.lastAnySkillAt = os.clock()
+            if not state.recording and not state.hardTraining.recording then
+                state.captureManualComboAction("Skill", {slot = slot})
+            end
+        elseif name == "Space" and not injectedRecently and not state.recording and not state.hardTraining.recording then
+            state.captureManualComboAction("JumpDown")
+        elseif name == "Q" and not injectedRecently and not state.recording and not state.hardTraining.recording then
+            local direction = state.movementHeld.A and "Left"
+                or state.movementHeld.D and "Right"
+                or state.movementHeld.S and "Back"
+                or "Forward"
+            state.captureManualComboAction("Dash", {direction = direction})
         end
 
         if not state.recording then return end
@@ -20889,7 +21121,25 @@ state.inputConn = UserInputService.InputBegan:Connect(function(input)
                 airborne = airborne,
             })
         end
-        if not state.recording then return end
+        if not state.recording then
+            if not state.injectedMouseDown and not state.mouseClickFallback
+                and os.clock() - (state.lastAIMouseAt or -math.huge) > 0.22
+                and not state.hardTraining.recording then
+                local humanoid = state.getHumanoid(localPlayer.Character)
+                local root = state.getRoot(localPlayer.Character)
+                local airborne = humanoid ~= nil and (
+                    humanoid.FloorMaterial == Enum.Material.Air
+                    or humanoid:GetState() == Enum.HumanoidStateType.Jumping
+                    or humanoid:GetState() == Enum.HumanoidStateType.Freefall
+                    or root ~= nil and root.AssemblyLinearVelocity.Y > 1
+                )
+                state.captureManualComboAction("M1", {
+                    spaceHeld = state.physicalKeys.Space == true,
+                    airborne = airborne,
+                })
+            end
+            return
+        end
 
         local humanoid = state.getHumanoid(localPlayer.Character)
         local root = state.getRoot(localPlayer.Character)
@@ -20951,6 +21201,10 @@ state.inputEndedConn = UserInputService.InputEnded:Connect(function(input)
         end
     elseif name == "Space" and not injectedRecently then
         state.manualMovementUntil = os.clock() + config.manualMovementGrace
+    end
+
+    if name == "Space" and not injectedRecently and not state.recording and not state.hardTraining.recording then
+        state.captureManualComboAction("JumpUp")
     end
 
     if state.recording and name == "Space" and state.recordedSpace then
@@ -21068,6 +21322,13 @@ state.conn = RunService.Heartbeat:Connect(function(deltaTime)
     end
 
     if state.destroyed then return end
+
+    if state.busy and state.busySince and now - state.busySince > config.busyWatchdogTimeout
+        and not state.hardTraining.playing and not state.observedPlayback.playing then
+        state.log("COMBAT STALL RECOVERY | clearing a stuck attack sequence")
+        cancelAutomation()
+        state.nextComboAllowedAt = now + 0.10
+    end
 
     if not state.enabled or state.recording or state.hardTraining.recording then
         return
