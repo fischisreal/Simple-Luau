@@ -80,6 +80,8 @@ local config = {
     ollamaModel = "gemma3:1b",
     ollamaUpdateInterval = 3.5,
     ollamaDecisionLifetime = 5.5,
+    ollamaRequestTimeout = 8.0,
+    ollamaHistoryLimit = 12,
     ollamaActionCooldown = 1.65,
     webhookUrl = type(environment.SaitamaAIWebhookUrl) == "string" and environment.SaitamaAIWebhookUrl or (function()
         if type(readfile) ~= "function" then return "" end
@@ -800,15 +802,19 @@ local state = {
                     ATTACK = 0,
                     PUNISH = 0,
                     DEFEND = 0,
+                    DODGE = 0,
                     DASH = 0,
                     REPOSITION = 0,
+                    RETREAT = 0,
                 },
                 actionCounts = {
                     ATTACK = 0,
                     PUNISH = 0,
                     DEFEND = 0,
+                    DODGE = 0,
                     DASH = 0,
                     REPOSITION = 0,
+                    RETREAT = 0,
                 },
                 valueWeights = {
                     bias = 0,
@@ -857,6 +863,11 @@ local state = {
     currentPolicyReason = "balanced neutral play",
     currentPolicyFeatures = nil,
     ollamaBusy = false,
+    ollamaInFlight = false,
+    ollamaInFlightRequestId = nil,
+    ollamaTimedOutRequestId = nil,
+    ollamaRequestStartedAt = 0,
+    ollamaHistory = {},
     ollamaStatus = "CONNECTING",
     ollamaTransport = "NONE",
     ollamaAction = nil,
@@ -1179,7 +1190,7 @@ local function getOllamaStatus()
         url = config.ollamaUrl,
         status = state.ollamaStatus,
         transport = state.ollamaTransport,
-        busy = state.ollamaBusy,
+        busy = state.ollamaBusy or state.ollamaInFlight,
         action = active and state.ollamaAction or nil,
         reason = active and state.ollamaReason or nil,
         requests = state.ollamaRequests,
@@ -6712,7 +6723,7 @@ local function finishDefenseAttempt(attempt, success, reason)
             or (success and "DODGE_SUCCESS" or "DODGE_FAILED"))
     end
     if state.updateCombatPolicy then
-        local action = attempt.action == "BLOCK" and "DEFEND" or "DASH"
+        local action = attempt.action == "BLOCK" and "DEFEND" or "DODGE"
         local reward = success and (attempt.action == "BLOCK" and 2 or 4) or -5
         local nextState = state.getCombatStateVector(attempt.target, state.distTo(attempt.target), state.threatConfidence or 0)
         state.updateCombatPolicy(action, reward, attempt.policyState, nextState)
@@ -13192,6 +13203,8 @@ local function getNextCombo(target, distance, requireSkill, dashHitOnly, guardBr
                 score += combo.tacticalRole == "PUNISH" and 0.14 or -0.025
             elseif state.currentPolicyAction == "DEFEND" then
                 score -= 0.075
+            elseif state.currentPolicyAction == "DODGE" or state.currentPolicyAction == "RETREAT" then
+                score -= 0.12
             end
 
             if combo.characterStyle and combo.characterStyle == characterStyle then
@@ -15062,6 +15075,8 @@ local function startBasicAttacks(target, attackCount, continueIntoCombo, wallCom
         plannedAttackCount = attackCount,
         target = target,
         context = state.getLearningContext(target),
+        policyState = state.getCombatStateVector(target, state.distTo(target), state.threatConfidence or 0),
+        policyAction = state.currentPolicyAction == "PUNISH" and "PUNISH" or "ATTACK",
         startDistance = state.distTo(target),
         startTargetHealth = state.getHealth(target),
         startPlayerHealth = state.getHumanoid(localPlayer.Character) and state.getHumanoid(localPlayer.Character).Health or nil,
@@ -16326,7 +16341,8 @@ chooseDodgeDirection = function(target, sideOnly)
             score += escapeScore * (incomingAttack and 0.55 or 0.12)
                 + punishOpportunity * (incomingAttack and 0.06 or 0.18)
                 - collisionRisk * 0.35
-            score += math.clamp(tonumber(state.lossLearning.policies.combatPolicy.actionWeights.DASH) or 0, -2, 2) * 0.035
+            score += math.clamp(tonumber(state.lossLearning.policies.combatPolicy.actionWeights.DASH) or 0, -2, 2) * 0.025
+                + math.clamp(tonumber(state.lossLearning.policies.combatPolicy.actionWeights.DODGE) or 0, -2, 2) * 0.035
 
             local nextAlignment = -1
             if targetLook.Magnitude > 0.05 and nextDistance > 0.05 then
@@ -16999,6 +17015,8 @@ local function getTacticalAggression(target, humanoid, distance)
         aggression += 0.025
     elseif state.currentPolicyAction == "DEFEND" then
         aggression -= 0.045
+    elseif state.currentPolicyAction == "DODGE" or state.currentPolicyAction == "RETREAT" then
+        aggression -= 0.06
     end
 
     if personality == "AGGRESSIVE" then
@@ -17256,6 +17274,18 @@ state.updateCombatPolicy = function(action, reward, previousFeatures, nextFeatur
     local policy = state.lossLearning.policies.combatPolicy
     local actions = policy.actionWeights
     local valueWeights = policy.valueWeights
+    local actionNames = {"ATTACK", "PUNISH", "DEFEND", "DODGE", "DASH", "REPOSITION", "RETREAT"}
+    for _, actionName in ipairs(actionNames) do
+        actions[actionName] = tonumber(actions[actionName]) or 0
+        policy.actionCounts[actionName] = tonumber(policy.actionCounts[actionName]) or 0
+    end
+    action = string.upper(tostring(action or "ATTACK")):gsub("[^A-Z_]", "")
+    if action == "BLOCK" then action = "DEFEND" end
+    if action == "COUNTER" then action = "PUNISH" end
+    if actions[action] == nil then action = "ATTACK" end
+    if state.recordModelOutcome then
+        state.recordModelOutcome(action, reward)
+    end
     local features = type(previousFeatures) == "table" and previousFeatures or nextFeatures or {bias = 1}
     local nextState = type(nextFeatures) == "table" and nextFeatures or features
     local previousValue = state.estimateCombatValue(features)
@@ -17267,32 +17297,89 @@ state.updateCombatPolicy = function(action, reward, previousFeatures, nextFeatur
         valueWeights[name] = math.clamp((tonumber(valueWeights[name]) or 0) + 0.018 * advantage * (tonumber(feature) or 0), -2, 2)
     end
 
-    action = actions[action] ~= nil and action or "ATTACK"
     actions[action] = math.clamp((tonumber(actions[action]) or 0) + 0.045 * advantage, -2, 2)
     policy.actionCounts[action] = (tonumber(policy.actionCounts[action]) or 0) + 1
     policy.samples = (tonumber(policy.samples) or 0) + 1
 
     if scaledReward >= 0.55 then
-        state.updateCombatEmotion(action == "DEFEND" and "BLOCK_SUCCESS" or "COMBO_SUCCESS")
+        if action == "DEFEND" then
+            state.updateCombatEmotion("BLOCK_SUCCESS")
+        elseif action == "DODGE" or action == "DASH" or action == "REPOSITION" or action == "RETREAT" then
+            state.updateCombatEmotion("DODGE_SUCCESS")
+        else
+            state.updateCombatEmotion("COMBO_SUCCESS")
+        end
     elseif scaledReward <= -0.35 then
-        state.updateCombatEmotion("COMBO_DROP")
+        if action == "DODGE" or action == "DASH" or action == "REPOSITION" or action == "RETREAT" then
+            state.updateCombatEmotion("DODGE_FAILED")
+        else
+            state.updateCombatEmotion("COMBO_DROP")
+        end
     end
     scheduleFeedbackSave()
 end
 
+local ollamaActionSet = {
+    ATTACK = true,
+    PUNISH = true,
+    DEFEND = true,
+    DODGE = true,
+    DASH = true,
+    REPOSITION = true,
+    RETREAT = true,
+}
+
+state.recordModelOutcome = function(action, reward)
+    action = string.upper(tostring(action or "ATTACK")):gsub("[^A-Z_]", "")
+    if action == "BLOCK" then
+        action = "DEFEND"
+    elseif action == "COUNTER" then
+        action = "PUNISH"
+    end
+    if not ollamaActionSet[action] then
+        action = "ATTACK"
+    end
+
+    local normalizedReward = math.clamp((tonumber(reward) or 0) / 25, -2, 2)
+    local history = state.ollamaHistory
+    table.insert(history, {
+        action = action,
+        reward = math.floor(normalizedReward * 100 + 0.5) / 100,
+    })
+    while #history > config.ollamaHistoryLimit do
+        table.remove(history, 1)
+    end
+end
+
+local function isOpponentVulnerable(now)
+    now = tonumber(now) or os.clock()
+    local vulnerableStates = {
+        RECOVERING = true,
+        GUARD_RECOVERY = true,
+        STUNNED = true,
+        DOWNED = true,
+        AIRBORNE = true,
+    }
+    return vulnerableStates[tostring(state.combatState or "UNKNOWN")] == true
+        or now <= (tonumber(state.counterOpportunityUntil) or 0)
+end
+
 local function requestOllamaDecision(target, distance, threatConfidence, features, ruleAction)
-    if not config.ollamaEnabled or state.ollamaBusy or not target or not state.targetAlive(target) then
+    if not config.ollamaEnabled or state.ollamaBusy or state.ollamaInFlight
+        or not target or not state.targetAlive(target) then
         return
     end
 
     local now = os.clock()
-    if now - state.ollamaLastRequestAt < config.ollamaUpdateInterval then return end
+    if now - state.ollamaLastRequestAt < config.ollamaUpdateInterval then
+        return
+    end
+    state.ollamaLastRequestAt = now
 
     local requestFunction, requestName = getRequestFunction()
     if not requestFunction then
         state.ollamaStatus = "NO HTTP"
-        state.ollamaLastError = "Executor does not expose request/http_request"
-        state.ollamaLastRequestAt = now
+        state.ollamaLastError = "Executor does not expose request/http_request/http.request"
         if not state.ollamaWarned then
             state.ollamaWarned = true
             state.log("OLLAMA UNAVAILABLE | executor does not expose an HTTP request function")
@@ -17304,10 +17391,12 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
     local profile = profileKey and state.opponentProfiles[profileKey]
     local targetHumanoid = state.getHumanoid(target.Character)
     local localHumanoid = state.getHumanoid(localPlayer.Character)
+    local attackInfo = target == state.target and state.targetAttackInfo or nil
     local readySkills = {}
 
     for slot = 1, 4 do
-        if state.isCharacterSkillAllowed(slot, false) and now >= (tonumber(state.cooldowns[slot]) or 0) then
+        if state.isCharacterSkillAllowed(slot, false)
+            and now >= (tonumber(state.cooldowns[slot]) or 0) then
             table.insert(readySkills, slot)
         end
     end
@@ -17315,35 +17404,75 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
     local featureSnapshot = {}
     for name, value in pairs(features or {}) do
         if type(value) == "number" then
-            featureSnapshot[name] = math.floor(value * 1000 + 0.5) / 1000
+            featureSnapshot[name] = math.floor(value * 100 + 0.5) / 100
         end
+    end
+
+    local recentOutcomes = {}
+    local history = state.ollamaHistory
+    for index = math.max(1, #history - 5), #history do
+        local item = history[index]
+        if type(item) == "table" then
+            table.insert(recentOutcomes, {
+                action = tostring(item.action or "ATTACK"),
+                reward = tonumber(item.reward) or 0,
+            })
+        end
+    end
+
+    local predictedSignature, predictedConfidence, predictedInfo = state.getPredictedOpponentAttack(target)
+    local attackCue = {
+        active = state.targetAttacking == true,
+        kind = tostring(attackInfo and attackInfo.animationKind or "UNKNOWN"),
+        move = tostring(attackInfo and (attackInfo.animationMoveName or attackInfo.moveName
+            or attackInfo.animationName or attackInfo.animationId) or "NONE"),
+        source = tostring(attackInfo and attackInfo.source or "NONE"),
+        confidence = math.floor((tonumber(attackInfo and attackInfo.confidence) or 0) * 100 + 0.5),
+    }
+    local timeToImpact = tonumber(attackInfo and attackInfo.timeToImpact)
+    if timeToImpact then
+        attackCue.timeToImpact = math.floor(timeToImpact * 100 + 0.5) / 100
     end
 
     local snapshot = {
         targetType = state.getTargetType(target),
         distance = math.floor((tonumber(distance) or 0) * 10 + 0.5) / 10,
-        selfHealth = localHumanoid and localHumanoid.MaxHealth > 0
+        selfHealthPercent = localHumanoid and localHumanoid.MaxHealth > 0
             and math.floor(localHumanoid.Health / localHumanoid.MaxHealth * 100 + 0.5) or 100,
-        targetHealth = targetHumanoid and targetHumanoid.MaxHealth > 0
+        targetHealthPercent = targetHumanoid and targetHumanoid.MaxHealth > 0
             and math.floor(targetHumanoid.Health / targetHumanoid.MaxHealth * 100 + 0.5) or 100,
         targetState = tostring(state.combatState or "UNKNOWN"),
+        targetMovement = tostring(state.getTargetMovementState(target) or "UNKNOWN"),
         targetAttacking = state.targetAttacking == true,
         targetBlocking = state.targetBlocking == true,
         targetDodging = state.targetDodging == true,
-        incomingThreat = math.floor((tonumber(threatConfidence) or 0) * 100 + 0.5),
-        threatReason = tostring(state.threatReason or "none"):sub(1, 100),
+        attackCue = attackCue,
+        predictedAttack = tostring(predictedSignature or "NONE"),
+        predictedAttackKind = tostring(predictedInfo and predictedInfo.animationKind or "UNKNOWN"),
+        predictedAttackConfidence = math.floor((tonumber(predictedConfidence) or 0) * 100 + 0.5),
+        incomingThreatPercent = math.floor((tonumber(threatConfidence) or 0) * 100 + 0.5),
+        threatReason = tostring(state.threatReason or "none"):gsub("[%c]", " "):sub(1, 120),
         opponentStrategy = tostring(state.opponentStrategy or "UNKNOWN"),
-        opponentAttackFrequency = tonumber(profile and profile.attackFrequency) or 0,
-        opponentBlocking = tonumber(profile and profile.blocking) or 0,
-        opponentRetreating = tonumber(profile and profile.retreating) or 0,
-        dashReady = now >= state.dashReadyAt,
+        opponentStrategyReason = tostring(state.opponentStrategyReason or "none"):gsub("[%c]", " "):sub(1, 100),
+        opponentProfile = {
+            attackFrequency = tonumber(profile and profile.attackFrequency) or 0,
+            blocking = tonumber(profile and profile.blocking) or 0,
+            retreating = tonumber(profile and profile.retreating) or 0,
+            dodging = tonumber(profile and profile.dodging) or 0,
+            strafing = tonumber(profile and profile.strafing) or 0,
+            repeatAttackRate = tonumber(profile and profile.repeatAttackRate) or 0,
+        },
+        dashReady = now >= (tonumber(state.dashReadyAt) or 0),
         availableSkills = readySkills,
-        counterOpportunity = now <= state.counterOpportunityUntil,
+        counterOpportunity = now <= (tonumber(state.counterOpportunityUntil) or 0),
+        counterWindowRemaining = math.max(0, (tonumber(state.counterOpportunityUntil) or 0) - now),
+        lineOfSight = state.hasLineOfSight(target),
+        teamThreatCount = tonumber(state.teamThreatCount) or 0,
+        teamPressure = tonumber(state.teamPressure) or 0,
         ruleSuggestion = tostring(ruleAction or "ATTACK"),
+        recentDecisionsAndRewards = recentOutcomes,
         features = featureSnapshot,
     }
-
-    state.ollamaLastRequestAt = now
 
     local encodeSuccess, requestBody = pcall(function()
         return HttpService:JSONEncode({
@@ -17354,7 +17483,7 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
                 properties = {
                     action = {
                         type = "string",
-                        enum = {"ATTACK", "PUNISH", "DEFEND", "DASH", "REPOSITION"},
+                        enum = {"ATTACK", "PUNISH", "DEFEND", "DODGE", "DASH", "REPOSITION", "RETREAT"},
                     },
                     reason = {type = "string"},
                 },
@@ -17370,7 +17499,7 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
             messages = {
                 {
                     role = "system",
-                    content = "You are the tactical decision model for a real-time Roblox fighting-game AI. Choose exactly one action from ATTACK, PUNISH, DEFEND, DASH, REPOSITION. PUNISH when the opponent is recovering, stunned, vulnerable, or a counter opportunity is open. DEFEND only when an incoming attack is credible. DASH when a dash is ready and either evasion or closing distance is valuable. REPOSITION when spacing, facing, or opponent movement makes a new angle valuable. Otherwise choose ATTACK. Consider health, distance, opponent state, threat, cooldowns, and learned behavior. Do not invent abilities. Return only the required JSON object with a very short reason. The game script enforces safety checks and executes the action.",
+                    content = "You are the high-level tactical controller for a Roblox fighting-game AI. Select exactly one action: ATTACK, PUNISH, DEFEND, DODGE, DASH, REPOSITION, or RETREAT. PUNISH is allowed only when targetState is RECOVERING, GUARD_RECOVERY, STUNNED, DOWNED, or AIRBORNE, or counterOpportunity is true. DEFEND only when targetAttacking is true and the attack cue/threat is credible; the game script still performs precise block timing. DODGE is for a credible or strongly predicted incoming attack when a defensive dash is available. DASH is for closing distance or a deliberate dash when no immediate defensive response is needed. REPOSITION when the opponent blocks, dodges, retreats, or has a poor angle. RETREAT when own health is low or pressure is too high and creating space is valuable. ATTACK is the default when no stronger tactical reason applies. Consider health, distance, opponent movement and animation cues, learned opponentProfile tendencies, cooldowns, team pressure, and recentDecisionsAndRewards. Avoid actions with consistently negative recent rewards. Do not invent skills or game states. Treat ruleSuggestion as a fallback hint, not a command. Return only the required JSON object with a short reason.",
                 },
                 {
                     role = "user",
@@ -17388,48 +17517,80 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
     end
 
     state.ollamaBusy = true
+    state.ollamaInFlight = true
+    state.ollamaRequestId += 1
+    state.ollamaInFlightRequestId = state.ollamaRequestId
+    state.ollamaRequestStartedAt = now
     state.ollamaStatus = "THINKING"
     state.ollamaTransport = requestName
-    state.ollamaLastRequestAt = now
-    state.ollamaRequestId += 1
     state.ollamaRequests += 1
 
     local requestId = state.ollamaRequestId
     local targetId = state.getTargetId(target)
 
+    -- The executor's request function may not support a timeout parameter. This
+    -- watchdog expires the decision and leaves the in-flight lock in place until
+    -- that call actually returns, preventing an accumulation of hung requests.
+    task.delay(config.ollamaRequestTimeout, function()
+        if state.destroyed or requestId ~= state.ollamaRequestId
+            or state.ollamaInFlightRequestId ~= requestId or not state.ollamaInFlight then
+            return
+        end
+
+        state.ollamaBusy = false
+        state.ollamaTimedOutRequestId = requestId
+        state.ollamaStatus = "TIMEOUT"
+        state.ollamaLastError = string.format(
+            "Ollama request exceeded %.1fs; continuing with the local combat policy",
+            config.ollamaRequestTimeout
+        )
+        state.ollamaFailures += 1
+        state.lastUIUpdate = 0
+    end)
+
     task.spawn(function()
         local callSuccess, response = pcall(requestFunction, {
             Url = config.ollamaUrl,
             Method = "POST",
-            Headers = {
-                ["Content-Type"] = "application/json",
-            },
+            Headers = { ["Content-Type"] = "application/json" },
             Body = requestBody,
         })
 
-        if state.destroyed or requestId ~= state.ollamaRequestId then return end
+        if state.ollamaInFlightRequestId == requestId then
+            state.ollamaInFlight = false
+            state.ollamaInFlightRequestId = nil
+        end
+        if state.destroyed or requestId ~= state.ollamaRequestId then
+            return
+        end
+        if state.ollamaTimedOutRequestId == requestId then
+            -- Discard a late answer: it is stale and must not drive combat.
+            state.lastUIUpdate = 0
+            return
+        end
+
         state.ollamaBusy = false
 
-        if not callSuccess or type(response) ~= "table" then
+        local function failOllama(message)
             state.ollamaStatus = "ERROR"
-            state.ollamaLastError = tostring(response or "Ollama request failed")
+            state.ollamaLastError = tostring(message or "Ollama request failed"):gsub("[%c]", " "):sub(1, 240)
             state.ollamaFailures += 1
+            state.lastUIUpdate = 0
+        end
+
+        if not callSuccess or type(response) ~= "table" then
+            failOllama(response or "Ollama request failed")
             return
         end
 
         local statusCode = tonumber(response.StatusCode or response.Status or response.status_code)
         local responseBody = tostring(response.Body or response.body or "")
-        if response.Success == false or statusCode and (statusCode < 200 or statusCode >= 300) then
-            state.ollamaStatus = "ERROR"
-            state.ollamaLastError = "Ollama HTTP " .. tostring(statusCode or "error") .. ": " .. responseBody:sub(1, 180)
-            state.ollamaFailures += 1
+        if response.Success == false or (statusCode and (statusCode < 200 or statusCode >= 300)) then
+            failOllama("Ollama HTTP " .. tostring(statusCode or "error") .. ": " .. responseBody:sub(1, 160))
             return
         end
-
         if not statusCode and response.Success ~= true then
-            state.ollamaStatus = "ERROR"
-            state.ollamaLastError = "Executor did not provide an HTTP success status"
-            state.ollamaFailures += 1
+            failOllama("Executor did not provide an HTTP success status")
             return
         end
 
@@ -17438,9 +17599,7 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
         end)
         if not decodeSuccess or type(decoded) ~= "table" or type(decoded.message) ~= "table"
             or type(decoded.message.content) ~= "string" then
-            state.ollamaStatus = "ERROR"
-            state.ollamaLastError = "Ollama returned an unreadable chat response"
-            state.ollamaFailures += 1
+            failOllama("Ollama returned an unreadable chat response")
             return
         end
 
@@ -17448,30 +17607,47 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
             return HttpService:JSONDecode(decoded.message.content)
         end)
         if not parseSuccess or type(decision) ~= "table" then
-            state.ollamaStatus = "ERROR"
-            state.ollamaLastError = "Ollama response did not contain valid decision JSON"
-            state.ollamaFailures += 1
+            failOllama("Ollama response did not contain valid decision JSON")
             return
         end
 
         local action = string.upper(tostring(decision.action or "")):gsub("[^A-Z_]", "")
-        local allowedActions = {
-            ATTACK = true,
-            PUNISH = true,
-            DEFEND = true,
-            DASH = true,
-            REPOSITION = true,
-        }
-        if not allowedActions[action] then
-            state.ollamaStatus = "ERROR"
-            state.ollamaLastError = "Ollama returned an unsupported action"
-            state.ollamaFailures += 1
+        if not ollamaActionSet[action] then
+            failOllama("Ollama returned an unsupported action")
             return
         end
 
         local reason = tostring(decision.reason or "model decision"):gsub("[%c]", " ")
         reason = reason:match("^%s*(.-)%s*$") or "model decision"
-        if #reason > 100 then reason = reason:sub(1, 100) end
+        if #reason > 100 then
+            reason = reason:sub(1, 100)
+        end
+
+        -- Reject strategically invalid defensive actions before they become
+        -- active. The normal rule policy remains the fallback for that response.
+        local vulnerableAtRequest = snapshot.targetState == "RECOVERING"
+            or snapshot.targetState == "GUARD_RECOVERY"
+            or snapshot.targetState == "STUNNED"
+            or snapshot.targetState == "DOWNED"
+            or snapshot.targetState == "AIRBORNE"
+            or snapshot.counterOpportunity == true
+        if action == "PUNISH" and not vulnerableAtRequest then
+            action = tostring(ruleAction or "ATTACK")
+            if not ollamaActionSet[action] then action = "ATTACK" end
+            reason = "no punish window; using the local policy"
+        elseif action == "DEFEND" and snapshot.targetAttacking ~= true then
+            action = tostring(ruleAction or "ATTACK")
+            if not ollamaActionSet[action] then action = "ATTACK" end
+            reason = "no confirmed attack cue; using the local policy"
+        end
+
+        if os.clock() - (tonumber(state.ollamaRequestStartedAt) or os.clock()) > config.ollamaDecisionLifetime then
+            state.ollamaStatus = "STALE"
+            state.ollamaLastError = "Ollama response arrived after its combat snapshot expired"
+            state.ollamaFailures += 1
+            state.lastUIUpdate = 0
+            return
+        end
 
         state.ollamaAction = action
         state.ollamaReason = reason
@@ -17484,12 +17660,241 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
     end)
 end
 
+local function getActiveOllamaDecision(target)
+    local now = os.clock()
+    if not config.ollamaEnabled or not state.ollamaAction
+        or now > (tonumber(state.ollamaDecisionExpiresAt) or 0)
+        or state.ollamaTargetId ~= state.getTargetId(target) then
+        return nil
+    end
+    return state.ollamaAction
+end
+
+local function watchOllamaMovementOutcome(action, target, startDistance, startHealth, startTargetHealth, startPosition, previousFeatures, defensiveIntent)
+    task.delay(0.72, function()
+        if state.destroyed or not state.targetAlive(target) then
+            return
+        end
+
+        local currentHumanoid = state.getHumanoid(localPlayer.Character)
+        local currentRoot = state.getRoot(localPlayer.Character)
+        local currentHealth = currentHumanoid and currentHumanoid.Health or startHealth
+        local currentTargetHealth = state.getHealth(target) or startTargetHealth
+        local currentDistance = state.distTo(target)
+        local ownDamage = math.max(0, (tonumber(startHealth) or currentHealth) - currentHealth)
+        local targetDamage = math.max(0, (tonumber(startTargetHealth) or currentTargetHealth) - currentTargetHealth)
+        local distanceChange = currentDistance - startDistance
+        local displacement = currentRoot and startPosition and (currentRoot.Position - startPosition).Magnitude or 0
+        local reward
+
+        if action == "DASH" then
+            if ownDamage > 0.1 then
+                reward = -15
+            elseif defensiveIntent then
+                reward = 6
+            else
+                reward = targetDamage > 0.1 and 9 or distanceChange <= -1.5 and 4 or -1
+            end
+        elseif action == "REPOSITION" then
+            reward = (displacement >= 1.5 and 4 or -2) - (ownDamage > 0.1 and 15 or 0)
+        elseif action == "RETREAT" then
+            reward = (distanceChange >= 2 and 8 or distanceChange >= 0.75 and 3 or -4)
+                - (ownDamage > 0.1 and 15 or 0)
+        else
+            return
+        end
+
+        local nextFeatures = state.getCombatStateVector(target, currentDistance, state.threatConfidence or 0)
+        state.updateCombatPolicy(action, reward, previousFeatures, nextFeatures)
+    end)
+end
+
+local function executeOllamaDecision(target, distance, playerMoving, threatConfidence, humanoid, root)
+    local now = os.clock()
+    local action = getActiveOllamaDecision(target)
+    if not action or action == "DEFEND" then
+        return false
+    end
+    if playerMoving or state.busy or state.dashing then
+        return false
+    end
+    if now - (tonumber(state.ollamaLastExecutedAt) or 0) < config.ollamaActionCooldown then
+        return false
+    end
+
+    local function consumeDecision(executedAction)
+        state.ollamaLastExecutedAt = os.clock()
+        state.ollamaAction = nil
+        state.ollamaTargetId = nil
+        state.ollamaDecisionExpiresAt = 0
+        state.combatMode = "MODEL " .. executedAction
+        state.lastDecision = "Ollama chose " .. string.lower(executedAction) .. ": " .. tostring(state.ollamaReason)
+        state.lastUIUpdate = 0
+        return true
+    end
+
+    if action == "ATTACK" then
+        -- Execute the model's offensive intent using the script's existing
+        -- adaptive combo and skill selectors. Guard-break routing remains in
+        -- tickAI so a model ATTACK does not blindly hit a raised guard.
+        if state.targetBlocking == true or distance > config.maxComboDistance
+            or not state.hasLineOfSight(target) or now < state.nextComboAllowedAt then
+            return false
+        end
+
+        local combo, index = getNextCombo(target, distance)
+        local executed = combo and startRecordedCombo(combo, target, index) or false
+        if not executed and startAvailableSkill(target, distance) then
+            executed = true
+        end
+        if not executed and distance <= config.attackRange + 1
+            and now - state.lastBasicAttack > config.basicAttackDelay then
+            executed = startBasicAttacks(target, chooseBasicAttackCount(target))
+        end
+        if executed then
+            return consumeDecision("ATTACK")
+        end
+        return false
+    end
+
+    if action == "PUNISH" then
+        if not isOpponentVulnerable(now) or distance > config.maxComboDistance
+            or not state.hasLineOfSight(target) or now < state.nextComboAllowedAt then
+            return false
+        end
+
+        local combo, index = getNextCombo(target, distance, true)
+        if not combo then
+            combo, index = getNextCombo(target, distance)
+        end
+        local executed = combo and startRecordedCombo(combo, target, index) or false
+        if not executed and startAvailableSkill(target, distance) then
+            executed = true
+        end
+        if not executed and distance <= config.attackRange + 1
+            and now - state.lastBasicAttack > config.basicAttackDelay then
+            executed = startBasicAttacks(target, chooseBasicAttackCount(target))
+        end
+        if executed then
+            return consumeDecision("PUNISH")
+        end
+        return false
+    end
+
+    if action == "DODGE" then
+        -- Reuse the script's full dodge safety and evaluation path. Boosting the
+        -- confidence here expresses the model's intent without skipping checks
+        -- for distance, manual input, cooldowns, or a committed combo.
+        local requestedConfidence = math.max(tonumber(threatConfidence) or 0, config.emergencyDodgeThreshold)
+        if emergencyDodge(target, requestedConfidence) then
+            return consumeDecision("DODGE")
+        end
+        return false
+    end
+
+    if action == "DASH" then
+        if now >= state.dashReadyAt and distance <= config.dashMax and state.hasLineOfSight(target) then
+            local direction
+            if state.targetAttacking == true or (tonumber(threatConfidence) or 0) >= 0.45 then
+                direction = chooseDodgeDirection(target)
+            elseif distance > config.engageDistance + 1 then
+                direction = "Forward"
+            else
+                direction = chooseDodgeDirection(target, true) or chooseDodgeDirection(target)
+            end
+
+            if direction then
+                local startHealth = humanoid and humanoid.Health or 0
+                local startTargetHealth = state.getHealth(target) or 0
+                local startPosition = root and root.Position
+                local previousFeatures = state.getCombatStateVector(target, distance, threatConfidence or 0)
+                if sendDash(direction, target, "MODEL_DASH") then
+                    watchOllamaMovementOutcome("DASH", target, distance, startHealth,
+                        startTargetHealth, startPosition, previousFeatures,
+                        state.targetAttacking == true or (tonumber(threatConfidence) or 0) >= 0.45)
+                    return consumeDecision("DASH")
+                end
+            end
+        end
+        return false
+    end
+
+    if action == "REPOSITION" then
+        if not state.hasLineOfSight(target) then
+            return false
+        end
+        local direction = chooseDodgeDirection(target, true)
+        if direction and now >= state.dashReadyAt then
+            local startHealth = humanoid and humanoid.Health or 0
+            local startTargetHealth = state.getHealth(target) or 0
+            local startPosition = root and root.Position
+            local previousFeatures = state.getCombatStateVector(target, distance, threatConfidence or 0)
+            if sendDash(direction, target, "MODEL_REPOSITION") then
+                state.lastDodgeDirection = direction
+                watchOllamaMovementOutcome("REPOSITION", target, distance, startHealth,
+                    startTargetHealth, startPosition, previousFeatures)
+                return consumeDecision("REPOSITION")
+            end
+        end
+        if state.maintainCombatFootwork(target, distance, false) then
+            return consumeDecision("REPOSITION")
+        end
+        return false
+    end
+
+    if action == "RETREAT" then
+        local shouldRetreat = (tonumber(state.localHealthPercent) or 100) <= config.lowHealthThreatPercent * 100
+            or (tonumber(threatConfidence) or 0) >= 0.68
+            or (state.targetAttacking == true and distance <= config.lowHealthRetreatRange)
+        if not shouldRetreat or not humanoid or not root then
+            return false
+        end
+
+        local targetRoot = state.getRoot(target.Character)
+        if not targetRoot then
+            return false
+        end
+        local away = Vector3.new(root.Position.X - targetRoot.Position.X, 0, root.Position.Z - targetRoot.Position.Z)
+        if away.Magnitude <= 0.05 then
+            return false
+        end
+
+        local startHealth = humanoid.Health
+        local startTargetHealth = state.getHealth(target) or 0
+        local startPosition = root.Position
+        local previousFeatures = state.getCombatStateVector(target, distance, threatConfidence or 0)
+        local retreated = false
+        if now >= state.dashReadyAt and distance <= config.dashMax then
+            retreated = sendDash("Back", target, "MODEL_RETREAT")
+        end
+        if not retreated then
+            local retreatDistance = math.clamp(tonumber(config.lowHealthRetreatDistance) or 7, 4, 9)
+            humanoid:MoveTo(root.Position + away.Unit * retreatDistance)
+            state.healthRetreatAt = now + config.lowHealthRetreatCooldown
+            retreated = true
+        end
+
+        if retreated then
+            watchOllamaMovementOutcome("RETREAT", target, distance, startHealth,
+                startTargetHealth, startPosition, previousFeatures)
+            return consumeDecision("RETREAT")
+        end
+    end
+
+    return false
+end
+
 state.evaluateCombatPolicy = function(target, distance, threatConfidence)
     state.updateCombatEmotion()
     local features = state.getCombatStateVector(target, distance, threatConfidence)
     local policy = state.lossLearning.policies.combatPolicy
     local weights = policy.actionWeights
     local emotion = state.combatEmotion
+    local actionNames = {"ATTACK", "PUNISH", "DEFEND", "DODGE", "DASH", "REPOSITION", "RETREAT"}
+    for _, actionName in ipairs(actionNames) do
+        weights[actionName] = tonumber(weights[actionName]) or 0
+        policy.actionCounts[actionName] = tonumber(policy.actionCounts[actionName]) or 0
+    end
     local scores = {
         ATTACK = 0.12 + features.targetVulnerable * 0.46 + features.distanceAdvantage * 0.18
             + features.enemyLowHealth * 0.08 + features.closing * 0.06 - features.incomingThreat * 0.42
@@ -17499,10 +17904,14 @@ state.evaluateCombatPolicy = function(target, distance, threatConfidence)
             + features.targetFacingUs * 0.03 + (emotion.confidence - 0.5) * 0.10,
         DEFEND = -0.08 + features.incomingThreat * 0.68 + features.enemyAggression * 0.14
             + (1 - features.selfHealth) * 0.24 + emotion.caution * 0.12 + emotion.arousal * 0.06,
+        DODGE = -0.22 + features.incomingThreat * 0.54 + features.enemyDashing * 0.10
+            + (1 - features.selfHealth) * 0.12 + (1 - features.ownDashReady) * -0.20,
         DASH = -0.18 + features.incomingThreat * 0.42 + (1 - features.selfHealth) * 0.16
             + (1 - features.ownDashReady) * -0.22 + features.enemyDashing * 0.08,
         REPOSITION = 0.05 + (1 - features.distanceAdvantage) * 0.28 + features.enemyDashing * 0.12
             + features.enemyRetreating * 0.12 - features.incomingThreat * 0.08,
+        RETREAT = -0.30 + (1 - features.selfHealth) * 0.58 + features.incomingThreat * 0.20
+            + features.enemyAggression * 0.10 - features.distanceAdvantage * 0.10,
     }
 
     scores.PUNISH += os.clock() <= state.counterOpportunityUntil and 0.18 or 0
@@ -19260,38 +19669,9 @@ local function tickAI(target, distance)
         return
     end
 
-    if ollamaDecisionActive and not playerMoving and not state.busy and not state.dashing
-        and now - state.ollamaLastExecutedAt >= config.ollamaActionCooldown then
-        if state.ollamaAction == "DASH" and now >= state.dashReadyAt and distance <= config.dashMax then
-            local direction
-            if state.targetAttacking == true or threatConfidence >= 0.45 then
-                direction = chooseDodgeDirection(target)
-            elseif distance > config.engageDistance + 1 and state.hasLineOfSight(target) then
-                direction = "Forward"
-            else
-                direction = chooseDodgeDirection(target, true) or chooseDodgeDirection(target)
-            end
-
-            if direction and sendDash(direction, target, "OLLAMA") then
-                state.ollamaLastExecutedAt = now
-                state.lastDodgeDirection = direction
-                state.combatMode = "OLLAMA DASH"
-                state.lastDecision = "Ollama chose " .. string.lower(state.ollamaAction) .. ": " .. state.ollamaReason
-                updateFeedbackUI()
-                return
-            end
-        elseif state.ollamaAction == "REPOSITION" and now >= state.dashReadyAt
-            and distance >= 4 and distance <= config.dashMax then
-            local direction = chooseDodgeDirection(target, true)
-            if direction and sendDash(direction, target, "OLLAMA_REPOSITION") then
-                state.ollamaLastExecutedAt = now
-                state.lastDodgeDirection = direction
-                state.combatMode = "OLLAMA REPOSITION"
-                state.lastDecision = "Ollama chose reposition: " .. state.ollamaReason
-                updateFeedbackUI()
-                return
-            end
-        end
+    if executeOllamaDecision(target, distance, playerMoving, threatConfidence, humanoid, root) then
+        updateFeedbackUI()
+        return
     end
 
     if state.localHealthPercent <= config.criticalHealthPercent * 100
@@ -20518,6 +20898,9 @@ state.destroyScript = function()
     state.destroyed = true
     state.ollamaRequestId += 1
     state.ollamaBusy = false
+    state.ollamaInFlight = false
+    state.ollamaInFlightRequestId = nil
+    state.ollamaTimedOutRequestId = nil
     cancelAutomation()
     saveLearnedCombos()
 
@@ -22002,6 +22385,9 @@ environment.SaitamaAIv29 = {
         config.ollamaEnabled = enabled == true
         state.ollamaRequestId += 1
         state.ollamaBusy = false
+        state.ollamaInFlight = false
+        state.ollamaInFlightRequestId = nil
+        state.ollamaTimedOutRequestId = nil
         state.ollamaLastRequestAt = -math.huge
         if config.ollamaEnabled then
             state.ollamaStatus = "CONNECTING"
@@ -22023,6 +22409,9 @@ environment.SaitamaAIv29 = {
         config.ollamaModel = model
         state.ollamaRequestId += 1
         state.ollamaBusy = false
+        state.ollamaInFlight = false
+        state.ollamaInFlightRequestId = nil
+        state.ollamaTimedOutRequestId = nil
         state.ollamaLastRequestAt = -math.huge
         state.ollamaAction = nil
         state.ollamaTargetId = nil
