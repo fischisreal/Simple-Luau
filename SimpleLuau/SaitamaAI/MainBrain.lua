@@ -17319,7 +17319,7 @@ state.updateCombatPolicy = function(action, reward, previousFeatures, nextFeatur
     scheduleFeedbackSave()
 end
 
-local ollamaActionSet = {
+state.ollamaActionSet = {
     ATTACK = true,
     PUNISH = true,
     DEFEND = true,
@@ -17336,7 +17336,7 @@ state.recordModelOutcome = function(action, reward)
     elseif action == "COUNTER" then
         action = "PUNISH"
     end
-    if not ollamaActionSet[action] then
+    if not state.ollamaActionSet[action] then
         action = "ATTACK"
     end
 
@@ -17351,7 +17351,7 @@ state.recordModelOutcome = function(action, reward)
     end
 end
 
-local function isOpponentVulnerable(now)
+state.isOpponentVulnerable = function(now)
     now = tonumber(now) or os.clock()
     local vulnerableStates = {
         RECOVERING = true,
@@ -17612,7 +17612,7 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
         end
 
         local action = string.upper(tostring(decision.action or "")):gsub("[^A-Z_]", "")
-        if not ollamaActionSet[action] then
+        if not state.ollamaActionSet[action] then
             failOllama("Ollama returned an unsupported action")
             return
         end
@@ -17633,11 +17633,11 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
             or snapshot.counterOpportunity == true
         if action == "PUNISH" and not vulnerableAtRequest then
             action = tostring(ruleAction or "ATTACK")
-            if not ollamaActionSet[action] then action = "ATTACK" end
+            if not state.ollamaActionSet[action] then action = "ATTACK" end
             reason = "no punish window; using the local policy"
         elseif action == "DEFEND" and snapshot.targetAttacking ~= true then
             action = tostring(ruleAction or "ATTACK")
-            if not ollamaActionSet[action] then action = "ATTACK" end
+            if not state.ollamaActionSet[action] then action = "ATTACK" end
             reason = "no confirmed attack cue; using the local policy"
         end
 
@@ -17660,7 +17660,7 @@ local function requestOllamaDecision(target, distance, threatConfidence, feature
     end)
 end
 
-local function getActiveOllamaDecision(target)
+state.getActiveOllamaDecision = function(target)
     local now = os.clock()
     if not config.ollamaEnabled or not state.ollamaAction
         or now > (tonumber(state.ollamaDecisionExpiresAt) or 0)
@@ -17670,7 +17670,7 @@ local function getActiveOllamaDecision(target)
     return state.ollamaAction
 end
 
-local function watchOllamaMovementOutcome(action, target, startDistance, startHealth, startTargetHealth, startPosition, previousFeatures, defensiveIntent)
+state.watchOllamaMovementOutcome = function(action, target, startDistance, startHealth, startTargetHealth, startPosition, previousFeatures, defensiveIntent)
     task.delay(0.72, function()
         if state.destroyed or not state.targetAlive(target) then
             return
@@ -17709,9 +17709,9 @@ local function watchOllamaMovementOutcome(action, target, startDistance, startHe
     end)
 end
 
-local function executeOllamaDecision(target, distance, playerMoving, threatConfidence, humanoid, root)
+state.executeOllamaDecision = function(target, distance, playerMoving, threatConfidence, humanoid, root)
     local now = os.clock()
-    local action = getActiveOllamaDecision(target)
+    local action = state.getActiveOllamaDecision(target)
     if not action or action == "DEFEND" then
         return false
     end
@@ -17758,7 +17758,7 @@ local function executeOllamaDecision(target, distance, playerMoving, threatConfi
     end
 
     if action == "PUNISH" then
-        if not isOpponentVulnerable(now) or distance > config.maxComboDistance
+        if not state.isOpponentVulnerable(now) or distance > config.maxComboDistance
             or not state.hasLineOfSight(target) or now < state.nextComboAllowedAt then
             return false
         end
@@ -17809,7 +17809,7 @@ local function executeOllamaDecision(target, distance, playerMoving, threatConfi
                 local startPosition = root and root.Position
                 local previousFeatures = state.getCombatStateVector(target, distance, threatConfidence or 0)
                 if sendDash(direction, target, "MODEL_DASH") then
-                    watchOllamaMovementOutcome("DASH", target, distance, startHealth,
+                    state.watchOllamaMovementOutcome("DASH", target, distance, startHealth,
                         startTargetHealth, startPosition, previousFeatures,
                         state.targetAttacking == true or (tonumber(threatConfidence) or 0) >= 0.45)
                     return consumeDecision("DASH")
@@ -17831,7 +17831,7 @@ local function executeOllamaDecision(target, distance, playerMoving, threatConfi
             local previousFeatures = state.getCombatStateVector(target, distance, threatConfidence or 0)
             if sendDash(direction, target, "MODEL_REPOSITION") then
                 state.lastDodgeDirection = direction
-                watchOllamaMovementOutcome("REPOSITION", target, distance, startHealth,
+                state.watchOllamaMovementOutcome("REPOSITION", target, distance, startHealth,
                     startTargetHealth, startPosition, previousFeatures)
                 return consumeDecision("REPOSITION")
             end
@@ -17875,7 +17875,7 @@ local function executeOllamaDecision(target, distance, playerMoving, threatConfi
         end
 
         if retreated then
-            watchOllamaMovementOutcome("RETREAT", target, distance, startHealth,
+            state.watchOllamaMovementOutcome("RETREAT", target, distance, startHealth,
                 startTargetHealth, startPosition, previousFeatures)
             return consumeDecision("RETREAT")
         end
@@ -19669,7 +19669,7 @@ local function tickAI(target, distance)
         return
     end
 
-    if executeOllamaDecision(target, distance, playerMoving, threatConfidence, humanoid, root) then
+    if state.executeOllamaDecision(target, distance, playerMoving, threatConfidence, humanoid, root) then
         updateFeedbackUI()
         return
     end
